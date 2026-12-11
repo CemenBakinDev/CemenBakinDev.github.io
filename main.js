@@ -1,4 +1,4 @@
-/* Cemen Bakin — portfolio
+/* Alexander Fomin — portfolio
    Four small jobs: remember the language, remember the theme, keep the bar
    pointing at wherever you actually are, and drive the two buttons on the
    websites track. Nothing else.

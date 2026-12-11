@@ -1,4 +1,4 @@
-# cemenbakin.no — portfolio
+# alexanderfomin.no: portfolio
 
 A single hand-written page. No framework, no build step, no tracking: what is
 in this directory is exactly what gets served.
@@ -48,7 +48,7 @@ the preview cannot drift from the design and nothing in it is stock. Regenerate
 it the way the screenshots are made — a temporary `_card.html` that loads
 `styles.css` and `hero.js`, `--window-size=1200,630 --force-device-scale-factor=2`,
 downscaled and saved at `quality=88`. It is referenced absolutely
-(`https://cemenbakin.no/assets/share.jpg`), because a relative `og:image` is
+(`https://alexanderfomin.no/assets/share.jpg`), because a relative `og:image` is
 ignored by most crawlers.
 
 **An `aria-label` cannot ship twice, and neither can `alt`.** Visible copy is
@@ -117,7 +117,7 @@ row of screenshots does not: a visitor who has not met you cannot tell from
 three thumbnails whether you design, build, write the copy, or only assemble
 something. Keep every claim in it traceable to a case below — the haulage
 firm's phone number and the coating shop's corrosion class are both quoted from
-the panels, and Leadbot's 211 tests and Time Heist's 30 900 lines are the same
+the panels, and Leadbot's 405 tests and Time Heist's 41 700 lines are the same
 numbers the cases carry.
 
 **The two rows.** Each is a plain scroll container with `scroll-snap-type: x`,
@@ -301,13 +301,15 @@ diagnosis. When measuring anything animated, disable the transition on the
 element first (or pass `--force-prefers-reduced-motion`) and measure again
 before believing the number.
 
-**The bar carries a mark, not just a name.** The glyph is the favicon's open
-C, inlined in each page rather than linked as an `<img>` so it takes
-`currentColor` and follows the theme — as an image it would have stayed the
-favicon's fixed near-black on a light bar. Its arc is drawn wider than the
-favicon's: inside the rounded square the arc is inset by the square, and
-standing on its own at the same proportions it read as a stray letter rather
-than a mark. A hairline separates it from the name, which is what makes the two
+**The bar carries a mark, not just a name.** The glyph is an A drawn as a
+single peak with its crossbar, the same mountain the ridges draw, so the
+initial and the opening field are one idea. It replaced the open C of the old
+name on 2026-12-11. It is inlined in each page rather than linked as an `<img>`
+so it takes `currentColor` and follows the theme; as an image it would have
+stayed the favicon's fixed near-black on a light bar. The bar's peak is drawn
+larger than the favicon's, because inside the rounded square the glyph is
+inset by the square, and at the favicon's proportions on its own it read as a
+stray letter rather than a mark. A hairline separates it from the name, which is what makes the two
 read as one lockup.
 
 **The three languages are shown, not claimed.** `#tongues` prints the same
@@ -370,13 +372,16 @@ rest of the site.
 ## Deploying
 
 Static hosting, nothing to configure. This repository is
-`CemenBakinDev/CemenBakinDev.github.io`: push to **`master`** (not `main`) and
-Pages serves the repository root at **https://cemenbakin.no**. The domain is
+`AlexanderFominDev/AlexanderFominDev.github.io` (it was
+`CemenBakinDev/CemenBakinDev.github.io` until the rename in December 2026):
+push to **`master`** (not `main`) and Pages serves the repository root at
+**https://alexanderfomin.no**. The old domain, `cemenbakin.no`, is kept only
+to forward old links to the new one. The domain is
 registered outside Cloudflare (`ns1..3.dnsdomene.net`), with apex A records to
 GitHub's four Pages addresses and `www` as a CNAME.
 
 **If HTTPS is broken on the custom domain,** read `https_certificate` from
-`gh api repos/CemenBakinDev/CemenBakinDev.github.io/pages` before waiting. An
+`gh api repos/AlexanderFominDev/AlexanderFominDev.github.io/pages` before waiting. An
 absent object means provisioning was never requested and no amount of waiting
 fixes it — remove the custom domain and re-add it (`cname: null`, then set it
 again), which walks the state through `new` → `authorization_pending` →

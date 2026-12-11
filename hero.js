@@ -1,4 +1,4 @@
-/* Cemen Bakin — the ridge fields.
+/* Alexander Fomin — the ridge fields.
 
    The page opens on seven ridges and closes on them. Seven because Bergen is
    the city between the seven mountains; the shape is generated, not a picture

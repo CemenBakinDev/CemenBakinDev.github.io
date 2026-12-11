@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://cemenbakin.no/sitemap.xml
+Sitemap: https://alexanderfomin.no/sitemap.xml
