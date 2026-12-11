@@ -1,4 +1,4 @@
-# alexanderfomin.no: portfolio
+# Alexander Fomin: portfolio (cemenbakin.no)
 
 A single hand-written page. No framework, no build step, no tracking: what is
 in this directory is exactly what gets served.
@@ -48,7 +48,7 @@ the preview cannot drift from the design and nothing in it is stock. Regenerate
 it the way the screenshots are made — a temporary `_card.html` that loads
 `styles.css` and `hero.js`, `--window-size=1200,630 --force-device-scale-factor=2`,
 downscaled and saved at `quality=88`. It is referenced absolutely
-(`https://alexanderfomin.no/assets/share.jpg`), because a relative `og:image` is
+(`https://cemenbakin.no/assets/share.jpg`), because a relative `og:image` is
 ignored by most crawlers.
 
 **An `aria-label` cannot ship twice, and neither can `alt`.** Visible copy is
@@ -372,16 +372,23 @@ rest of the site.
 ## Deploying
 
 Static hosting, nothing to configure. This repository is
-`AlexanderFominDev/AlexanderFominDev.github.io` (it was
-`CemenBakinDev/CemenBakinDev.github.io` until the rename in December 2026):
-push to **`master`** (not `main`) and Pages serves the repository root at
-**https://alexanderfomin.no**. The old domain, `cemenbakin.no`, is kept only
-to forward old links to the new one. The domain is
+`CemenBakinDev/CemenBakinDev.github.io`: push to **`master`** (not `main`) and
+Pages serves the repository root at **https://cemenbakin.no**.
+
+**The name changed before the address did.** Since 2026-12-11 the site says
+Alexander Fomin, but it is still served at cemenbakin.no, and the contact
+address, LinkedIn and GitHub links still point at the accounts that exist
+under the old name. When alexanderfomin.no is registered and the GitHub
+account is renamed to AlexanderFominDev, change all of them together: the
+CNAME file, every canonical, og:url and og:image, the sitemap, robots.txt,
+the mailto, and the LinkedIn and GitHub links. cemenbakin.no then gets a
+small redirect repository of its own, because a Pages custom domain belongs
+to exactly one repository. The domain is
 registered outside Cloudflare (`ns1..3.dnsdomene.net`), with apex A records to
 GitHub's four Pages addresses and `www` as a CNAME.
 
 **If HTTPS is broken on the custom domain,** read `https_certificate` from
-`gh api repos/AlexanderFominDev/AlexanderFominDev.github.io/pages` before waiting. An
+`gh api repos/CemenBakinDev/CemenBakinDev.github.io/pages` before waiting. An
 absent object means provisioning was never requested and no amount of waiting
 fixes it — remove the custom domain and re-add it (`cname: null`, then set it
 again), which walks the state through `new` → `authorization_pending` →
