@@ -61,8 +61,8 @@
        "Et kontaktark med tolv prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde."],
     "blurt": ["Blurt's opening screen on a phone: the wordmark set in a serif face, the line One prompt a day. Two minutes to answer, and yesterday's top post.",
        "Blurts åpningsskjerm på mobil: navnetrekket satt i en antikva, linjen One prompt a day. Two minutes to answer, og gårsdagens toppinnlegg."],
-    "studyhub": ["Study Hub's dashboard: a next-up lecture card, a week grid of classes, and panels for today, exams and inbox.",
-       "Study Hubs oversikt: et kort for neste forelesning, et ukerutenett med timer, og paneler for i dag, eksamen og innboks."],
+    "daedalus": ["The desktop with Monet's Impression, Sunrise as the wallpaper: a terminal with system information at the top left, the bar along the top, and the equaliser panel open on the right with its curve and spectrum.",
+       "Skrivebordet med Monets Impression, soleil levant som bakgrunn: en terminal med systeminformasjon øverst til venstre, statuslinja langs toppen og equalizer-panelet åpent til høyre, med kurve og spekter."],
     "papercut": ["Papercut Labs' landing page listing PodNameFix, STLTidy and RefCheck, each with a one-line audience and a call to action.",
        "Papercut Labs' landingsside med PodNameFix, STLTidy og RefCheck, hver med én linje om hvem det er for og en handling."]
   };
