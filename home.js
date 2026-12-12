@@ -62,12 +62,15 @@ const dateText = (ms, i) =>
 const cloudText = (c, i) => c < 0.2 ? (i ? "clear" : "klart") : c < 0.6 ? (i ? "partly cloudy" : "delvis skyet") : (i ? "overcast" : "skyet");
 
 function line(s, i) {
+  const src0 = s.wxSource;
   const parts = [s.pinned
     ? (i ? "Bergen, " : "Bergen ") + dateText(s.ms, i) + (i ? ", " : " kl. ") + clock(s.ms, i)
     : (i ? "Bergen, " : "Bergen kl. ") + clock(s.ms, i)];
   const wx = s.pinned ? s.wx : s.conditions.wx;
-  const src = s.pinned ? s.wxSource : (wx ? "now" : null);
-  if (src === "assumed") {
+  const src = src0 === "storm" ? "storm" : s.pinned ? s.wxSource : (wx ? "now" : null);
+  if (src === "storm") {
+    parts.push(i ? "imagined: a clear night and a Kp 9 aurora storm, not the real sky" : "tenkt: klar natt og nordlysstorm på Kp 9, ikke den virkelige himmelen");
+  } else if (src === "assumed") {
     /* No forecast reaches this far, so no numbers: only what is drawn. */
     parts.push(i ? "weather assumed, " + cloudText(wx.cloud, 1) : "tenkt vær, " + cloudText(wx.cloud, 0));
   } else if (wx && src !== "fallback") {
@@ -88,13 +91,13 @@ function line(s, i) {
   if (alt < -6 && s.moon.apparent > 0)
     parts.push(i ? `moon ${num(s.moon.fraction * 100, 1)} % lit` : `månen ${num(s.moon.fraction * 100, 0)} % opplyst`);
   const kp = s.kp && s.kp.kp;
-  if (!s.pinned && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
+  if (!s.pinned && src !== "storm" && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
   return parts.join(" · ");
 }
 
 /* ------------------------------------------------------------ summits */
 
-let bergenApi = null;
+let bergenApi = null, lastSun = 0;
 /* Point at a summit, or tap it, and it says how cold it is up there. */
 function summitWeather(el, p) {
   const em = el.lastChild;
@@ -228,7 +231,23 @@ function timeControl(api) {
   });
   for (const b of panel.querySelectorAll("[data-moment]"))
     b.addEventListener("click", () => show(moment(b.dataset.moment), true));
-  if (back) back.addEventListener("click", () => show(null, true));
+  if (back) back.addEventListener("click", () => { api.storm(false); show(null, true); });
+
+  /* Type "nordlys" (or "aurora") anywhere for an imagined storm; again to
+     end it. It needs a dark sky, so by day it moves to tonight at ten. */
+  let typed = "";
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, [contenteditable]")) return;
+    if (e.key === "Escape" && api.storming) { api.storm(false); show(null, true); return; }
+    if (e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-7);
+    if (!/(nordlys|aurora)$/.test(typed)) return;
+    typed = "";
+    if (api.storming) { api.storm(false); show(null, true); return; }
+    api.storm(true);
+    const t = wallClock(api.time);
+    show(lastSun < -10 ? (api.pinned ? api.time : null) : bergenTime(t.year, t.month, t.day, 23, 0), true);
+  });
 
   /* Or drag sideways across the sky: the width of the screen is a day. */
   let drag = null;
@@ -258,8 +277,9 @@ function timeControl(api) {
     if (document.activeElement !== range) range.value = String(t.hour * 60 + t.minute - (t.minute % 5));
     if (out) out.textContent = String(t.hour).padStart(2, "0") + ":" + String(t.minute).padStart(2, "0");
     for (const el of hero.querySelectorAll("[data-live]"))
-      el.textContent = api.pinned ? el.dataset.pinned : el.dataset.live;
-    if (back) back.hidden = !api.pinned;
+      el.textContent = api.storming ? el.dataset.storm : api.pinned ? el.dataset.pinned : el.dataset.live;
+    if (back) back.hidden = !api.pinned && !api.storming;
+    hero.classList.toggle("is-storm", api.storming);
   }
   sync();
   return sync;
@@ -284,7 +304,7 @@ async function go() {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=15");
+    const { start } = await import("./bergen/scene.js?v=16");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -295,6 +315,7 @@ async function go() {
       },
       onLabels: placePeaks,
       onState(s) {
+        lastSun = s.sun.apparent;
         if (readNb) readNb.textContent = line(s, 0);
         if (readEn) readEn.textContent = line(s, 1);
         syncClock();

@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=15";
-import * as W from "./weather.js?v=15";
-import * as C from "./calendar.js?v=15";
-import { Renderer, FW_MAX } from "./renderer.js?v=15";
+import * as A from "./astro.js?v=16";
+import * as W from "./weather.js?v=16";
+import * as C from "./calendar.js?v=16";
+import { Renderer, FW_MAX } from "./renderer.js?v=16";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -512,9 +512,24 @@ export async function start(canvas, opts = {}) {
      day for the month that the readout calls assumed. */
   const fcAt = { key: -1, fc: null, wx: null };
   const sky = { key: -1, list: null, buf: null };
+  /* NOAA's aurora oval, asked for only when it could show. */
+  const aur = { at: 0, loading: false, on: false, forced: false };
+  function aurora(sunAlt, cloud) {
+    if (aur.forced) return true;
+    const want = !pinned && !override && sunAlt < -6 && kpNow >= 3 && cloud < 0.85;
+    if (want && !aur.loading && Date.now() - aur.at > 10 * 60000) {
+      aur.loading = true;
+      W.auroraSky(LAT, LON).then((a) => { R.setAurora(a.prof); aur.on = true; conditions.aurora = a.time; })
+        .catch(() => { aur.on = false; })
+        .finally(() => { aur.loading = false; aur.at = Date.now(); });
+    }
+    return want && aur.on;
+  }
   const FALLBACK = { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
+  let storm = false;
   function weatherAt(ms) {
     if (override) return [override, "override"];
+    if (storm) return [{ temperature: -4, cloud: 0.05, cloudLow: 0, fog: 0, humidity: 0.7, windFrom: 90, wind: 2, rain: 0, symbol: null }, "storm"];
     if (!pinned) return [wx || FALLBACK, wx ? "now" : "fallback"];
     const key = Math.floor(ms / 60000);
     if (fcAt.key !== key || fcAt.fc !== fc) { fcAt.key = key; fcAt.fc = fc; fcAt.wx = fc && W.conditionsAt(fc, ms); }
@@ -619,6 +634,7 @@ export async function start(canvas, opts = {}) {
       lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
       winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)),
       time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
+      aurora: aurora(s.apparent, c.cloud), northRad: north * D2R,
       decor, fw, flash: fw ? cal.flash : null, flags: occ.may && !!cal.decor, occasions: occ, wxSource,
     };
   }
@@ -742,6 +758,18 @@ export async function start(canvas, opts = {}) {
       if (reduced) api.redraw();
     },
     get time() { return now(); },
+    /* The imagined storm on a clear night, or back to the real sky. */
+    storm(on) {
+      storm = !!on;
+      api.auroraProfile(storm ? W.skyProfile(W.stormOval(), LAT, LON) : null);
+    },
+    get storming() { return storm; },
+    /* Draw a given sky profile as the aurora (null: back to NOAA's). */
+    auroraProfile(prof) {
+      aur.forced = !!prof;
+      if (prof) R.setAurora(prof); else { R.setAurora(null); aur.on = false; aur.at = 0; }
+      if (reduced) api.redraw();
+    },
     /* A summit's temperature at its own height at the time being shown, or
        null when MET's forecast does not reach that far. */
     async summitTemp(p) {

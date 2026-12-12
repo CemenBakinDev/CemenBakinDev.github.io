@@ -82,3 +82,79 @@ export async function summit(name, lat, lon, ele) {
   const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&altitude=${Math.round(ele)}`;
   return json(url, "bergen.met.summit." + name, 30 * 60000);
 }
+
+/* NOAA's OVATION model: the chance of aurora overhead on a 1 degree grid of
+   the whole earth, for half an hour ahead. 155 KB compressed, so it is only
+   asked for when it can show (dark, Kp 3 or more, not overcast), and only
+   what Bergen's sky makes of it is kept. */
+const OVATION = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json";
+export const AURORA_AZ = 64, AURORA_EL = 32;
+
+export async function auroraSky(lat, lon) {
+  const hit = cached("bergen.aurora.v1");
+  if (hit) return { time: hit.time, prof: new Float32Array(hit.prof) };
+  const r = await fetch(OVATION, { mode: "cors", credentials: "omit" });
+  if (!r.ok) throw new Error("ovation " + r.status);
+  const d = await r.json();
+  const prof = skyProfile(d.coordinates, lat, lon);
+  keep("bergen.aurora.v1", { time: d["Forecast Time"], prof: Array.from(prof, (v) => Math.round(v * 1e4) / 1e4) },
+       Date.now() + 10 * 60000);
+  return { time: d["Forecast Time"], prof };
+}
+
+/* From a grid of overhead chances to what an observer at lat, lon sees:
+   for each direction (64 azimuths from true north, 32 elevations from the
+   horizon to the zenith) the sum, along the line of sight, of the aurora it
+   passes through. The light comes from 100 to 300 km up: oxygen's green
+   below about 180 km, its red above, the two channels of the result. */
+export function skyProfile(coords, lat, lon) {
+  const P = new Float32Array(360 * 181);
+  for (const [lo, la, v] of coords) P[(((lo % 360) + 360) % 360) * 181 + la + 90] = v;
+  const at = (la, lo) => {
+    lo = ((lo % 360) + 360) % 360;
+    const x0 = Math.floor(lo), y0 = Math.max(0, Math.min(179, Math.floor(la + 90)));
+    const fx = lo - x0, fy = Math.max(0, Math.min(1, la + 90 - y0)), x1 = (x0 + 1) % 360;
+    return (P[x0 * 181 + y0] * (1 - fx) + P[x1 * 181 + y0] * fx) * (1 - fy)
+         + (P[x0 * 181 + y0 + 1] * (1 - fx) + P[x1 * 181 + y0 + 1] * fx) * fy;
+  };
+  const D = Math.PI / 180, R = 6371, STEP = 0.125;
+  const out = new Float32Array(AURORA_AZ * AURORA_EL * 2);
+  const f1 = lat * D, l1 = lon * D;
+  const elev = (dl, h) => Math.atan2(Math.cos(dl) - R / (R + h), Math.sin(dl)) / D;
+  for (let a = 0; a < AURORA_AZ; a++) {
+    const th = (a + 0.5) / AURORA_AZ * 2 * Math.PI;
+    for (let k = 0; k <= 120; k++) {
+      const dl = k * STEP * D;
+      const f2 = Math.asin(Math.sin(f1) * Math.cos(dl) + Math.cos(f1) * Math.sin(dl) * Math.cos(th));
+      const l2 = l1 + Math.atan2(Math.sin(th) * Math.sin(dl) * Math.cos(f1), Math.cos(dl) - Math.sin(f1) * Math.sin(f2));
+      /* NOAA draws its "view line" near 10 %; below that, nothing a
+         camera would show. */
+      const p = at(f2 / D, l2 / D) / 100 - 0.1;
+      if (p <= 0) continue;
+      const w = STEP * D * R;   /* the ground cell's width, km */
+      [[100, 180, 0], [180, 300, 1]].forEach(([h0, h1, ch]) => {
+        const e0 = Math.max(0, elev(dl, h0)), e1 = Math.min(90, elev(dl, h1));
+        for (let e = Math.floor(e0 / 90 * AURORA_EL); e <= Math.min(AURORA_EL - 1, Math.floor(e1 / 90 * AURORA_EL)); e++) {
+          const ec = (e + 0.5) / AURORA_EL * 90;
+          if (ec < e0 || ec > e1) continue;
+          out[(e * AURORA_AZ + a) * 2 + ch] += p * w * Math.min(6, 1 / Math.cos(ec * D)) / 100;
+        }
+      });
+    }
+  }
+  return out;
+}
+
+/* An imagined Kp 9 storm, for the "nordlys" key: the oval drawn by hand as
+   a ring around the geomagnetic pole (80.8 N, 72.7 W), brightest at 58
+   degrees magnetic latitude so that it stands over Bergen. Not data; the
+   readout says so while it is on. */
+export function stormOval() {
+  const D = Math.PI / 180, pl = 80.8 * D, pn = -72.7 * D, out = [];
+  for (let lo = 0; lo < 360; lo++)
+    for (let la = -90; la <= 90; la++) {
+      const m = Math.asin(Math.sin(la * D) * Math.sin(pl) + Math.cos(la * D) * Math.cos(pl) * Math.cos(lo * D - pn)) / D;
+      out.push([lo, la, Math.round(95 * Math.exp(-(((m - 58) / 4.5) ** 2)))]);
+    }
+  return out;
+}

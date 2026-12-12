@@ -433,7 +433,8 @@ h1 {
   color: var(--ink-2);
 }
 @media (min-width: 60rem) {
-  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  /* The readout keeps room to be read whatever the caption beside it says. */
+  .hero-foot { grid-template-columns: minmax(24rem, 1fr) minmax(0, auto); align-items: baseline; }
 }
 .hero-foot p { margin: 0; }
 .readout { display: flex; gap: .6rem; align-items: baseline; }
@@ -448,7 +449,8 @@ h1 {
 @keyframes live { 70% { box-shadow: 0 0 0 .45rem rgb(126 226 168 / 0); } 100% { box-shadow: 0 0 0 0 rgb(126 226 168 / 0); } }
 @media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
 .whatis { color: var(--ink-3); }
-.whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; }
+.whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; white-space: nowrap; }
+.time-toggle, .time-back { white-space: nowrap; }
 /* Moving through time: a quiet link in the caption opens the dial and the
    moments, on a pane of the same glass as the summit plaques' text. */
 .time-toggle, .time-back {
@@ -469,6 +471,7 @@ h1 {
 .hero { touch-action: pan-y; }
 .hero.is-scrubbing { cursor: ew-resize; user-select: none; }
 .hero.is-live .scene { cursor: grab; }
+.hero.is-storm .readout .dot,
 .hero.is-pinned .readout .dot { background: #f3cf8f; box-shadow: none; animation: none; }
 
 .time-panel {

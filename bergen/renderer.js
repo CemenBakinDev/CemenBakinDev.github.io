@@ -12,7 +12,7 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=15";
+import * as S from "./shaders.js?v=16";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -392,6 +392,24 @@ export class Renderer {
 
   /* One instance per rocket, rewritten each frame: burst point and age,
      colour and kind, launch height, speed, seed and rise time. */
+  /* What the sky shows of NOAA's aurora oval: green and red, by true
+     azimuth and elevation (weather.js skyProfile), or null. */
+  setAurora(prof, az = 64, el = 32) {
+    const gl = this.gl;
+    if (!prof) { this.auroraOn = false; return; }
+    if (!this.tAurora) {
+      this.tAurora = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.tAurora);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.tAurora);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, az, el, 0, gl.RG, gl.FLOAT, prof);
+    this.auroraOn = true;
+  }
+
   /* The five planets, in the star field's layout (J2000 direction, V, B-V),
      rewritten when they have moved. */
   planetBuffer() {
@@ -584,6 +602,9 @@ export class Renderer {
     gl.uniform1f(sky.u.uMirror, m);
     gl.uniformMatrix3fv(sky.u.uGal, false, f.gal);
     gl.uniform1f(sky.u.uKp, f.kp);
+    gl.uniform1f(sky.u.uAuroraOn, this.auroraOn && f.aurora ? 1 : 0);
+    gl.uniform1f(sky.u.uNorthRad, f.northRad || 0);
+    if (this.tAurora) this.bind(sky, "uAurora", this.tAurora, 7);
     gl.uniform3fv(sky.u.uMoonTr, f.moonTr);
     gl.depthMask(false);
     gl.bindVertexArray(this.vaoEmpty);

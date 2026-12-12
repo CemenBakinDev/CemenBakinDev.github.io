@@ -238,6 +238,9 @@ uniform mat4 uInvVP;
 uniform float uMirror;
 uniform mat3 uGal;         /* world direction to galactic */
 uniform float uKp;
+uniform float uAuroraOn;    /* 1 when NOAA's oval is loaded for now */
+uniform float uNorthRad;    /* grid north's offset from true north */
+uniform sampler2D uAurora;  /* green, red by true azimuth and elevation */
 uniform float uMoonPhase;  /* illuminated fraction */
 uniform float uSunE;
 uniform vec3 uMoonTr;      /* the atmosphere's transmittance toward the moon */
@@ -285,9 +288,24 @@ void main() {
   float hz = exp(-max(d.y, 0.0) * 6.0);
   col += vec3(0.16, 0.3, 1.0) * 1.1e-6 * (0.5 + 0.5 * hz) + vec3(1.0, 0.75, 0.55) * 3.5e-7 * hz * (0.4 + 2.0 * uWx.x);
 
-  /* Aurora, from the live Kp index. At Bergen's latitude it sits low in the
-     north and only shows at all from about Kp 4. */
-  if (uKp > 3.5 && d.y > 0.0) {
+  /* Aurora from NOAA's oval: where it is, read off what the oval puts in
+     each direction of Bergen's sky; the curtains' folds and rays are noise
+     on top of that. */
+  if (uAuroraOn > 0.5 && d.y > 0.0) {
+    float az = atan(d.x, -d.z) - uNorthRad;
+    float el = asin(clamp(d.y, 0.0, 1.0));
+    vec2 A = texture(uAurora, vec2(az / 6.2831853, el / 1.5707963)).rg;
+    /* Curtains fold along the arc and drift; rays run up them, broken
+       along their height. Cloud hides it as it hides the stars. */
+    float waves = fbm(vec2(az * 5.0 + 0.7 * sin(el * 4.0 + uTime * 0.05) + uTime * 0.03, el * 1.5 + uTime * 0.015));
+    float rays = pow(vnoise(vec2(az * 140.0 + el * 9.0, el * 2.5 + uTime * 0.3)), 3.0);
+    float fold = smoothstep(0.32, 0.8, waves) * (0.45 + rays);
+    float clear = 1.0 - min(1.0, uWx.x * 1.1 + uWx.z);
+    col += (vec3(0.1, 1.0, 0.45) * A.x + vec3(0.8, 0.2, 0.6) * A.y * 0.35) * fold * clear * 2.5e-5;
+  }
+  /* Without the oval, from the live Kp index alone: at Bergen's latitude it
+     sits low in the north and only shows at all from about Kp 4. */
+  else if (uKp > 3.5 && d.y > 0.0) {
     float north = max(0.0, -d.z);
     float reach = smoothstep(3.5, 7.0, uKp);
     float h = d.y / max(0.12 + reach * 0.5, 1e-3);
