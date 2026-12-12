@@ -15,7 +15,9 @@ robots.txt        allow everything, and point at the sitemap
 sitemap.xml       the four real pages
 styles.css        tokens, layout, and the print stylesheet
 fonts/            the three families, self-hosted (Latin subset, SIL OFL)
-main.js           language memory, theme memory, the bar, the introductions
+main.js           language memory, theme memory, the bar, the introductions,
+                  and the console greeting (its skyline is written by
+                  tools/console_art.py from skyline.svg; rerun after a bake)
 home.js           starts the opening scene, writes its readout, places the
                   summit labels, the time control (dial, moments, drag), and
                   the screenshot that follows the pointer

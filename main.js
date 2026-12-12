@@ -243,3 +243,25 @@
   window.addEventListener("resize", onScroll, { passive: true });
   update();
 })();
+
+/* --- for whoever opens the console ----------------------------------------
+   The ridge from Lyderhorn to Ulriken as the camera on the front page sees
+   it, from the bake's own skyline (tools/console_art.py writes ART), and
+   where to read how it is made. Once per tab. */
+(function () {
+  if (!window.console || sessionStorage.getItem("hello")) return;
+  try { sessionStorage.setItem("hello", "1"); } catch (e) { /* private mode */ }
+  /* console-art:start */
+  var ART = "██▇▆▄▃▃▄▄▄▄▂\n█████████████▇▆▅▄▃▂▂▅▆▆▆▆▅▂▂                                  ▁▁\n████████████████████████████▇▆▂                        ▂▂▃▅▆▇███\n████████████████████████████████▇██▇▇▇▇▇▆▅▅▄▁▁      ▂▆██████████\n█████████████████████████████████████████████████▇▇█████████████\n                       ^ Ulriken, 643 m";
+  /* console-art:end */
+  var nb = document.documentElement.getAttribute("lang") === "nb";
+  var mono = "font-family: ui-monospace, monospace; line-height: 1.15;";
+  console.log("%c" + ART, mono + " color: #c9a86a;");
+  console.log("%c" + (nb
+    ? "Hei. Byen på forsiden tegnes i nettleseren din med WebGL2, fra Kartverkets laserdata, uten biblioteker og uten byggesteg."
+    : "Hi. The city on the front page is drawn in your browser with WebGL2, from Kartverket’s laser survey, with no libraries and no build step.")
+    + "\n" + (nb ? "Slik er det gjort, med hvert tall sjekket: " : "How it is made, every number checked: ") + location.origin + "/kolofon.html"
+    + "\n" + (nb ? "Kildekoden: " : "The source: ") + "https://github.com/CemenBakinDev/CemenBakinDev.github.io"
+    + "\n" + (nb ? "Oppdrag: " : "Work: ") + "kontakt@alexanderfomin.no",
+    mono + " color: inherit;");
+})();
