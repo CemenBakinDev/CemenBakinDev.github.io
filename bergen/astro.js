@@ -9,8 +9,10 @@
    Sources: the sun is the NOAA solar calculator's algorithm (Meeus, ch. 25,
    low accuracy); the moon is Meeus ch. 47 with the 30 largest periodic terms
    in longitude and distance and 20 in latitude; sidereal time is IAU 1982;
-   precession of the star catalogue is the IAU 1976 rotation. All angles in
-   degrees unless a name says otherwise. */
+   precession of the star catalogue is the IAU 1976 rotation; the planets
+   are JPL's Keplerian elements for approximate positions (Standish, table 1,
+   valid 1800 to 2050) with their brightness from Mallama and Hilton (2018).
+   All angles in degrees unless a name says otherwise. */
 
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
@@ -249,4 +251,97 @@ export function crossing(f, level, from, rising, hours = 26) {
     t0 = t; v0 = v;
   }
   return null;
+}
+
+/* ------------------------------------------------------------ planets */
+
+/* JPL, "Keplerian Elements for Approximate Positions of the Major Planets",
+   table 1: a (au), e, I, L, longitude of perihelion, longitude of the node,
+   each with its rate per Julian century, J2000 ecliptic and equinox. */
+const ELEMENTS = {
+  Mercury: [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593,
+            0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081],
+  Venus:   [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255,
+            0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418],
+  Earth:   [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0,
+            0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0],
+  Mars:    [1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891,
+            0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343],
+  Jupiter: [5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909,
+            -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106],
+  Saturn:  [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448,
+            -0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794],
+};
+
+/* Heliocentric position in au, J2000 ecliptic, T in centuries of TT. */
+function helio(name, T) {
+  const k = ELEMENTS[name];
+  const a = k[0] + k[6] * T, e = k[1] + k[7] * T, I = k[2] + k[8] * T;
+  const L = k[3] + k[9] * T, peri = k[4] + k[10] * T, node = k[5] + k[11] * T;
+  const w = peri - node;
+  const M = mod(L - peri + 180, 360) - 180;
+  let E = M + R2D * e * sin(M);
+  for (let i = 0; i < 8; i++) E -= (E - R2D * e * sin(E) - M) / (1 - e * cos(E));
+  const xp = a * (cos(E) - e), yp = a * Math.sqrt(1 - e * e) * sin(E);
+  const cw = cos(w), sw = sin(w), cn = cos(node), sn = sin(node), ci = cos(I), si = sin(I);
+  return [
+    (cw * cn - sw * sn * ci) * xp + (-sw * cn - cw * sn * ci) * yp,
+    (cw * sn + sw * cn * ci) * xp + (-sw * sn + cw * cn * ci) * yp,
+    sw * si * xp + cw * si * yp,
+  ];
+}
+
+/* Ecliptic J2000 to equatorial J2000. */
+const EPS0 = 23.43928;
+const eqJ2000 = ([x, y, z]) => [x, y * cos(EPS0) - z * sin(EPS0), y * sin(EPS0) + z * cos(EPS0)];
+
+/* Saturn's ring pole, J2000 RA 40.589, Dec 83.537 (IAU). */
+const RING = [cos(83.537) * cos(40.589), cos(83.537) * sin(40.589), sin(83.537)];
+
+/* V magnitude from distance to the sun r, to the earth d (au), and the
+   phase angle i (sun, planet, earth), Mallama and Hilton 2018. */
+function magnitude(name, r, d, i, ringTilt) {
+  const m5 = 5 * Math.log10(r * d);
+  switch (name) {
+    case "Mercury": return -0.613 + m5 + i * (6.3280e-2 + i * (-1.6336e-3 + i * (3.3644e-5 + i * (-3.4265e-7 + i * (1.6893e-9 - i * 3.0334e-12)))));
+    case "Venus": return i < 163.7
+      ? -4.384 + m5 + i * (-1.044e-3 + i * (3.687e-4 + i * (-2.814e-6 + i * 8.938e-9)))
+      : 236.05828 + m5 - 2.81914 * i + 8.39034e-3 * i * i;
+    case "Mars": return -1.601 + m5 + 2.267e-2 * i - 1.302e-4 * i * i;
+    case "Jupiter": return -9.395 + m5 + 3.7e-4 * i + 6.16e-4 * i * i;
+    case "Saturn": {
+      const sb = Math.abs(Math.sin(ringTilt * D2R));
+      return -8.914 + m5 - 1.825 * sb + 0.026 * i - 0.378 * sb * Math.exp(-2.25 * i);
+    }
+  }
+  return 99;
+}
+
+/* Colour index B-V of each, for the same colour the stars get. */
+const BV = { Mercury: 0.93, Venus: 0.82, Mars: 1.36, Jupiter: 0.83, Saturn: 1.04 };
+
+/* The five bright planets as seen from the earth at ms: a J2000 equatorial
+   unit vector (the frame the star catalogue is in, so the star matrix takes
+   it to the sky), distance in au, V magnitude, B-V. Corrected for light
+   time; aberration and nutation (20 arcseconds each) are not applied. */
+export function planets(ms) {
+  const T = centuries(julian(ms));
+  const earth = helio("Earth", T);
+  const out = [];
+  for (const name of ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"]) {
+    let p = helio(name, T), g, d;
+    for (let k = 0; k < 2; k++) {
+      g = [p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]];
+      d = Math.hypot(g[0], g[1], g[2]);
+      p = helio(name, T - d * 0.0057755183 / 36525);
+    }
+    g = [p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]];
+    d = Math.hypot(g[0], g[1], g[2]);
+    const r = Math.hypot(p[0], p[1], p[2]), R = Math.hypot(earth[0], earth[1], earth[2]);
+    const i = Math.acos(Math.max(-1, Math.min(1, (r * r + d * d - R * R) / (2 * r * d)))) * R2D;
+    const dir = eqJ2000(g).map((v) => v / d);
+    const tilt = name === "Saturn" ? Math.asin(-(RING[0] * dir[0] + RING[1] * dir[1] + RING[2] * dir[2])) * R2D : 0;
+    out.push({ name, dir, dist: d, r, phase: i, mag: magnitude(name, r, d, i, tilt), bv: BV[name], ringTilt: tilt });
+  }
+  return out;
 }

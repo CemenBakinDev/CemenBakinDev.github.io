@@ -34,3 +34,7 @@ STARS = {"Polaris": (37.95456, 89.26411), "Vega": (279.23473, 38.78369),
 for n, (ra, de) in STARS.items():
     c = SkyCoord(ra=ra * u.deg, dec=de * u.deg, frame="icrs").transform_to(frame)
     report(n, np.array([r["stars"][n] for r in rows]), c)
+
+for n in ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"]:
+    ref = get_body(n.lower(), t, loc).transform_to(frame)
+    report(n, np.array([r["planets"][n][:2] for r in rows]), ref)

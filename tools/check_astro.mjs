@@ -36,7 +36,15 @@ if (arg === "--dump") {
       const u = M[6] * v[0] + M[7] * v[1] + M[8] * v[2];
       stars[n] = [Math.asin(u) * 180 / Math.PI, ((Math.atan2(e, nn) * 180 / Math.PI) + 360) % 360];
     }
-    out.push({ ms, sun: [s.alt, s.az], moon: [m.alt, m.az], fraction: m.fraction, stars });
+    const pl = {};
+    for (const q of A.planets(ms)) {
+      const v = q.dir;
+      const e = M[0] * v[0] + M[1] * v[1] + M[2] * v[2];
+      const nn = M[3] * v[0] + M[4] * v[1] + M[5] * v[2];
+      const u = M[6] * v[0] + M[7] * v[1] + M[8] * v[2];
+      pl[q.name] = [Math.asin(u) * 180 / Math.PI, ((Math.atan2(e, nn) * 180 / Math.PI) + 360) % 360, q.mag, q.dist];
+    }
+    out.push({ ms, sun: [s.alt, s.az], moon: [m.alt, m.az], fraction: m.fraction, stars, planets: pl });
   }
   console.log(JSON.stringify(out));
   process.exit(0);
