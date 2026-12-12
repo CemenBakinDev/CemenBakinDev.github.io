@@ -69,7 +69,7 @@ QUANT = 0.25          # metres per step in the stored heights
 OFFSET = -16.0        # stored value 0 means this height
 SEA_DEPTH = -6.0      # sea cells are pushed this far under the water plane
 
-UA = "alexanderfomin.no terrain bake (static site build script)"
+UA = "terrain-bake/1.0 (static site build script)"
 
 # The summits the page labels. Names and heights are OpenStreetMap's; the page
 # also prints the height the terrain grid itself has there, so the two can be

@@ -2,3 +2,4 @@ _*.html
 .DS_Store
 tools/.cache/
 _evidence/
+__pycache__/

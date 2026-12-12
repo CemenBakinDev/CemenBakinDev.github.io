@@ -55,16 +55,29 @@ const num = (v, i, digits = 0) =>
 const clock = (ms, i) =>
   new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" }).format(ms);
 
+const dateText = (ms, i) =>
+  new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long", year: "numeric" }).format(ms);
+
+/* A forecast says what the sky is; an assumed day only has its cloud. */
+const cloudText = (c, i) => c < 0.2 ? (i ? "clear" : "klart") : c < 0.6 ? (i ? "partly cloudy" : "delvis skyet") : (i ? "overcast" : "skyet");
+
 function line(s, i) {
-  const parts = [(i ? "Bergen, " : "Bergen kl. ") + clock(s.ms, i)];
-  const wx = s.conditions.wx;
-  if (wx) {
-    parts.push(num(Math.round(wx.temperature), i) + " °C");
-    const sky = skyText(wx.symbol, i);
-    if (sky) parts.push(sky);
+  const parts = [s.pinned
+    ? (i ? "Bergen, " : "Bergen ") + dateText(s.ms, i) + (i ? ", " : " kl. ") + clock(s.ms, i)
+    : (i ? "Bergen, " : "Bergen kl. ") + clock(s.ms, i)];
+  const wx = s.pinned ? s.wx : s.conditions.wx;
+  const src = s.pinned ? s.wxSource : (wx ? "now" : null);
+  if (src === "assumed") {
+    /* No forecast reaches this far, so no numbers: only what is drawn. */
+    parts.push(i ? "weather assumed, " + cloudText(wx.cloud, 1) : "tenkt vær, " + cloudText(wx.cloud, 0));
+  } else if (wx && src !== "fallback") {
+    parts.push(num(Math.round(wx.temperature), i) + " °C");
+    const sky = skyText(wx.symbol, i) || cloudText(wx.cloud, i);
+    parts.push(sky);
     const w = Math.round(wx.wind);
     parts.push(w < 1 ? (i ? "still air" : "vindstille")
-      : (i ? `wind ${w} m/s from ${dirText(wx.windFrom, 1)}` : `vind ${w} m/s fra ${dirText(wx.windFrom, 0)}`));
+      : (i ? `wind ${w} m/s from ${dirText(wx.windFrom, 1)}` : `vind ${w} m/s fra ${dirText(wx.windFrom, 0)}`));
+    if (src === "forecast") parts.push(i ? "as forecast" : "som varslet");
   } else if (s.conditions.status === "failed") {
     parts.push(i ? "weather unavailable, drawn as overcast" : "fikk ikke hentet været, tegnet som overskyet");
   }
@@ -73,9 +86,9 @@ function line(s, i) {
   parts.push(alt >= 0 ? (i ? `sun ${a} up` : `sola ${a} over horisonten`)
                       : (i ? `sun ${a} below the horizon` : `sola ${a} under horisonten`));
   if (alt < -6 && s.moon.apparent > 0)
-    parts.push(i ? `moon ${num(s.moon.fraction * 100, 1)} % lit` : `månen ${num(s.moon.fraction * 100, 0)} % opplyst`);
+    parts.push(i ? `moon ${num(s.moon.fraction * 100, 1)} % lit` : `månen ${num(s.moon.fraction * 100, 0)} % opplyst`);
   const kp = s.kp && s.kp.kp;
-  if (kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
+  if (!s.pinned && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
   return parts.join(" · ");
 }
 
@@ -115,6 +128,105 @@ function placePeaks(list) {
   for (const [name, el] of marks) if (!list.some((p) => p.name === name)) el.classList.remove("on");
 }
 
+/* -------------------------------------------------------------- clock */
+
+/* Bergen's offset from UTC at ms, in minutes: 60 in winter, 120 in summer. */
+function offsetAt(ms) {
+  const z = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Oslo", timeZoneName: "shortOffset" })
+    .formatToParts(ms).find((p) => p.type === "timeZoneName").value;
+  const m = /GMT([+-]\d+)(?::(\d+))?/.exec(z);
+  return m ? +m[1] * 60 + Math.sign(+m[1]) * (+m[2] || 0) : 60;
+}
+/* The instant a Bergen wall clock shows y-mo-d h:mi:s. */
+function bergenTime(y, mo, d, h, mi = 0, sec = 0) {
+  const wall = Date.UTC(y, mo - 1, d, h, mi, sec);
+  return wall - offsetAt(wall - 3600000) * 60000;
+}
+function wallClock(ms) {
+  const o = {};
+  for (const p of new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(ms))
+    if (p.type !== "literal") o[p.type] = +p.value;
+  return o;
+}
+/* The next time each moment comes round (or this one, if it is today). */
+function moment(name) {
+  const t = wallClock(Date.now()), y = t.year;
+  const next = (mo, d, h, mi, sec = 0) => {
+    const ms = bergenTime(y, mo, d, h, mi, sec);
+    return ms > Date.now() - 20 * 3600000 ? ms : bergenTime(y + 1, mo, d, h, mi, sec);
+  };
+  switch (name) {
+    /* Twenty seconds to midnight, so the last of the old year is seen too. */
+    case "newyear": return bergenTime(Date.now() < bergenTime(y, 1, 1, 1, 0) ? y : y + 1, 1, 1, 0, 0) - 20000;
+    case "christmas": return next(12, 24, 17, 0);
+    case "darkest": return next(12, 21, 12, 40);
+    case "may17": return next(5, 17, 11, 0);
+    case "midsummer": return next(6, 21, 1, 30);
+    default: return null;
+  }
+}
+
+function timeControl(api) {
+  const toggle = hero.querySelector("[data-time-toggle]");
+  const panel = hero.querySelector("[data-time-panel]");
+  const range = hero.querySelector("[data-time-range]");
+  const out = hero.querySelector("[data-time-out]");
+  const back = hero.querySelector("[data-time-back]");
+  if (!toggle || !panel || !range) return () => {};
+  toggle.hidden = false;
+  const open = (on) => { panel.hidden = !on; toggle.setAttribute("aria-expanded", String(on)); };
+  toggle.addEventListener("click", () => open(panel.hidden));
+  panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { open(false); toggle.focus(); } });
+
+  const show = (ms, jump) => {
+    api.setTime(ms, jump);
+    hero.classList.toggle("is-pinned", ms != null);
+    sync();
+  };
+  /* The dial is the time of day on the date being shown. */
+  range.addEventListener("input", () => {
+    const t = wallClock(api.time), v = +range.value;
+    show(bergenTime(t.year, t.month, t.day, Math.floor(v / 60), v % 60), false);
+  });
+  for (const b of panel.querySelectorAll("[data-moment]"))
+    b.addEventListener("click", () => show(moment(b.dataset.moment), true));
+  if (back) back.addEventListener("click", () => show(null, true));
+
+  /* Or drag sideways across the sky: the width of the screen is a day. */
+  let drag = null;
+  hero.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("a, button, input, label, .hero-in, .hero-foot, .time-panel")) return;
+    drag = { x: e.clientX, y: e.clientY, t0: api.time, id: e.pointerId, on: false };
+  });
+  hero.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) < 8) return;
+      drag.on = true;
+      hero.setPointerCapture(e.pointerId);
+      hero.classList.add("is-scrubbing");
+    }
+    show(drag.t0 + dx / hero.clientWidth * 86400000, false);
+  });
+  const end = () => { drag = null; hero.classList.remove("is-scrubbing"); };
+  hero.addEventListener("pointerup", end);
+  hero.addEventListener("pointercancel", end);
+
+  /* Keeps the dial and its clock on the time being drawn. */
+  function sync() {
+    const t = wallClock(api.time);
+    if (document.activeElement !== range) range.value = String(t.hour * 60 + t.minute - (t.minute % 5));
+    if (out) out.textContent = String(t.hour).padStart(2, "0") + ":" + String(t.minute).padStart(2, "0");
+    for (const el of hero.querySelectorAll("[data-live]"))
+      el.textContent = api.pinned ? el.dataset.pinned : el.dataset.live;
+    if (back) back.hidden = !api.pinned;
+  }
+  sync();
+  return sync;
+}
+
 /* -------------------------------------------------------------- start */
 
 /* Ask a throwaway canvas, so the real one keeps the context attributes the
@@ -132,9 +244,9 @@ function capable() {
 async function go() {
   if (!capable()) { hero.classList.add("is-still"); return; }
   hero.classList.add("is-loading");
-  let api;
+  let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=12");
+    const { start } = await import("./bergen/scene.js?v=13");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -147,6 +259,7 @@ async function go() {
       onState(s) {
         if (readNb) readNb.textContent = line(s, 0);
         if (readEn) readEn.textContent = line(s, 1);
+        syncClock();
       },
     });
   } catch (e) {
@@ -156,6 +269,7 @@ async function go() {
     return;
   }
   window.__bergen = api;
+  syncClock = timeControl(api);
 
   if (reduced) { setInterval(() => api.redraw(), 60000); return; }
 

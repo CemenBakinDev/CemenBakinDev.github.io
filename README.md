@@ -17,15 +17,20 @@ styles.css        tokens, layout, and the print stylesheet
 fonts/            the three families, self-hosted (Latin subset, SIL OFL)
 main.js           language memory, theme memory, the bar, the introductions
 home.js           starts the opening scene, writes its readout, places the
-                  summit labels, and the screenshot that follows the pointer
+                  summit labels, the time control (dial, moments, drag), and
+                  the screenshot that follows the pointer
 bergen/           the renderer: astro.js (sun, moon, stars), weather.js
-                  (MET + NOAA, cached by Expires), shaders.js, renderer.js
-                  (WebGL2 passes), scene.js (loads the bake, the camera, the
-                  frame loop, adaptive resolution)
+                  (MET + NOAA, cached by Expires), calendar.js (which
+                  decorations a moment gets, and the firework schedule),
+                  shaders.js, renderer.js (WebGL2 passes), scene.js (loads
+                  the bake, the camera, the clock, the frame loop, adaptive
+                  resolution)
 assets/           screenshots as webp, the favicon, share.jpg
 assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
-                  scene.json, skyline.svg, and the two poster stills
-tools/            bake_bergen.py (the data bake), check_astro.mjs and
+                  scene.json, skyline.svg, the two poster stills, and
+                  decor.json (where the lights and flags go)
+tools/            bake_bergen.py (the data bake), bake_decor.py (decor.json,
+                  from buildings.bin and OpenStreetMap), check_astro.mjs and
                   check_astro.py (the accuracy checks the colophon quotes)
 ```
 
@@ -45,7 +50,25 @@ is idle, checks for WebGL2 on a throwaway canvas first (so a browser that
 cannot draw never downloads the megabyte of terrain), and fades the canvas in
 over the still after the first frame. It stays on the still with no WebGL2,
 with Save-Data (a button offers the live scene and says what it costs), or on
-any error. Reduced motion renders one frame and redraws it once a minute.
+any error. Reduced motion renders one frame and redraws it once a minute, and
+whenever the visitor picks another moment.
+
+**Moving through time.** `api.setTime(ms)` pins the scene's clock to a moment,
+and it runs on from there, so a preset still moves; `setTime(null)` goes back
+to now. `home.js` drives it from the dial, the moment buttons and a sideways
+drag (a screen's width is a day). A pinned moment inside MET's forecast is
+drawn with the forecast for that step; outside it, `scene.js` uses an ordinary
+sky for the month and reports `wxSource: "assumed"`, and the readout then
+shows no temperature or wind. Keep it that way: an invented number in the
+caption is exactly what the colophon promises not to show.
+
+**Decorations.** December gets lights (Bryggen's harbour gables, the quay of
+Vågen, the tree on Torgallmenningen), May gets flags, and 31 December 16:00 to
+5 January gets fireworks. `bergen/calendar.js` decides, in Europe/Oslo time;
+`decor.json` loads only when a month needs it. Rockets are a pure function of
+the time (a hash per quarter second), so there is no state to keep. Re-bake
+`decor.json` with `tools/bake_decor.py` after `bake_bergen.py`; it caches its
+Overpass answer in `tools/.cache/vagen.json`.
 
 **Re-baking.** `tools/bake_bergen.py` fetches from Kartverket's WCS, Overpass
 and the Yale BSC mirror into `tools/.cache/` (gitignored) and writes

@@ -10,9 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js";
-import * as W from "./weather.js";
-import { Renderer } from "./renderer.js";
+import * as A from "./astro.js?v=13";
+import * as W from "./weather.js?v=13";
+import * as C from "./calendar.js?v=13";
+import { Renderer, FW_MAX } from "./renderer.js?v=13";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -91,7 +92,7 @@ export async function load(base) {
    position, normal, (along the wall, up the wall, building id). */
 function buildingMesh(buf, cam) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const verts = [], idx = [], wins = [];
+  const verts = [], idx = [], wins = [], sites = [];
   let o = 0, id = 0;
   while (o < buf.length) {
     const n = dv.getUint8(o);
@@ -111,6 +112,9 @@ function buildingMesh(buf, cam) {
     }
     if (area < 0) ring.reverse();
     const top = foot + height, bottom = foot - 4;
+    let sx = 0, sz = 0;
+    for (const [rx, rz] of ring) { sx += rx; sz += rz; }
+    sites.push(sx / n, sz / n, top);
     let along = 0;
     for (let i = 0; i < n; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
@@ -139,7 +143,169 @@ function buildingMesh(buf, cam) {
     for (const [rx, rz] of ring) verts.push(rx, top, rz, 0, 1, 0, 0, height, id);
     for (const t of earclip(ring)) idx.push(b + t);
   }
-  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), count: id, windows: new Float32Array(wins) };
+  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), count: id, windows: new Float32Array(wins),
+           sites: new Float32Array(sites) };
+}
+
+/* The surface height at grid point (x, z), bilinear. */
+function heightAt(data, x, z) {
+  const g = data.grid, H = data.heights;
+  const c = (x + g.w * g.res / 2) / g.res - 0.5, r = (z + g.h * g.res / 2) / g.res - 0.5;
+  const c0 = Math.max(0, Math.min(g.w - 2, Math.floor(c))), r0 = Math.max(0, Math.min(g.h - 2, Math.floor(r)));
+  const fx = Math.min(1, Math.max(0, c - c0)), fy = Math.min(1, Math.max(0, r - r0));
+  const i = r0 * g.w + c0;
+  return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fy) + (H[i + g.w] * (1 - fx) + H[i + g.w + 1] * fx) * fy;
+}
+
+/* ------------------------------------------------------------ calendar */
+
+/* December's lights, as points: position, colour, phase, flux, twinkle.
+   Flux is in lit windows (see GLOW in shaders.js). A real bulb on a string
+   is a fraction of one; these are brighter than life, about half a window
+   each, so that from two kilometres a string reads as a thread of light. */
+function christmasLights(data, decor) {
+  const out = [];
+  const warm = [1.0, 0.74, 0.46], gold = [1.0, 0.6, 0.26];
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const put = (x, y, z, col, flux, tw) => out.push(x, y, z, col[0], col[1], col[2], rnd(), flux, tw);
+  const line = (a, b, step, col, flux, tw) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / step));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      put(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, col, flux, tw);
+    }
+  };
+  /* Bryggen: each gable facing the harbour outlined, a triangle on the
+     wall from the eaves to the ridge, and the corners down to the street. */
+  for (const [x0, z0, x1, z1, foot, top] of decor.facades) {
+    const L = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / L * 0.3, nz = -(x1 - x0) / L * 0.3;
+    const eave = foot + (top - foot) * 0.6;
+    const A0 = [x0 + nx, eave, z0 + nz], A1 = [x1 + nx, eave, z1 + nz];
+    const peak = [(x0 + x1) / 2 + nx, top - 0.3, (z0 + z1) / 2 + nz];
+    line(A0, peak, 0.5, warm, 0.6, 0.15);
+    line(peak, A1, 0.5, warm, 0.6, 0.15);
+    line([x0 + nx, foot + 2.6, z0 + nz], A0, 0.5, warm, 0.6, 0.15);
+    line([x1 + nx, foot + 2.6, z1 + nz], A1, 0.5, warm, 0.6, 0.15);
+  }
+  /* The quay: a garland on posts every 14 m, sagging between them. From
+  the boat its bulbs are closer together than a pixel, so whatever their
+  colour they add up to one warm thread; what shows is the shimmer. */
+  const q = decor.quay;
+  let run = 0;
+  for (let i = 1; i < q.length; i++) {
+    const [ax, az] = q[i - 1], [bx, bz] = q[i];
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.0));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      const s = (run + L * t) % 14 / 14;
+      const ground = Math.max(1.2, heightAt(data, x, z));
+      put(x, ground + 4.2 - 1.1 * Math.sin(Math.PI * s), z, rnd() < 0.2 ? gold : warm, 0.45, 0.5);
+    }
+    run += L;
+  }
+  /* Torgallmenningen's tree: a spiral of lights up a cone, a star on top. */
+  const [tx, tz, th] = decor.tree;
+  const base = heightAt(data, tx, tz);
+  for (let i = 0; i < 520; i++) {
+    const t = i / 520, a = t * Math.PI * 2 * 11, r = (1 - t) * 4.6 + 0.25;
+    put(tx + r * Math.cos(a), base + 1.2 + t * (th - 2.2), tz + r * Math.sin(a), rnd() < 0.15 ? gold : warm, 0.5, 0.35);
+  }
+  put(tx, base + th, tz, [1.0, 0.86, 0.6], 8.0, 0.1);
+  return new Float32Array(out);
+}
+
+/* May's flags: one on a pole from each Bryggen gable facing the harbour,
+   big ones, 4.4 by 3.2 m, on poles every 22 m along the quay, and across
+   the town one in three of the buildings the camera sees within 3.5 km, on
+   a pole just above its roof. Real flagpoles mostly stand in gardens; at
+   this distance a flag in a garden is hidden by the house in front, so the
+   pole is moved up to where it can be seen. Decoration, not a record. */
+function mayFlags(data, decor, sites, cam) {
+  const verts = [], idx = [];
+  const NU = 6, NV = 4;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const flag = (x, y, z, w, h) => {
+    const b = verts.length / 9, sd = rnd();
+    for (let j = 0; j <= NV; j++)
+      for (let i = 0; i <= NU; i++) verts.push(x, y, z, i / NU, j / NV, sd, w, h, 0);
+    for (let j = 0; j < NV; j++)
+      for (let i = 0; i < NU; i++) {
+        const a = b + j * (NU + 1) + i;
+        idx.push(a, a + 1, a + NU + 1, a + 1, a + NU + 2, a + NU + 1);
+      }
+  };
+  for (const [x0, z0, x1, z1, foot, top] of decor.facades) {
+    const L = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / L, nz = -(x1 - x0) / L;
+    flag((x0 + x1) / 2 + nx * 1.4, foot + (top - foot) * 0.72, (z0 + z1) / 2 + nz * 1.4, 2.2, 1.6);
+  }
+  const q = decor.quay;
+  let run = 0, next = 10;
+  for (let i = 1; i < q.length; i++) {
+    run += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+    if (run < next) continue;
+    next += 22;
+    const [x, z] = q[i];
+    flag(x, Math.max(1.2, heightAt(data, x, z)) + 13, z, 4.4, 3.2);
+  }
+  for (let i = 0; i < sites.length; i += 3) {
+    const x = sites[i], z = sites[i + 1];
+    if (Math.hypot(x - cam.x, z - cam.z) > 3500 || C.hash(i, 17) > 0.34) continue;
+    flag(x + (C.hash(i, 18) - 0.5) * 6, sites[i + 2] + 6, z + (C.hash(i, 19) - 0.5) * 6, 3.6, 2.6);
+  }
+  return { verts: new Float32Array(verts), idx: new Uint32Array(idx) };
+}
+
+/* The rockets in the air at instant ms: for each quarter second of the last
+   six, how many went up is drawn from the schedule's rate and a hash of
+   that quarter second, so the sky is the same for everyone and needs no
+   memory. Written straight into the renderer's instance layout. */
+const FW_SLOT = 0.25, FW_SPAN = 6.0;
+const PALETTE = [[1, 0.12, 0.08], [0.2, 1, 0.3], [0.3, 0.45, 1], [1, 0.62, 0.18], [0.78, 0.3, 1], [0.92, 0.92, 1], [1, 0.4, 0.1]];
+function rockets(ms, rate, decor, sites, out, flash) {
+  const tNow = ms / 1000;
+  const s1 = Math.floor(tNow / FW_SLOT), s0 = Math.floor((tNow - FW_SPAN) / FW_SLOT);
+  let n = 0;
+  flash[0] = flash[1] = flash[2] = 0;
+  for (let s = s0; s <= s1 && n < FW_MAX; s++) {
+    for (const harbour of [false, true]) {
+      const perMin = harbour ? rate.harbour : rate.city;
+      if (!perMin) continue;
+      const lam = perMin / 60 * FW_SLOT;
+      const count = Math.floor(lam) + (C.hash(s, harbour ? 2 : 1) < lam % 1 ? 1 : 0);
+      for (let j = 0; j < count && n < FW_MAX; j++) {
+        const h = (k) => C.hash(s * 31 + j, k + (harbour ? 100 : 0));
+        let x, z, y0, y, speed, rise;
+        if (harbour) {
+          const p = decor.harbour[Math.floor(h(3) * decor.harbour.length)];
+          x = p[0] + (h(4) - 0.5) * 10; z = p[1] + (h(5) - 0.5) * 10; y0 = 0.5;
+          y = 170 + h(6) * 120; speed = 42 + h(7) * 22; rise = 2.0 + h(8) * 0.6;
+        } else {
+          const i = Math.floor(h(3) * (sites.length / 3));
+          x = sites[i * 3] + (h(4) - 0.5) * 20; z = sites[i * 3 + 1] + (h(5) - 0.5) * 20; y0 = sites[i * 3 + 2];
+          y = y0 + 50 + h(6) * 80; speed = 22 + h(7) * 16; rise = 1.3 + h(8) * 0.6;
+        }
+        const k = h(9), kind = k < 0.62 ? 0 : k < 0.84 ? 1 : 2;
+        const col = kind === 1 ? [1, 0.6, 0.24] : kind === 2 ? [0.95, 0.95, 1] : PALETTE[Math.floor(h(10) * PALETTE.length)];
+        const age = tNow - (s * FW_SLOT + h(11) * FW_SLOT + rise);
+        const life = kind === 1 ? 3.4 : kind === 2 ? 2.6 : 1.8;
+        if (age < -rise || age > life) continue;
+        const o = n * 12;
+        out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = age;
+        out[o + 4] = col[0]; out[o + 5] = col[1]; out[o + 6] = col[2]; out[o + 7] = kind;
+        out[o + 8] = y0; out[o + 9] = speed; out[o + 10] = h(12); out[o + 11] = rise;
+        n++;
+        /* Its light on the cloud and the haze: a big shell over the harbour
+           lights the whole deck for a moment, a small rocket barely. */
+        if (age > 0) {
+          const e = (harbour ? 1 : 0.12) * Math.exp(-age * 2.5) * 6e-6;
+          flash[0] += col[0] * e; flash[1] += col[1] * e; flash[2] += col[2] * e;
+        }
+      }
+    }
+  }
+  return n;
 }
 
 /* Ear clipping for a simple counter-clockwise polygon. O(n^2), and the
@@ -280,6 +446,38 @@ export async function start(canvas, opts = {}) {
   const R = new Renderer(canvas, data);
   const north = data.north;
 
+  /* The calendar. Its file loads only once a month needs it; the rockets
+     go up from roofs the camera can see. */
+  const cal = { want: null, set: undefined, decor: null, loading: null, sec: -1, occ: null,
+                fw: new Float32Array(FW_MAX * 12), flash: new Float32Array(3), sites: null };
+  {
+    const all = data.buildings.sites, keep = [], hd = cam0.heading * D2R;
+    for (let i = 0; i < all.length; i += 3) {
+      const dx = all[i] - cam0.x, dz = all[i + 1] - cam0.z, d = Math.hypot(dx, dz);
+      const off = Math.abs(((Math.atan2(dx, -dz) - hd) / D2R + 540) % 360 - 180);
+      if (d > 900 && d < 6500 && off < 24) keep.push(all[i], all[i + 1], all[i + 2]);
+    }
+    cal.sites = new Float32Array(keep);
+  }
+  function calendar(ms) {
+    const sec = Math.floor(ms / 1000);
+    if (sec !== cal.sec) { cal.sec = sec; cal.occ = C.occasions(ms); }
+    const occ = cal.occ;
+    const want = occ.christmas ? "christmas" : occ.fireworks ? "fireworks" : occ.may ? "may" : null;
+    if (want && !cal.decor && !cal.loading)
+      cal.loading = fetch(base + "decor.json").then((r) => r.json()).then((d) => {
+        cal.decor = d;
+        /* A still frame was drawn without it; draw it again. */
+        if (reduced) api.redraw();
+      }).catch(() => {});
+    if (cal.decor && cal.set !== want) {
+      cal.set = want;
+      R.setDecor(want === "christmas" ? christmasLights(data, cal.decor) : null);
+      R.setFlags(want === "may" ? mayFlags(data, cal.decor, cal.sites, cam0) : null);
+    }
+    return occ;
+  }
+
   /* ENU (true) to world (UTM grid, -z north). */
   const tn = north * D2R;
   const WN = [Math.cos(tn), Math.sin(tn), 0, 0, 0, 1, Math.sin(tn), -Math.cos(tn), 0];
@@ -289,12 +487,18 @@ export async function start(canvas, opts = {}) {
     return [WN[0] * e + WN[1] * n, u, WN[6] * e + WN[7] * n];
   };
 
-  let wx = null, kpNow = 0;
+  let wx = null, fc = null, kpNow = 0;
   const conditions = { status: "loading", wx: null, kp: null };
+  /* The clock. Normally the visitor's; pinned, it runs on from a chosen
+     moment, so a preset still moves (the rockets fly, the stars turn). */
+  const clock = opts.now || (() => Date.now());
+  let pinned = null;
+  const now = () => (pinned ? pinned.ms + (performance.now() - pinned.at) : clock());
   const refreshWeather = async () => {
     try {
       const f = await W.weather();
-      wx = W.conditionsAt(f, now());
+      fc = f;
+      wx = W.conditionsAt(f, clock());
       conditions.wx = wx;
       conditions.status = wx ? "ok" : "stale";
     } catch (e) {
@@ -303,7 +507,21 @@ export async function start(canvas, opts = {}) {
     try { const k = await W.kp(); kpNow = k.kp; conditions.kp = k; } catch (e) { /* aurora stays off */ }
   };
   const override = opts.weather || null;
-  const now = opts.now || (() => Date.now());
+  /* The weather a frame is drawn with, and where it came from: now, MET's
+     forecast for a chosen moment within it, or, further off, an ordinary
+     day for the month that the readout calls assumed. */
+  const fcAt = { key: -1, fc: null, wx: null };
+  const FALLBACK = { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
+  function weatherAt(ms) {
+    if (override) return [override, "override"];
+    if (!pinned) return [wx || FALLBACK, wx ? "now" : "fallback"];
+    const key = Math.floor(ms / 60000);
+    if (fcAt.key !== key || fcAt.fc !== fc) { fcAt.key = key; fcAt.fc = fc; fcAt.wx = fc && W.conditionsAt(fc, ms); }
+    if (fcAt.wx) return [fcAt.wx, "forecast"];
+    const mo = new Date(ms).getUTCMonth();
+    const t = [2, 2, 4, 7, 11, 14, 16, 16, 13, 9, 5, 3][mo];
+    return [{ temperature: t, cloud: 0.3, cloudLow: 0.05, fog: 0, humidity: 0.75, windFrom: 160, wind: 3, rain: 0, symbol: null }, "assumed"];
+  }
 
   const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5) };
   const start0 = performance.now();
@@ -311,7 +529,7 @@ export async function start(canvas, opts = {}) {
   function frameParams(tSec) {
     const ms = now();
     const s = A.sun(ms, LAT, LON), m = A.moon(ms, LAT, LON);
-    const c = override || wx || { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
+    const [c, wxSource] = weatherAt(ms);
     const mie = 3.996e-6 * (1 + 2.5 * Math.pow(c.humidity, 6) + 5 * c.fog);
     const sunT = transmittance(s.apparent, mie);
     const moonT = transmittance(m.apparent, mie);
@@ -323,6 +541,13 @@ export async function start(canvas, opts = {}) {
     const moonDir = toWorld(m.apparent, m.az);
     const keyMoon = s.apparent < -3 && m.apparent > 0;
     const night = smooth(-2, -12, s.apparent);
+    const occ = calendar(ms);
+    const decor = occ.christmas && cal.decor ? smooth(2, -3, s.apparent) : 0;
+    let fw = null;
+    if (occ.fireworks && cal.decor && s.apparent < -3) {
+      const count = rockets(ms, occ.fireworks, cal.decor, cal.sites, cal.fw, cal.flash);
+      fw = { data: cal.fw, count };
+    }
 
     /* Camera: a slow breathing drift, the pointer, and the scroll. */
     const drift = reduced ? 0 : tSec;
@@ -385,6 +610,7 @@ export async function start(canvas, opts = {}) {
       lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
       winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)),
       time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
+      decor, fw, flash: fw ? cal.flash : null, flags: occ.may && !!cal.decor, occasions: occ, wxSource,
     };
   }
 
@@ -392,14 +618,6 @@ export async function start(canvas, opts = {}) {
 
   function labels(f) {
     if (!opts.onLabels) return;
-    const g = data.grid, H = data.heights;
-    const heightAt = (x, z) => {
-      const c = (x + g.w * g.res / 2) / g.res - 0.5, r = (z + g.h * g.res / 2) / g.res - 0.5;
-      const c0 = Math.max(0, Math.min(g.w - 2, Math.floor(c))), r0 = Math.max(0, Math.min(g.h - 2, Math.floor(r)));
-      const fx = Math.min(1, Math.max(0, c - c0)), fy = Math.min(1, Math.max(0, r - r0));
-      const i = r0 * g.w + c0;
-      return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fy) + (H[i + g.w] * (1 - fx) + H[i + g.w + 1] * fx) * fy;
-    };
     const out = [];
     for (const s of data.summits) {
       const d = Math.hypot(s.x - f.cam[0], s.z - f.cam[2]);
@@ -420,7 +638,7 @@ export async function start(canvas, opts = {}) {
         const qx = f.cam[0] + (s.x - f.cam[0]) * t, qz = f.cam[2] + (s.z - f.cam[2]) * t;
         const qy = f.cam[1] + (p[1] - f.cam[1]) * t;
         const dd = d * t;
-        if (heightAt(qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
+        if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
       }
       out.push({ name: s.name, ele: s.ele, grid: s.grid, x, y, hidden, dist: d });
     }
@@ -467,7 +685,8 @@ export async function start(canvas, opts = {}) {
 
   function stateFor(f) {
     return { ms: f.ms, sun: f.sun, moon: f.moon, conditions, kp: conditions.kp, scale: state.scale,
-             fps: null, renderer: R };
+             fps: null, renderer: R, pinned: !!pinned, wx: f.conditions, wxSource: f.wxSource,
+             occasions: f.occasions };
   }
 
   const api = {
@@ -475,6 +694,16 @@ export async function start(canvas, opts = {}) {
     pause() { state.running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     redraw() { first = true; if (!raf) { state.running = true; raf = requestAnimationFrame(tick); } },
     pointer(x, y) { state.pointer = [x, y]; },
+    /* Show another moment (ms since epoch), or null for now. `jump` lets
+       the eye adapt at once, as after a cut, instead of over a second. */
+    setTime(ms, jump) {
+      pinned = ms == null ? null : { ms, at: performance.now() };
+      if (jump) state.exT = null;
+      lastLabels = 0;
+      if (reduced) api.redraw();
+    },
+    get time() { return now(); },
+    get pinned() { return !!pinned; },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },
     /* Render n frames back to back and wait for the GPU each time: the cost

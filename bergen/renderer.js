@@ -12,9 +12,12 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js";
+import * as S from "./shaders.js?v=13";
 
 const HALF_FLOAT = 0x140b;
+const NO_FLASH = new Float32Array(3);
+/* Rockets in the air at once, and sparks per rocket. */
+export const FW_MAX = 128, FW_SPARKS = 160, FW_TRAIL = 4;
 
 export class Renderer {
   constructor(canvas, data) {
@@ -47,6 +50,9 @@ export class Renderer {
       lum: this.program(S.FULL_VS, S.LUM_FS),
       adapt: this.program(S.FULL_VS, S.ADAPT_FS),
       win: this.program(S.WIN_VS, S.WIN_FS),
+      decor: this.program(S.DECOR_VS, S.GLOW_FS),
+      fw: this.program(S.FW_VS, S.GLOW_FS),
+      flag: this.program(S.FLAG_VS, S.FLAG_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
@@ -56,6 +62,9 @@ export class Renderer {
     this.textures();
     this.meshes();
     this.bakeNormals();
+    this.fireworksBuffer();
+    this.decorMesh = null;
+    this.flagMesh = null;
     this.size = [0, 0];
     this.lastLUT = null;
     this.lastShadow = null;
@@ -336,6 +345,68 @@ export class Renderer {
     }
   }
 
+  /* The calendar's lights: position, colour, phase, flux, twinkle, nine
+     floats a point. Replaced whenever the month brings a new set. */
+  setDecor(points) {
+    const gl = this.gl;
+    if (this.decorMesh) { gl.deleteVertexArray(this.decorMesh.vao); gl.deleteBuffer(this.decorMesh.vb); }
+    this.decorMesh = null;
+    if (!points || !points.length) return;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 36, 12);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, 28);
+    gl.bindVertexArray(null);
+    this.decorMesh = { vao, vb, count: points.length / 9 };
+  }
+
+  /* May's flags: hoist point, (u, v, seed), (width, height) per vertex. */
+  setFlags(mesh) {
+    const gl = this.gl;
+    if (this.flagMesh) { gl.deleteVertexArray(this.flagMesh.vao); gl.deleteBuffer(this.flagMesh.vb); gl.deleteBuffer(this.flagMesh.ib); }
+    this.flagMesh = null;
+    if (!mesh) return;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.verts, gl.STATIC_DRAW);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12);
+    }
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.flagMesh = { vao, vb, ib, count: mesh.idx.length };
+  }
+
+  /* One instance per rocket, rewritten each frame: burst point and age,
+     colour and kind, launch height, speed, seed and rise time. */
+  fireworksBuffer() {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, FW_MAX * 48, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.bindVertexArray(null);
+    this.fwMesh = { vao, vb };
+  }
+
   bakeNormals() {
     const gl = this.gl, g = this.data.grid;
     const p = this.progs.normal;
@@ -370,6 +441,7 @@ export class Renderer {
     if (u.uWx2) gl.uniform4fv(u.uWx2, f.wx2);
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
     if (u.uNight) gl.uniform1f(u.uNight, f.night);
+    if (u.uFlash) gl.uniform3fv(u.uFlash, f.flash || NO_FLASH);
     this.bind(p, "uSky", this.lut.t, 1);
     this.bind(p, "uNoise", this.tNoise, 2);
   }
@@ -404,6 +476,12 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+
+    /* This frame's rockets, for both the mirror and the world. */
+    if (f.fw && f.fw.count) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.fwMesh.vb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.fw.data, 0, f.fw.count * 12);
+    }
 
     /* 1. Reflection. */
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.refl.fb);
@@ -538,6 +616,19 @@ export class Renderer {
     gl.bindVertexArray(this.buildMesh.vao);
     if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.count, gl.UNSIGNED_INT, 0);
 
+    /* Flags, in May. */
+    if (this.flagMesh && f.flags) {
+      const fp = this.progs.flag;
+      gl.useProgram(fp.p);
+      this.common(fp, f);
+      gl.uniformMatrix4fv(fp.u.uVP, false, f.vp);
+      gl.uniform1f(fp.u.uMirror, m);
+      gl.uniform1f(fp.u.uKeyMoon, f.keyMoon ? 1 : 0);
+      this.bind(fp, "uShadow", this.shadow.t, 4);
+      gl.bindVertexArray(this.flagMesh.vao);
+      gl.drawElements(gl.TRIANGLES, this.flagMesh.count, gl.UNSIGNED_INT, 0);
+    }
+
     /* Lit windows, added, depth-tested against the city but not writing. */
     if (f.lit > 0.09 && !(f.skip & 8)) {
       const wp2 = this.progs.win;
@@ -556,6 +647,35 @@ export class Renderer {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
+
+    /* The calendar's lights and the fireworks, added like the windows. */
+    const glow = (p) => {
+      gl.useProgram(p.p);
+      this.common(p, f);
+      gl.uniformMatrix4fv(p.u.uVP, false, f.vp);
+      gl.uniform1f(p.u.uMirror, m);
+      gl.uniform1f(p.u.uWinGain, f.winGain);
+      gl.uniform1f(p.u.uPxAngle, f.pxAngle * (mirror ? 2 : 1));
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.depthMask(false);
+    };
+    if (this.decorMesh && f.decor > 0) {
+      const dp = this.progs.decor;
+      glow(dp);
+      gl.uniform1f(dp.u.uDecor, f.decor);
+      gl.bindVertexArray(this.decorMesh.vao);
+      gl.drawArrays(gl.POINTS, 0, this.decorMesh.count);
+    }
+    if (f.fw && f.fw.count) {
+      const fp = this.progs.fw;
+      glow(fp);
+      gl.uniform1f(fp.u.uSparks, FW_SPARKS);
+      gl.bindVertexArray(this.fwMesh.vao);
+      gl.drawArraysInstanced(gl.POINTS, 0, FW_SPARKS * FW_TRAIL, f.fw.count);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
 
     if (mirror) return;
 

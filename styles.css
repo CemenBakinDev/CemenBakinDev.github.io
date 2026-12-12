@@ -435,6 +435,73 @@ h1 {
 @media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
 .whatis { color: var(--ink-3); }
 .whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; }
+/* Moving through time: a quiet link in the caption opens the dial and the
+   moments, on a pane of the same glass as the summit plaques' text. */
+.time-toggle, .time-back {
+  margin-left: .9rem;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: .25em;
+  cursor: pointer;
+}
+.time-toggle:hover, .time-back:hover { text-decoration-color: var(--ink); }
+.time-toggle[aria-expanded="true"] { text-decoration-color: var(--ink); }
+.time-back { color: #f3cf8f; }
+.hero { touch-action: pan-y; }
+.hero.is-scrubbing { cursor: ew-resize; user-select: none; }
+.hero.is-live .scene { cursor: grab; }
+.hero.is-pinned .readout .dot { background: #f3cf8f; box-shadow: none; animation: none; }
+
+.time-panel {
+  position: absolute;
+  z-index: 3;
+  right: var(--gutter);
+  bottom: calc(100% + .8rem);
+  width: min(26rem, calc(100vw - 2 * var(--gutter)));
+  padding: 1rem 1.1rem 1.05rem;
+  background: rgb(12 12 20 / .62);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: 400 .74rem/1.5 var(--mono);
+  color: var(--ink-2);
+}
+.time-panel[hidden] { display: none; }
+.hero-foot { position: relative; }
+.dial { display: grid; gap: .55rem; }
+.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); letter-spacing: .04em; }
+.dial-head output { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial input {
+  width: 100%;
+  margin: 0;
+  accent-color: #f3cf8f;
+  cursor: ew-resize;
+}
+.moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .95rem; }
+.moments button {
+  font: 500 .7rem/1 var(--mono);
+  letter-spacing: .03em;
+  color: var(--ink);
+  background: rgb(255 255 255 / .07);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .5rem .72rem;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.moments button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .5); }
+.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .68rem; line-height: 1.55; }
+@media (max-width: 40rem) {
+  .time-toggle, .time-back { margin-left: 0; margin-right: .9rem; display: inline-block; margin-top: .35rem; }
+  .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
+}
+
 .golive {
   justify-self: start;
   font: 500 .72rem/1 var(--mono);

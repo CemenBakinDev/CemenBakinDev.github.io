@@ -32,7 +32,9 @@
     "work":           ["Work", "Arbeid"],
     "tongues":        ["Languages", "Språk"],
     "cue":            ["Go to the work", "Gå til arbeidet"],
-    "chapters":       ["Projects", "Prosjekter"]
+    "chapters":       ["Projects", "Prosjekter"],
+    "clock":          ["Time of day in Bergen", "Klokkeslett i Bergen"],
+    "moments":        ["Moments", "Øyeblikk"]
   };
 
   /* Image descriptions are the same problem as a label: one attribute, two

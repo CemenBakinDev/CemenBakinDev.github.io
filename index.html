@@ -23,8 +23,8 @@
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/bergen/poster-wide.webp" as="image" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
 <link rel="preload" href="assets/bergen/poster-tall.webp" as="image" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
-<link rel="stylesheet" href="fonts/fonts.css?v=12">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="fonts/fonts.css?v=13">
+<link rel="stylesheet" href="styles.css?v=13">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="home">
@@ -90,10 +90,27 @@
       <span lang="en">Bergen on 12 December 2026 at 15:45, a still from the code that otherwise draws the city live.</span>
     </p>
     <p class="whatis">
-      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
-      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
+      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
+      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser." data-pinned="A moment other than now, computed in your browser.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
       <a href="#made"><span lang="nb">Slik er det gjort</span><span lang="en">How it is made</span></a>
+      <button type="button" class="time-toggle" data-time-toggle aria-expanded="false" aria-controls="time-panel" hidden><span lang="nb">Spol i tid</span><span lang="en">Move through time</span></button>
+      <button type="button" class="time-back" data-time-back hidden><span lang="nb">Tilbake til nå</span><span lang="en">Back to now</span></button>
     </p>
+    <div class="time-panel" id="time-panel" data-time-panel hidden>
+      <label class="dial">
+        <span class="dial-head"><span lang="nb">Klokka i Bergen</span><span lang="en">The clock in Bergen</span> <output data-time-out></output></span>
+        <input type="range" min="0" max="1435" step="5" data-time-range data-l10n="clock" aria-label="Klokkeslett i Bergen">
+      </label>
+      <div class="moments" role="group" data-l10n="moments" aria-label="Øyeblikk">
+        <button type="button" data-moment="now"><span lang="nb">Nå</span><span lang="en">Now</span></button>
+        <button type="button" data-moment="newyear"><span lang="nb">Nyttårsnatt</span><span lang="en">New Year’s midnight</span></button>
+        <button type="button" data-moment="christmas"><span lang="nb">Julaften</span><span lang="en">Christmas Eve</span></button>
+        <button type="button" data-moment="darkest"><span lang="nb">Mørkeste dag</span><span lang="en">The darkest day</span></button>
+        <button type="button" data-moment="may17"><span lang="nb">17. mai</span><span lang="en">17 May</span></button>
+        <button type="button" data-moment="midsummer"><span lang="nb">Midtsommernatt</span><span lang="en">Midsummer night</span></button>
+      </div>
+      <p class="time-note"><span lang="nb">Du kan også dra sidelengs over byen. Lyset regnes ut for øyeblikket du velger. Været er METs varsel når øyeblikket er innenfor det, ellers en vanlig dag for måneden.</span><span lang="en">You can also drag sideways across the city. The light is computed for the moment you choose. The weather is MET’s forecast when the moment falls within it, otherwise an ordinary day for the month.</span></p>
+    </div>
     <button type="button" class="golive" data-golive hidden>
       <span lang="nb">Vis Bergen live (1,1 MB)</span><span lang="en">Show Bergen live (1.1 MB)</span>
     </button>
@@ -270,7 +287,7 @@
   </div>
 </section>
 
-<script src="main.js?v=12" defer></script>
-<script type="module" src="home.js?v=12"></script>
+<script src="main.js?v=13" defer></script>
+<script type="module" src="home.js?v=13"></script>
 </body>
 </html>

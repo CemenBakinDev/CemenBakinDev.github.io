@@ -22,6 +22,7 @@ uniform vec4 uWx;          /* cloud cover, low cloud, fog, rain mm/h */
 uniform vec4 uWx2;         /* temperature C, wind toward (rad), wind m/s, humidity */
 uniform float uTime;       /* seconds, for motion only */
 uniform float uNight;      /* 0 day .. 1 full night, from the sun's altitude */
+uniform vec3 uFlash;       /* fireworks: their light on the cloud and the haze */
 uniform sampler2D uSky;    /* sky-view table */
 uniform sampler2D uNoise;  /* 256^2 random, tiling */
 
@@ -48,7 +49,7 @@ vec3 deckLight() {
   vec3 tot = e * 0.55 + sky * 0.7;
   float L = dot(tot, vec3(0.2126, 0.7152, 0.0722)) / PI;
   vec3 tint = tot / max(1e-12, dot(tot, vec3(0.3333)));
-  return L * mix(vec3(0.92, 0.95, 1.0), tint, 0.22) + vec3(0.9, 0.78, 0.72) * 7e-6 * uNight;
+  return L * mix(vec3(0.92, 0.95, 1.0), tint, 0.22) + vec3(0.9, 0.78, 0.72) * 7e-6 * uNight + uFlash;
 }
 
 float hash12(vec2 p) {
@@ -974,4 +975,179 @@ void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float a = exp(-dot(q, q) * 2.5);
   o = vec4(vCol * vI * a * 1.8, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Points of light that are not windows: the calendar's decorations and the
+   fireworks. Like the windows they are smaller than a pixel at this range,
+   so each is a sprite of about two pixels carrying the light the point would
+   put on the sensor. Unlike the windows they go through the same air as the
+   rest of the scene: haze reddens them with distance and fog takes them. */
+export const GLOW = /* glsl */ `
+uniform mat4 uVP;
+uniform float uMirror;
+uniform float uPxAngle;   /* radians per framebuffer pixel */
+uniform float uWinGain;
+
+vec3 air(vec3 p) {
+  vec3 v = p - uCam;
+  float dist = length(v);
+  float hAvg = max(0.0, (uCam.y + p.y) * 0.5);
+  float haze = 1.0 + uWx2.w * 2.5 + uWx.z * 25.0 + uWx.w * 3.0;
+  vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) * exp(-hAvg / 8000.0) + vec3(4.4e-6 * haze) * exp(-hAvg / 1200.0);
+  float fogD = uWx.z * 3.0e-3 * exp(-hAvg / 260.0);
+  float base = 520.0 - 260.0 * uWx.y;
+  float inCloud = smoothstep(base, base + 180.0, p.y) * uWx.y;
+  return exp(-ext * dist) * exp(-fogD * dist) * (1.0 - 0.92 * inCloud);
+}
+
+/* Places p on screen, bent by the earth like the terrain, and returns the
+   light it carries per sprite: flux in units of a lit window's at 1 m,
+   divided over the pixels the sprite covers. */
+vec3 glow(vec3 p, vec3 flux, out float size) {
+  float r = length(p.xz - uCam.xz);
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  vec3 q = p;
+  if (uMirror > 0.5) q.y = -q.y;
+  gl_Position = uVP * vec4(q, 1.0);
+  float d = length(uCam - p);
+  size = 1.8;
+  return flux * air(p) * 6.5e-4 * uWinGain / (d * d * uPxAngle * uPxAngle * size * size);
+}
+`;
+
+/* December's lights and May's flags: a fixed set of points the page makes
+   from decor.json when the month comes round. */
+export const DECOR_VS = COMMON + GLOW + /* glsl */ `
+in vec3 aPos;
+in vec4 aNrm;     /* colour, phase */
+in vec2 aUV;      /* flux, twinkle */
+uniform float uDecor;
+out vec3 vCol;
+void main() {
+  float size;
+  float tw = 1.0 - aUV.y * (0.5 + 0.5 * sin(uTime * (0.7 + 1.9 * fract(aNrm.w * 7.1)) + aNrm.w * 40.0));
+  vCol = glow(aPos, aNrm.rgb * aUV.x * tw * uDecor, size);
+  gl_PointSize = size;
+  if (uDecor <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+/* Fireworks. One instance per rocket, one vertex per spark and trail step:
+   the CPU says where and how old each rocket is, the shader flies its
+   sparks out from there with drag and gravity, which is all a spark does. */
+export const FW_VS = COMMON + GLOW + /* glsl */ `
+in vec4 aPos;     /* burst point, age (s; negative while rising) */
+in vec4 aNrm;     /* colour, kind (0 peony, 1 willow, 2 glitter) */
+in vec4 aUV;      /* launch height, burst speed, seed, rise time */
+uniform float uSparks;
+out vec3 vCol;
+const int TRAIL = 4;
+
+float h11(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+
+void main() {
+  int id = gl_VertexID;
+  int spark = id / TRAIL, tail = id - spark * TRAIL;
+  float seed = aUV.z, kind = aNrm.w;
+  float age = aPos.w - float(tail) * 0.045;
+  vec3 p = aPos.xyz;
+  vec3 flux = vec3(0.0);
+  if (age < 0.0) {
+    /* Still rising: only the first spark, a dim orange point climbing. */
+    float rise = aUV.w;
+    float u = clamp(1.0 + age / rise, 0.0, 1.0);
+    p.y = aUV.x + (aPos.y - aUV.x) * (1.0 - (1.0 - u) * (1.0 - u));
+    flux = spark == 0 && age > -rise ? vec3(1.0, 0.55, 0.25) * 3.0 * (1.0 - float(tail) * 0.25) : vec3(0.0);
+  } else {
+    float s = float(spark) + seed * 1000.0;
+    float z = h11(s) * 2.0 - 1.0, a = h11(s + 0.37) * 6.2832;
+    vec3 dir = vec3(sqrt(1.0 - z * z) * cos(a), z, sqrt(1.0 - z * z) * sin(a));
+    float v0 = aUV.y * (0.85 + 0.3 * h11(s + 0.71));
+    float k = kind > 0.5 && kind < 1.5 ? 2.2 : 1.5;
+    float e = (1.0 - exp(-k * age)) / k;
+    float g = kind > 0.5 && kind < 1.5 ? 6.0 : 9.8;
+    vec2 windV = vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * 0.6;
+    p += dir * v0 * e + vec3(0.0, -1.0, 0.0) * (g / k) * (age - e) + vec3(windV.x, 0.0, windV.y) * age;
+    float life = kind > 0.5 && kind < 1.5 ? 3.2 : kind > 1.5 ? 2.4 : 1.6;
+    /* A star takes a moment to catch: without that, every burst would open
+       as a hundred sparks on one pixel. */
+    float fade = smoothstep(0.0, 0.14, age) * exp(-age / (life * 0.45)) * smoothstep(life, life * 0.6, age);
+    /* White-hot for the first moments, then the star's own colour. */
+    vec3 col = mix(vec3(1.0, 0.95, 0.85), aNrm.rgb, smoothstep(0.02, 0.25, age));
+    float flick = kind > 1.5 ? step(0.55, h11(s + floor(age * 24.0))) * 2.2 : 1.0;
+    flux = col * fade * flick * 2.2 * (1.0 - float(tail) * 0.24) * (float(spark) < uSparks ? 1.0 : 0.0);
+    /* The burst itself: a flash at the centre for a tenth of a second. */
+    if (spark == 0 && tail == 0) { p = aPos.xyz; flux += vec3(1.0, 0.95, 0.9) * 18.0 * exp(-age * 30.0); }
+  }
+  float size;
+  vCol = glow(p, flux, size);
+  gl_PointSize = size;
+  if (dot(flux, flux) <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+export const GLOW_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 vCol;
+out vec4 o;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  o = vec4(vCol * exp(-dot(q, q) * 2.5) * 1.8, 1.0);
+}`;
+
+/* May's flags: real cloth, lit and fogged like the walls they hang by, not
+   points of light. Each is a small grid that streams downwind and waves,
+   and hangs limp when the air is still. */
+export const FLAG_VS = COMMON + /* glsl */ `
+in vec3 aPos;     /* the top of the hoist */
+in vec3 aNrm;     /* u along the flag, v down it, seed */
+in vec3 aUV;      /* width, height */
+uniform mat4 uVP;
+uniform float uMirror;
+out vec3 vPos;
+out vec3 vN;
+out vec2 vF;
+void main() {
+  float u = aNrm.x, v = aNrm.y, seed = aNrm.z, w = aUV.x, h = aUV.y;
+  float wind = uWx2.z;
+  vec2 to = vec2(sin(uWx2.y), -cos(uWx2.y));
+  float swing = sin(uTime * 0.31 + seed * 20.0) * 0.3 / (1.0 + wind * 0.3);
+  vec2 dir = normalize(to + vec2(-to.y, to.x) * swing);
+  vec2 side = vec2(-dir.y, dir.x);
+  float limp = 1.0 - smoothstep(0.6, 5.0, wind);
+  float k = 6.0, sp = 2.5 + wind * 0.7, amp = (0.05 + 0.05 * min(wind, 12.0) / 12.0) * w;
+  float ph = u * k - uTime * sp + seed * 6.0;
+  vec3 p = aPos + vec3(dir.x, 0.0, dir.y) * u * w * (1.0 - 0.85 * limp)
+         + vec3(0.0, -v * h - limp * u * w * 0.8, 0.0)
+         + vec3(side.x, 0.0, side.y) * sin(ph) * amp * u;
+  vN = normalize(vec3(side.x, 0.0, side.y) - vec3(dir.x, 0.0, dir.y) * cos(ph) * k * amp * u / w);
+  vF = vec2(u, v);
+  float r = length(p.xz - uCam.xz);
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  vPos = p;
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const FLAG_FS = COMMON + LIGHT + /* glsl */ `
+in vec3 vPos;
+in vec3 vN;
+in vec2 vF;
+out vec4 o;
+uniform sampler2D uShadow;
+uniform float uMirror;
+void main() {
+  if (uMirror > 0.5 && vPos.y < 0.0) discard;
+  /* The Norwegian flag, 22 by 16: red, a white cross four wide, a blue one
+     two wide, centred eight in from the hoist. Under a pixel it is its own
+     average, 61 % red, 18 % white, 21 % blue. */
+  vec3 red = vec3(0.50, 0.03, 0.05), white = vec3(0.78), blue = vec3(0.02, 0.05, 0.26);
+  float x = vF.x * 22.0, y = vF.y * 16.0;
+  float c = min(abs(x - 8.0), abs(y - 8.0));
+  vec3 alb = c < 1.0 ? blue : c < 2.0 ? white : red;
+  float fw = max(fwidth(x), fwidth(y));
+  alb = mix(alb, red * 0.614 + white * 0.182 + blue * 0.205, smoothstep(0.6, 2.5, fw));
+  vec3 n = normalize(vN);
+  if (dot(n, uCam - vPos) < 0.0) n = -n;
+  float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  o = vec4(fogged(shade(alb, n, 1.0, sh), vPos), 1.0);
 }`;
