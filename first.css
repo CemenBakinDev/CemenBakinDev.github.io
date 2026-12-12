@@ -473,7 +473,7 @@ h1 {
   /* The readout keeps room to be read whatever the caption beside it says. */
   .hero-foot { grid-template-columns: minmax(24rem, 1fr) minmax(0, auto); align-items: baseline; }
 }
-.hero-foot p { margin: 0; }
+.hero-foot p { margin: 0; text-wrap: pretty; }
 .readout { display: flex; gap: .6rem; align-items: baseline; }
 .readout .dot {
   flex: none;
@@ -556,6 +556,8 @@ h1 {
 .time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .68rem; line-height: 1.55; }
 @media (max-width: 40rem) {
   .time-toggle, .time-back { margin-left: 0; margin-right: .9rem; display: inline-block; margin-top: .35rem; }
+  /* the link often starts a line here: no margin to indent it */
+  .whatis a { margin-left: 0; }
   .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
 }
 

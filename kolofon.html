@@ -178,7 +178,7 @@
             <tr><th lang="en">Terrain, trees, city light</th><th lang="nb">Terreng, trær, bylys</th><td>862 KB</td></tr>
             <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
             <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
-            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>50 KB</td></tr>
+            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>51 KB</td></tr>
             <tr><th lang="en">December, May and the New Year only: where the decorations go</th><th lang="nb">Bare desember, mai og nyttår: hvor pynten skal</th><td>17 KB</td></tr>
           </tbody>
         </table>
@@ -216,10 +216,10 @@
             <tr><th></th><th lang="en">largest element drawn</th><th lang="nb">største element tegnet</th><th lang="en">main thread blocked</th><th lang="nb">hoved&shy;tråd blokkert</th><th lang="en">largest element drawn</th><th lang="nb">største element tegnet</th><th lang="en">layout shift</th><th lang="nb">layout&shy;skift</th></tr>
           </thead>
           <tbody>
-            <tr><th lang="en">Front page</th><th lang="nb">Forsiden</th><td>1,1 s</td><td>0 ms</td><td>0,5 s</td><td>0</td></tr>
-            <tr><th lang="en">Websites</th><th lang="nb">Nettsider</th><td>1,1 s</td><td>0 ms</td><td>0,4 s</td><td>0,011</td></tr>
-            <tr><th lang="en">Software</th><th lang="nb">Programvare</th><td>1,2 s</td><td>0 ms</td><td>0,3 s</td><td>0</td></tr>
-            <tr><th lang="en">Colophon</th><th lang="nb">Kolofon</th><td>1,3 s</td><td>20 ms</td><td>0,4 s</td><td>0,001</td></tr>
+            <tr><th lang="en">Front page</th><th lang="nb">Forsiden</th><td>1,5 s</td><td>0 ms</td><td>0,3 s</td><td>0</td></tr>
+            <tr><th lang="en">Websites</th><th lang="nb">Nettsider</th><td>1,2 s</td><td>0 ms</td><td>0,4 s</td><td>0,011</td></tr>
+            <tr><th lang="en">Software</th><th lang="nb">Programvare</th><td>1,1 s</td><td>0 ms</td><td>0,3 s</td><td>0</td></tr>
+            <tr><th lang="en">Colophon</th><th lang="nb">Kolofon</th><td>1,2 s</td><td>20 ms</td><td>0,4 s</td><td>0,001</td></tr>
           </tbody>
         </table>
       </div>
@@ -234,10 +234,10 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">The first screen in one trip</h3>
       <h3 lang="nb">Første skjerm på én tur</h3>
-      <p lang="en">A new connection sends about 14 KB before it waits to hear back. The front page’s HTML carries everything its first screen needs inside that: the styles for the bar and the opening, the font rules, and a 48-pixel copy of the still, which the real still replaces when it arrives. As the server sends it, it is 11.9 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the fonts: until they arrive, the browser draws with Times New Roman and Arial, scaled to the real faces’ widths measured on this site’s own text, so no line breaks differently and nothing moves when they land.</p>
-      <p lang="nb">En ny forbindelse sender rundt 14 KB før den venter på svar. HTML-en til forsiden har med alt første skjerm trenger innenfor det: stilene for menylinjen og åpningen, fontreglene og en 48 piksler bred kopi av stillbildet, som det ekte stillbildet erstatter når det kommer. Slik serveren sender den, er den 11,9 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er fontenes skyld: til de kommer, tegner nettleseren med Times New Roman og Arial, skalert til de ekte skriftenes bredde målt på sidens egen tekst, så ingen linje brytes annerledes og ingenting flytter seg når de lander.</p>
-      <p lang="en">Measured with Lighthouse’s phone settings, the network slowed for real rather than simulated, in three runs: the HTML has arrived at 0.68 to 0.71 s and the first screen is painted at 0.87 to 0.88 s, while the rest of the styles are still loading until 1.55 s, the serif until 1.78 s and the still until 2.04 s. Before, the page could not paint until its stylesheets had arrived.</p>
-      <p lang="nb">Målt med Lighthouses mobilinnstillinger, med nettet faktisk bremset og ikke simulert, i tre kjøringer: HTML-en er kommet etter 0,68 til 0,71 s og første skjerm er malt etter 0,87 til 0,88 s, mens resten av stilene fortsatt laster til 1,55 s, serifen til 1,78 s og stillbildet til 2,04 s. Før kunne siden ikke males før stilarkene var kommet.</p>
+      <p lang="en">A new connection sends about 14 KB before it waits to hear back. The front page’s HTML carries everything its first screen needs inside that: the styles for the bar and the opening, the font rules, a 32-pixel copy of each of the four stills, and the few lines that pick one for the light outside and start fetching it before anything else; the real still fades in over its copy when it arrives. As the server sends it, it is 13.2 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the fonts: until they arrive, the browser draws with Times New Roman and Arial, scaled to the real faces’ widths measured on this site’s own text, so no line breaks differently and nothing moves when they land.</p>
+      <p lang="nb">En ny forbindelse sender rundt 14 KB før den venter på svar. HTML-en til forsiden har med alt første skjerm trenger innenfor det: stilene for menylinjen og åpningen, fontreglene, en 32 piksler bred kopi av hvert av de fire stillbildene og de få linjene som velger ett etter lyset ute og begynner å hente det før noe annet; det ekte stillbildet toner inn over kopien når det kommer. Slik serveren sender den, er den 13,2 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er fontenes skyld: til de kommer, tegner nettleseren med Times New Roman og Arial, skalert til de ekte skriftenes bredde målt på sidens egen tekst, så ingen linje brytes annerledes og ingenting flytter seg når de lander.</p>
+      <p lang="en">Measured with Lighthouse’s phone settings, the network slowed for real rather than simulated, in three runs: the HTML has arrived at 0.66 to 0.67 s and the first screen is painted at 0.83 to 0.84 s, while the rest of the styles are still loading until 1.51 to 1.53 s, the serif until 1.71 to 1.76 s and the still (the night one, the largest) until 2.12 to 2.16 s. Before, the page could not paint until its stylesheets had arrived.</p>
+      <p lang="nb">Målt med Lighthouses mobilinnstillinger, med nettet faktisk bremset og ikke simulert, i tre kjøringer: HTML-en er kommet etter 0,66 til 0,67 s og første skjerm er malt etter 0,83 til 0,84 s, mens resten av stilene fortsatt laster til 1,51 til 1,53 s, serifen til 1,71 til 1,76 s og stillbildet (nattbildet, det største) til 2,12 til 2,16 s. Før kunne siden ikke males før stilarkene var kommet.</p>
       <p class="how"><code>python3 tools/first_screen.py --check</code> · <code>tools/fallbacks.html</code> · <code>npx lighthouse https://alexanderfomin.no/ --throttling-method=devtools</code></p>
     </li>
 
