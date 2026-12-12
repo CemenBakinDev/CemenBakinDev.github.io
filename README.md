@@ -44,9 +44,10 @@ bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
 assets/           screenshots as webp, the favicon, share.jpg
 assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
                   scene.json, skyline.svg, the eight poster stills (four
-                  lights, wide and tall), and
+                  lights, wide and tall), roads.bin (the street lights), and
                   decor.json (where the lights and flags go)
-tools/            bake_bergen.py (the data bake), bake_decor.py (decor.json,
+tools/            bake_bergen.py (the data bake), bake_roads.py (roads.bin,
+                  from OpenStreetMap's roads), bake_decor.py (decor.json,
                   from buildings.bin and OpenStreetMap), check_astro.mjs and
                   check_astro.py (the accuracy checks the colophon quotes)
 ```
@@ -86,6 +87,17 @@ drawn with the forecast for that step; outside it, `scene.js` uses an ordinary
 sky for the month and reports `wxSource: "assumed"`, and the readout then
 shows no temperature or wind. Keep it that way: an invented number in the
 caption is exactly what the colophon promises not to show.
+
+**Street lights.** `tools/bake_roads.py` (after `bake_bergen.py`, which it
+reads) lights OpenStreetMap's roads where they run through built-up land or are
+tagged lit, a lamp every 25 to 40 m by road class, and keeps the lamps the
+camera can see: inside its widest view, within 15 km, and in sight of it from
+somewhere in its drift (a sight line marched through the heights the page
+draws). It caches its Overpass answer in `tools/.cache/roads.json` (76 MB).
+`scene.js` puts each lamp on the surface at a pole's height and gives it a
+switch-on sun height; `STREET_VS` draws them as glow points in both passes,
+like the decorations. Re-bake after moving the camera. If `roads.bin` is
+missing the scene draws without it.
 
 **Decorations.** December gets lights (Bryggen's harbour gables, the quay of
 Vågen, the tree on Torgallmenningen), May gets flags, and 31 December 16:00 to

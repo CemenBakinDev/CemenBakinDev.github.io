@@ -1183,6 +1183,7 @@ table.data.short-rows tbody th { white-space: nowrap; }
 @media (min-width: 52rem) { .steps { grid-template-columns: 1fr 1fr; } }
 .steps h3 { margin: 0 0 .5rem; font-family: var(--serif); font-weight: 400; font-size: 1.6rem; letter-spacing: -.01em; }
 .steps p { margin: 0; color: var(--ink-2); text-wrap: pretty; }
+.steps p[lang="en"] + p[lang="en"], .steps p[lang="nb"] + p[lang="nb"] { margin-top: .75em; }
 
 .sources { list-style: none; margin: 1.5rem 0 0; padding: 0; max-width: 46rem; }
 .sources li { padding: .7rem 0; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }

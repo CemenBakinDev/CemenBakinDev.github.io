@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=23";
-import * as W from "./weather.js?v=23";
-import * as C from "./calendar.js?v=23";
-import { Renderer, FW_MAX } from "./renderer.js?v=23";
+import * as A from "./astro.js?v=24";
+import * as W from "./weather.js?v=24";
+import * as C from "./calendar.js?v=24";
+import { Renderer, FW_MAX } from "./renderer.js?v=24";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -41,11 +41,13 @@ async function bytes(url) {
 }
 
 export async function load(base) {
-  const [scene, terrain, stars, buildings] = await Promise.all([
+  const [scene, terrain, stars, buildings, roads] = await Promise.all([
     fetch(base + "scene.json").then((r) => r.json()),
     bytes(base + "terrain.bin"),
     bytes(base + "stars.bin"),
     bytes(base + "buildings.bin"),
+    /* Street lights are a layer, not the scene: without them it still draws. */
+    bytes(base + "roads.bin").catch(() => null),
   ]);
   const g = scene.grid, n = g.w * g.h;
   const vlen = new DataView(terrain.buffer, terrain.byteOffset, 4).getUint32(0, true);
@@ -84,7 +86,7 @@ export async function load(base) {
     st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
-  return { ...scene, heights, lights, canopy, stars: st, buildings: await buildingMesh(buildings, scene.camera) };
+  return { ...scene, heights, lights, canopy, stars: st, roads, buildings: await buildingMesh(buildings, scene.camera) };
 }
 
 /* Long loops at startup stop every 30 ms and let the page answer input. */
@@ -160,6 +162,42 @@ function heightAt(data, x, z) {
   const fx = Math.min(1, Math.max(0, c - c0)), fy = Math.min(1, Math.max(0, r - r0));
   const i = r0 * g.w + c0;
   return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fy) + (H[i + g.w] * (1 - fx) + H[i + g.w + 1] * fx) * fy;
+}
+
+/* ------------------------------------------------------- street lights */
+
+/* roads.bin (tools/bake_roads.py) as points: position, colour, the sun's
+   height in degrees the lamp comes on below, flux in lit windows. A lamp
+   stands on the surface the page draws, at a pole's height for its road;
+   on a bridge, at the deck the bake gave it. Main roads get white LED and
+   the rest sodium orange: the mix Bergen has, not a record of which lamp
+   is which. Their flux, in lit windows, was set by eye against the windows:
+   a main road's lamp several times a window, a footpath's under two. */
+function streetLamps(data) {
+  const raw = data.roads;
+  if (!raw || raw.length < 4) return null;
+  const n = new DataView(raw.buffer, raw.byteOffset, 4).getUint32(0, true);
+  const out = new Float32Array(n * 9);
+  let o = 4, x = 0, z = 0;
+  const read = () => {
+    let v = 0, shift = 0, b;
+    do { b = raw[o++]; v |= (b & 127) << shift; shift += 7; } while (b & 128);
+    return (v >>> 1) ^ -(v & 1);
+  };
+  const pos = new Int32Array(n * 2);
+  for (let i = 0; i < n; i++) { x += read(); z += read(); pos[i * 2] = x; pos[i * 2 + 1] = z; }
+  const kinds = raw.subarray(o, o + n), decks = raw.subarray(o + n, o + 2 * n);
+  const POLE = [10, 8, 7, 4], FLUX = [7, 6, 4.5, 1.6];
+  const SODIUM = [1.0, 0.42, 0.08], LED = [1.0, 0.8, 0.6];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n; i++) {
+    const k = kinds[i] & 3, white = kinds[i] & 4, px = pos[i * 2], pz = pos[i * 2 + 1];
+    const y = decks[i] ? decks[i] + 6 : Math.max(1, heightAt(data, px, pz)) + POLE[k];
+    const col = white ? LED : SODIUM, f = FLUX[k] * (0.8 + 0.4 * rnd());
+    out.set([px, y, pz, col[0], col[1], col[2], -1.2 + 1.8 * rnd(), f, 0], i * 9);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------ calendar */
@@ -449,6 +487,8 @@ export async function start(canvas, opts = {}) {
   const cam0 = { ...CAMERAS.fjord, ...data.camera, ...(opts.camera || {}) };
   data.camera = cam0;
   const R = await new Renderer(canvas, data).init();
+  R.setStreets(streetLamps(data));
+  data.roads = null;
   const north = data.north;
 
   /* The calendar. Its file loads only once a month needs it; the rockets
@@ -641,6 +681,8 @@ export async function start(canvas, opts = {}) {
       winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)),
       time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
       aurora: aurora(s.apparent, c.cloud), northRad: north * D2R,
+      /* The street lights' sensors see less light under cloud. */
+      streetSun: s.apparent - 1.5 * Math.max(c.cloud, c.cloudLow),
       decor, fw, flash: fw ? cal.flash : null, flags: occ.may && !!cal.decor, occasions: occ, wxSource,
     };
   }

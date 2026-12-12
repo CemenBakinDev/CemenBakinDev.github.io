@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=23">
-<link rel="stylesheet" href="first.css?v=23">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="fonts/fonts.css?v=24">
+<link rel="stylesheet" href="first.css?v=24">
+<link rel="stylesheet" href="styles.css?v=24">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -170,14 +170,15 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">The whole city in about a megabyte</h3>
       <h3 lang="nb">Hele byen i omtrent én megabyte</h3>
-      <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.09 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
-      <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,09 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
+      <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.11 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
+      <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,11 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
       <div class="data-scroll">
         <table class="data">
           <tbody>
             <tr><th lang="en">Terrain, trees, city light</th><th lang="nb">Terreng, trær, bylys</th><td>862 KB</td></tr>
             <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
             <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
+            <tr><th lang="en">Street lights</th><th lang="nb">Gatelys</th><td>17 KB</td></tr>
             <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>51 KB</td></tr>
             <tr><th lang="en">December, May and the New Year only: where the decorations go</th><th lang="nb">Bare desember, mai og nyttår: hvor pynten skal</th><td>17 KB</td></tr>
           </tbody>
@@ -253,8 +254,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 3 906 lines of plain JavaScript and GLSL in eight files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 3 906 linjer ren JavaScript og GLSL i åtte filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 3 998 lines of plain JavaScript and GLSL in eight files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 3 998 linjer ren JavaScript og GLSL i åtte filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
     </li>
   </ol>
 </section>
@@ -280,7 +281,9 @@
     <div>
       <h3 lang="en">The night</h3><h3 lang="nb">Natta</h3>
       <p lang="en">291 105 windows on walls that face the camera, a share of them lit that follows the hour. At a kilometre a window is smaller than a pixel, so each is drawn as a point that keeps its light and gives up its size, as a camera sees it. The moon is shaded as a sphere lit by the real sun, and dims with its phase the way the real one does: half a moon is a tenth as bright as a full one, not half.</p>
+      <p lang="en">Along the roads, 7 922 street lights, the ones the camera can see. OpenStreetMap has the roads but rarely says which are lit, so a street is lit where it runs through built-up land or is tagged lit, and a footpath only where it is tagged lit, with a lamp every 40 m on main roads down to every 25 m on footpaths: spacings typical for such roads, not where each pole stands, except for the 370 lamps OpenStreetMap maps itself. Main roads are white LED and the rest sodium orange, the mix Bergen has, not a record of which lamp is which. Each has its own sensor, so the city comes on a lamp at a time over about two degrees of the sun’s fall, some twenty-five minutes in December, and sooner under cloud. Nearer than a kilometre and a half they stop getting brighter, or the centre would outshine the hillsides tenfold.</p>
       <p lang="nb">291 105 vinduer på vegger som vender mot kameraet, en andel av dem tent som følger klokka. På en kilometers avstand er et vindu mindre enn en piksel, så hvert tegnes som et punkt som beholder lyset og gir opp størrelsen, slik et kamera ser det. Månen skyggelegges som en kule lyst av den virkelige sola, og dempes med fasen slik den virkelige gjør: en halvmåne er en tidel så lys som fullmåne, ikke halvparten.</p>
+      <p lang="nb">Langs veiene står 7 922 gatelys, de kameraet kan se. OpenStreetMap har veiene, men sier sjelden hvilke som er opplyst, så en gate får lys der den går gjennom bebyggelse eller er merket opplyst, og en gangvei bare der den er merket opplyst, med en lykt hver 40. meter på hovedveier og ned til hver 25. meter på gangveier: vanlige avstander for slike veier, ikke der hver stolpe står, bortsett fra de 370 lyktene OpenStreetMap har kartlagt selv. Hovedveiene har hvit LED og resten oransje natrium, blandingen Bergen har, ikke en oversikt over hvilken lykt som er hva. Hver har sin egen sensor, så byen tennes én lykt om gangen over omtrent to grader av solas fall, rundt tjuefem minutter i desember, og tidligere under skyer. Nærmere enn halvannen kilometer blir de ikke sterkere, ellers ville sentrum overstrålt liene ti ganger.</p>
     </div>
     <div>
       <h3 lang="en">The camera</h3><h3 lang="nb">Kameraet</h3>
@@ -302,7 +305,7 @@
     <li><b lang="en">Terrain and surface models</b><b lang="nb">Terreng- og overflatemodell</b> © Kartverket, <a href="https://hoydedata.no" rel="noopener">hoydedata.no</a>, CC BY 4.0</li>
     <li><b lang="en">Weather</b><b lang="nb">Vær</b> MET Norway, Locationforecast, CC BY 4.0</li>
     <li><b lang="en">Geomagnetic Kp index and the aurora oval (OVATION Prime)</b><b lang="nb">Geomagnetisk Kp-indeks og nordlysovalen (OVATION Prime)</b> NOAA Space Weather Prediction Center</li>
-    <li><b lang="en">Buildings and summits</b><b lang="nb">Bygninger og fjelltopper</b> © OpenStreetMap contributors, ODbL</li>
+    <li><b lang="en">Buildings, roads, street lights and summits</b><b lang="nb">Bygninger, veier, gatelys og fjelltopper</b> © OpenStreetMap contributors, ODbL</li>
     <li><b lang="en">Stars</b><b lang="nb">Stjerner</b> Yale Bright Star Catalogue, 5th revised edition (Hoffleit &amp; Warren)</li>
     <li><b lang="en">Planets</b><b lang="nb">Planeter</b> E. M. Standish, Keplerian Elements for Approximate Positions of the Major Planets (JPL); A. Mallama &amp; J. L. Hilton, Computing apparent planetary magnitudes (2018)</li>
     <li><b lang="en">Type</b><b lang="nb">Skrift</b> Instrument Serif, Schibsted Grotesk, IBM Plex Mono, all SIL Open Font License</li>
@@ -326,7 +329,7 @@
   </div>
 </section>
 
-<script src="main.js?v=23" defer></script>
-<script type="module" src="kolofon.js?v=23"></script>
+<script src="main.js?v=24" defer></script>
+<script type="module" src="kolofon.js?v=24"></script>
 </body>
 </html>

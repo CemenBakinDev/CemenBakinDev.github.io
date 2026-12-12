@@ -1063,6 +1063,33 @@ void main() {
   if (uDecor <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+/* The street lights: OpenStreetMap's lit roads, a lamp every 25 to 40 m
+   (tools/bake_roads.py). Each has its own light sensor, so at dusk the city
+   comes on a lamp at a time over about two degrees of the sun's fall,
+   sooner under cloud. Drawn a little nearer than it stands along the line of
+   sight: the same place on screen, but in front of the far terrain mesh,
+   which is coarser than the heights the lamp was set on. */
+export const STREET_VS = COMMON + GLOW + /* glsl */ `
+in vec3 aPos;
+in vec4 aNrm;     /* colour, the sun's height (degrees) it comes on below */
+in vec2 aUV;      /* flux */
+uniform float uSunDeg;
+out vec3 vCol;
+void main() {
+  float on = clamp((aNrm.w - uSunDeg) / 0.4, 0.0, 1.0);
+  vec3 v = aPos - uCam;
+  float d = max(length(v), 1.0);
+  vec3 p = uCam + v * (1.0 - min(0.5, (10.0 + d * 0.004) / d));
+  /* Nearer than 1.5 km a lamp stops getting brighter: by the inverse
+     square the ones in the centre would be some ten times the ones on the
+     hillsides, and every one of them a white blot instead of a point. */
+  float near = d * d / max(d * d, 1500.0 * 1500.0);
+  float size;
+  vCol = glow(p, aNrm.rgb * aUV.x * on * near, size);
+  gl_PointSize = size;
+  if (on <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
 /* Fireworks. One instance per rocket, one vertex per spark and trail step:
    the CPU says where and how old each rocket is, the shader flies its
    sparks out from there with drag and gravity, which is all a spark does. */

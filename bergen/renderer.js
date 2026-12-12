@@ -12,8 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=23";
-import { ATTRS } from "./gl.js?v=23";
+import * as S from "./shaders.js?v=24";
+import { ATTRS } from "./gl.js?v=24";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -49,6 +49,7 @@ export class Renderer {
       adapt: this.program(S.FULL_VS, S.ADAPT_FS),
       win: this.program(S.WIN_VS, S.WIN_FS),
       decor: this.program(S.DECOR_VS, S.GLOW_FS),
+      street: this.program(S.STREET_VS, S.GLOW_FS),
       fw: this.program(S.FW_VS, S.GLOW_FS),
       flag: this.program(S.FLAG_VS, S.FLAG_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
@@ -58,6 +59,7 @@ export class Renderer {
 
     this.vaoEmpty = gl.createVertexArray();
     this.decorMesh = null;
+    this.streetMesh = null;
     this.flagMesh = null;
     this.size = [0, 0];
     this.lastLUT = null;
@@ -365,10 +367,22 @@ export class Renderer {
   /* The calendar's lights: position, colour, phase, flux, twinkle, nine
      floats a point. Replaced whenever the month brings a new set. */
   setDecor(points) {
+    if (this.decorMesh) this.freePoints(this.decorMesh);
+    this.decorMesh = this.points(points);
+  }
+
+  /* The street lights: position, colour, switch-on height, flux. */
+  setStreets(points) {
+    if (this.streetMesh) this.freePoints(this.streetMesh);
+    this.streetMesh = this.points(points);
+  }
+
+  freePoints(m) { this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.vb); }
+
+  /* Nine floats a point: three, four and two, as attributes 0, 1 and 2. */
+  points(points) {
     const gl = this.gl;
-    if (this.decorMesh) { gl.deleteVertexArray(this.decorMesh.vao); gl.deleteBuffer(this.decorMesh.vb); }
-    this.decorMesh = null;
-    if (!points || !points.length) return;
+    if (!points || !points.length) return null;
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer();
@@ -381,7 +395,7 @@ export class Renderer {
     gl.enableVertexAttribArray(2);
     gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, 28);
     gl.bindVertexArray(null);
-    this.decorMesh = { vao, vb, count: points.length / 9 };
+    return { vao, vb, count: points.length / 9 };
   }
 
   /* May's flags: hoist point, (u, v, seed), (width, height) per vertex. */
@@ -729,6 +743,13 @@ export class Renderer {
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.depthMask(false);
     };
+    if (this.streetMesh && f.streetSun < 2) {
+      const sp = this.progs.street;
+      glow(sp);
+      gl.uniform1f(sp.u.uSunDeg, f.streetSun);
+      gl.bindVertexArray(this.streetMesh.vao);
+      gl.drawArrays(gl.POINTS, 0, this.streetMesh.count);
+    }
     if (this.decorMesh && f.decor > 0) {
       const dp = this.progs.decor;
       glow(dp);

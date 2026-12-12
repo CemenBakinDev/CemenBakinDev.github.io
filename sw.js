@@ -13,7 +13,7 @@
    the kept copy first. Other files (the scene, screenshots): the kept copy
    first, refreshed in the background. */
 
-const VERSION = "?v=23";
+const VERSION = "?v=24";
 const CACHE = "alexanderfomin";
 
 self.addEventListener("install", () => self.skipWaiting());

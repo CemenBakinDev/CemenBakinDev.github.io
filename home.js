@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=23";
+import { context } from "./bergen/gl.js?v=24";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -60,9 +60,11 @@ const DIRS = [
 ];
 const dirText = (deg, i) => DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8][i];
 
+/* Rounded first, and + 0 turns the -0 that -0.4 rounds to into 0: Intl
+   writes it as "−0 °C", which is no temperature anyone reports. */
 const num = (v, i, digits = 0) =>
   new Intl.NumberFormat(i ? "en-GB" : "nb-NO", { maximumFractionDigits: digits, minimumFractionDigits: digits })
-    .format(v).replace("-", "−");
+    .format(Number(v.toFixed(digits)) + 0).replace("-", "−");
 
 /* Norwegian writes the time with a full stop (kl. 20.17), English with a
    colon; built from parts so every browser writes it the same, whatever its
@@ -323,7 +325,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=23");
+    const { start } = await import("./bergen/scene.js?v=24");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
