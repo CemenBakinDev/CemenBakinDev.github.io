@@ -304,7 +304,7 @@ async function go() {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=17");
+    const { start } = await import("./bergen/scene.js?v=18");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {

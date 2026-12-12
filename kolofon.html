@@ -19,8 +19,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=17">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="fonts/fonts.css?v=18">
+<link rel="stylesheet" href="styles.css?v=18">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -86,11 +86,21 @@
           </tbody>
         </table>
       </div>
-      <p lang="en">A minute of arc is a thirtieth of the moon’s width; the sun’s median error is a hundredth of its own. And against MET Norway’s sunrise service for Bergen on four dates (12 and 20 December 2026, 21 March and 21 June 2027): 15 of 16 sunrises, sunsets, moonrises and moonsets fall in the same minute as MET’s. The sixteenth, a moonset, is one minute early.</p>
-      <p lang="nb">Et bueminutt er en trettidel av månens bredde; solas medianavvik er en hundredel av dens egen. Og mot Meteorologisk institutts soloppgangstjeneste for Bergen på fire datoer (12. og 20. desember 2026, 21. mars og 21. juni 2027): 15 av 16 soloppganger, solnedganger, måneoppganger og månenedganger faller i samme minutt som METs. Den sekstende, en månenedgang, er ett minutt tidlig.</p>
+      <p lang="en">A minute of arc is a thirtieth of the moon’s width; the sun’s median error is a hundredth of its own. And against MET Norway’s sunrise service for Bergen on 25 dates a fortnight apart, from December 2026 to December 2027, searched over the same 24 hours MET uses (solar midnight to solar midnight): 93 of 97 sunrises, sunsets, moonrises and moonsets fall in the same minute as MET’s, and the other four are one minute apart. The box below does it again for today, every time the page is opened.</p>
+      <p lang="nb">Et bueminutt er en trettidel av månens bredde; solas medianavvik er en hundredel av dens egen. Og mot Meteorologisk institutts soloppgangstjeneste for Bergen på 25 datoer med to ukers mellomrom, fra desember 2026 til desember 2027, søkt over de samme 24 timene MET bruker (fra solmidnatt til solmidnatt): 93 av 97 soloppganger, solnedganger, måneoppganger og månenedganger faller i samme minutt som METs, og de fire andre er ett minutt unna. Boksen under gjør det på nytt for i dag, hver gang siden åpnes.</p>
       <p lang="en">Jupiter and Saturn are the weak point. JPL’s elements are a fit over 1800 to 2050, and for these two it leaves up to 3 and 4.5 arcminutes here: about two pixels on a screen 1440 wide. Adding the classical terms for how the two pull on each other made Saturn worse, 14 arcminutes, so they are not used. The brightness follows Mallama and Hilton (2018), and against JPL’s Horizons service on three dates all fifteen magnitudes agree within 0.06. Above Sirius a planet is drawn compressed, as the eye sees it: in linear light Venus would bloom wider than the moon. A planet is labelled, with how many minutes its light took to arrive, only when it is above the hills, the sky is dark enough for its brightness, and the forecast cloud is under three quarters.</p>
       <p lang="nb">Jupiter og Saturn er det svake punktet. JPLs elementer er tilpasset årene 1800 til 2050, og for disse to gir det opptil 3 og 4,5 bueminutter her: omtrent to piksler på en skjerm som er 1440 bred. Å legge til de klassiske leddene for hvordan de to trekker i hverandre, gjorde Saturn verre, 14 bueminutter, så de brukes ikke. Lysstyrken følger Mallama og Hilton (2018), og mot JPLs Horizons-tjeneste på tre datoer stemmer alle femten magnitudene innen 0,06. Over Sirius tegnes en planet sammentrykt, slik øyet ser den: i lineært lys ville Venus blomstre bredere enn månen. En planet får navnelapp, med hvor mange minutter lyset brukte hit, bare når den står over fjellene, himmelen er mørk nok for lysstyrken, og det varslede skydekket er under tre firedeler.</p>
-      <p class="how"><code>node tools/check_astro.mjs 2026-12-12</code> · <code>tools/check_astro.py</code> · <code>tools/check_planet_mags.mjs</code></p>
+      <div class="live-check" data-livecheck hidden>
+        <p class="live-check-h"><span lang="nb">Sjekket på nytt nå, i nettleseren din, for <span data-lc-date="nb"></span>:</span><span lang="en">Checked again just now, in your browser, for <span data-lc-date="en"></span>:</span></p>
+        <p class="live-check-fail"><span lang="nb">MET svarte ikke akkurat nå, så sjekken ble ikke gjort.</span><span lang="en">MET did not answer just now, so the check was not made.</span></p>
+        <div class="data-scroll">
+          <table class="data">
+            <thead><tr><th></th><th lang="nb">denne siden</th><th lang="en">this page</th><th>MET</th><th lang="nb">forskjell</th><th lang="en">difference</th></tr></thead>
+            <tbody data-lc-rows></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="how"><code>node tools/check_astro.mjs 2026-12-12</code> · <code>tools/check_astro.py</code> · <code>tools/check_met_year.mjs</code> · <code>tools/check_planet_mags.mjs</code> · <code>kolofon.js</code></p>
     </li>
 
     <li class="goal">
@@ -196,8 +206,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 3 766 lines of plain JavaScript and GLSL in seven files, served as written. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else.</p>
-      <p lang="nb">Rendereren er 3 766 linjer ren JavaScript og GLSL i sju filer, servert slik de er skrevet. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet.</p>
+      <p lang="en">The renderer is 3 766 lines of plain JavaScript and GLSL in seven files, served as written. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 3 766 linjer ren JavaScript og GLSL i sju filer, servert slik de er skrevet. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
     </li>
   </ol>
 </section>
@@ -269,6 +279,7 @@
   </div>
 </section>
 
-<script src="main.js?v=17" defer></script>
+<script src="main.js?v=18" defer></script>
+<script type="module" src="kolofon.js?v=18"></script>
 </body>
 </html>

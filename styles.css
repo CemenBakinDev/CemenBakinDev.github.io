@@ -1847,3 +1847,18 @@ table.data tr.off td:last-child { color: var(--ink); text-decoration: underline;
 
   a { text-decoration: none; color: #000; }
 }
+
+/* The colophon's sunrise check, redone on every visit. */
+.live-check {
+  margin: 1.4rem 0 .4rem;
+  padding: 1rem 1.1rem .4rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid #7ee2a8;
+  border-radius: 10px;
+}
+.live-check[hidden] { display: none; }
+.live-check-h { margin: 0 0 .5rem; font: 500 .78rem/1.5 var(--mono); color: var(--ink-2); }
+.live-check-fail { display: none; margin: 0 0 .6rem; font: 400 .78rem/1.5 var(--mono); color: var(--ink-3); }
+.live-check.failed { border-left-color: var(--ink-3); }
+.live-check.failed .live-check-fail { display: block; }
+.live-check.failed .live-check-h, .live-check.failed .data-scroll { display: none; }

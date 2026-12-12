@@ -89,7 +89,11 @@ over it.
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
 python3 tools/check_astro.py a.json` compares positions with astropy (the
 planets included); `node tools/check_planet_mags.mjs <dates>` compares the
-planets' brightness with JPL Horizons (needs network). Frame
+planets' brightness with JPL Horizons, and `node tools/check_met_year.mjs`
+the rise and set times with MET over a year (both need network). MET's day
+runs from solar midnight to solar midnight (`when.interval` in its answer):
+compare over that window or moonrises near midnight land on the wrong day.
+`kolofon.js` runs the same comparison for today in the reader's browser. Frame
 times in the colophon were measured with `bench()` on the scene API, which
 renders frames back to back and waits for the GPU after each.
 
