@@ -7,9 +7,9 @@
 
    It stays on the still frame when the browser has no WebGL2 or when
    anything at all fails. When the visitor asked for less data (Save-Data),
-   or the browser draws without a graphics card (in software, where one
-   frame takes the main thread for most of a second), it stays still and
-   offers the live scene behind a button.
+   or the browser does not use the graphics processor (WebGL drawn in
+   software, where one frame takes the main thread for most of a second),
+   it stays still and offers the live scene behind a button.
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 

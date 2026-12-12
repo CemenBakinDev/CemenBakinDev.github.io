@@ -11,7 +11,7 @@ export const ATTRS = {
 };
 
 /* ok: WebGL2 with float render targets, which the scene needs.
-   soft: drawn on the CPU (no graphics card, or one the browser refuses),
+   soft: drawn on the CPU (no graphics processor, or one the browser refuses),
    where a frame takes the main thread for most of a second. */
 export function context(canvas) {
   try {
