@@ -46,3 +46,25 @@
   src: url("/fonts/schibsted-grotesk-normal-400-700.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* While the faces above load, the browser draws with Times New Roman and
+   Arial, or their metric twins (Liberation, Tinos, Arimo), scaled so a line
+   breaks where it will in the real face: the name does not jump when its
+   font arrives. Measured by tools/fallbacks.html on the site's own text. */
+@font-face {
+  font-family: "Instrument Serif Fallback";
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos");
+  size-adjust: 81.63%; ascent-override: 121.28%; descent-override: 37.98%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Schibsted Grotesk Fallback";
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 103.54%; ascent-override: 94.36%; descent-override: 24.92%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Schibsted Grotesk Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
+  size-adjust: 103.54%; ascent-override: 94.36%; descent-override: 24.92%; line-gap-override: 0%;
+}

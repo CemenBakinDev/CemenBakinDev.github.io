@@ -3,7 +3,11 @@
 Hand-written pages and a real-time WebGL2 renderer. No framework, no
 libraries, no build step for the pages, no tracking: what is in this directory
 is exactly what gets served. The only build step is the data bake, which is a
-script you run when the source data should change, not on deploy.
+script you run when the source data should change, not on deploy. One copy
+step sits beside it: index.html carries first.css and fonts/fonts.css inline,
+without their comments, so its first screen fits in the first 14 KB
+(`python3 tools/first_screen.py` after editing either, after a bake, and after
+bumping `?v=`; `--check` says whether index.html is stale).
 
 ```
 index.html        the opening scene, the languages, the work index, the figures
@@ -13,8 +17,13 @@ kolofon.html      the colophon: each goal, how it was tested, the numbers
 404.html          the missing page (root-absolute paths, see below)
 robots.txt        allow everything, and point at the sitemap
 sitemap.xml       the four real pages
-styles.css        tokens, layout, and the print stylesheet
-fonts/            the three families, self-hosted (Latin subset, SIL OFL)
+first.css         the first screen: tokens, reset, the bar, the opening scene
+                  (copied into index.html by tools/first_screen.py)
+styles.css        everything else: layout below the fold, the other pages,
+                  and the print stylesheet
+fonts/            the three families, self-hosted (Latin subset, SIL OFL), and
+                  fallback faces scaled to their widths (tools/fallbacks.html
+                  measures them), so nothing moves when a font arrives
 main.js           language memory, theme memory, the bar, the introductions,
                   and the console greeting (its skyline is written by
                   tools/console_art.py from skyline.svg; rerun after a bake)

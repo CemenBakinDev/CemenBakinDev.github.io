@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fallback font metrics</title>
+<!-- Open through the local server (python3 -m http.server, then /tools/fallbacks.html).
+     It measures the site's two text faces against the system faces a browser
+     shows while they load (Times New Roman and Arial, or their metric twins
+     Liberation Serif and Liberation Sans), and prints the size-adjust and
+     overrides that make a fallback line break where the real face will, so the
+     name does not jump when the font arrives. The numbers go in fonts/fonts.css. -->
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+@font-face { font-family: "Plain Serif"; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos"); }
+@font-face { font-family: "Plain Sans"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo"); }
+body { font: 14px/1.5 ui-monospace, monospace; padding: 2rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<p id="out">measuring…</p>
+<script>
+/* What the faces set on the site: the serif for names, titles and figures,
+   the grotesque for everything else, in Norwegian and English. */
+const SAMPLES = {
+  serif: "Alexander Fomin Arbeid Kolofon Kontakt Nettsider Programvare Websites Software How it is made 643 m 1 280 3 852 12. desember 2026 kontakt@alexanderfomin.no",
+  sans: "Programvareingeniør i SoulScaler. Oslo og Bergen. Software engineer at SoulScaler. Oslo and Bergen. Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen. Built from Kartverket’s laser survey and lit by the real sky over Bergen. Nettsider som selger, og systemet bak dem.",
+};
+const PAIRS = [["Instrument Serif", "Plain Serif", "serif"], ["Schibsted Grotesk", "Plain Sans", "sans"]];
+
+function metrics(family, text) {
+  const c = document.createElement("canvas").getContext("2d");
+  c.font = `400 1000px "${family}"`;
+  const m = c.measureText(text);
+  return { width: m.width, ascent: m.fontBoundingBoxAscent / 10, descent: m.fontBoundingBoxDescent / 10 };
+}
+
+(async () => {
+  await Promise.all(PAIRS.flatMap(([a, b, k]) => [document.fonts.load(`400 1000px "${a}"`, SAMPLES[k]), document.fonts.load(`400 1000px "${b}"`, SAMPLES[k])]));
+  const out = [], result = {};
+  for (const [web, plain, k] of PAIRS) {
+    const w = metrics(web, SAMPLES[k]), f = metrics(plain, SAMPLES[k]);
+    const size = w.width / f.width;
+    const r = {
+      sizeAdjust: +(size * 100).toFixed(2),
+      ascentOverride: +(w.ascent / size).toFixed(2),
+      descentOverride: +(w.descent / size).toFixed(2),
+      web: w, plain: f,
+    };
+    result[web] = r;
+    out.push(`${web} over ${plain}:\n  size-adjust: ${r.sizeAdjust}%;\n  ascent-override: ${r.ascentOverride}%;\n  descent-override: ${r.descentOverride}%;\n  line-gap-override: 0%;`);
+  }
+  document.getElementById("out").textContent = out.join("\n\n");
+  window.__result = result;
+})();
+</script>
+</body>
+</html>
