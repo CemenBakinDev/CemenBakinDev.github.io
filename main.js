@@ -276,3 +276,21 @@
     + "\n" + (nb ? "Oppdrag: " : "Work: ") + "kontakt@alexanderfomin.no",
     mono + " color: inherit;");
 })();
+
+/* --- offline ---------------------------------------------------------------
+   sw.js keeps what this browser has loaded from the site, so it opens
+   without a network. It starts after the page has loaded; this tells it what
+   the page already had by then, which it takes from the browser's cache. */
+(function () {
+  if (!("serviceWorker" in navigator) || location.protocol !== "https:" && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") return;
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/sw.js").then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      var page = location.href.split("#")[0];
+      var keep = [page].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }));
+      if (reg.active) reg.active.postMessage({ page: page, keep: keep });
+    }).catch(function () { /* no worker: the site works as before, online */ });
+  });
+})();
+

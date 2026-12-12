@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=21">
-<link rel="stylesheet" href="first.css?v=21">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="fonts/fonts.css?v=22">
+<link rel="stylesheet" href="first.css?v=22">
+<link rel="stylesheet" href="styles.css?v=22">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -240,10 +240,18 @@
 
     <li class="goal">
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">It opens without a network</h3>
+      <h3 lang="nb">Den åpner uten nett</h3>
+      <p lang="en">A small worker (sw.js) keeps what your browser has already loaded from this site, and nothing more: no file is fetched for the cache alone. On a plane, the front page opens and draws Bergen live, with the sun, moon and stars where they are that minute, and the weather from the last forecast your browser saw, which the readout then dates: “no network: as forecast 3 hours ago”. A page you never opened says it is offline rather than pretending. Tested for real, not with the browser’s offline switch (a page run by a worker still reached MET through it): the site was loaded once, its server stopped, and the browser restarted with every address unreachable and its own cache emptied. The front page opened live, said “no network: as forecast 22 min ago”, and the colophon opened too.</p>
+      <p lang="nb">En liten arbeider (sw.js) tar vare på det nettleseren din allerede har lastet fra denne siden, og ikke mer: ingen fil hentes bare for å lagres. På et fly åpner forsiden og tegner Bergen live, med sola, månen og stjernene der de er det minuttet, og været fra det siste varselet nettleseren din så, som linjen under navnet da tidfester: «uten nett: som varslet for 3 timer siden». En side du aldri har åpnet, sier at den er uten nett i stedet for å late som. Testet på ekte, ikke med nettleserens offline-bryter (en side styrt av en arbeider nådde MET gjennom den likevel): siden ble lastet én gang, serveren stoppet, og nettleseren startet på nytt med alle adresser utilgjengelige og sin egen cache tømt. Forsiden åpnet live, sa «uten nett: som varslet for 22 min siden», og kolofonen åpnet også.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 3 852 lines of plain JavaScript and GLSL in eight files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 3 852 linjer ren JavaScript og GLSL i åtte filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 3 876 lines of plain JavaScript and GLSL in eight files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 3 876 linjer ren JavaScript og GLSL i åtte filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
     </li>
   </ol>
 </section>
@@ -315,7 +323,7 @@
   </div>
 </section>
 
-<script src="main.js?v=21" defer></script>
-<script type="module" src="kolofon.js?v=21"></script>
+<script src="main.js?v=22" defer></script>
+<script type="module" src="kolofon.js?v=22"></script>
 </body>
 </html>

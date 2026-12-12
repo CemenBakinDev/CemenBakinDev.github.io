@@ -13,7 +13,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=21";
+import { context } from "./bergen/gl.js?v=22";
 
 const hero = document.querySelector(".hero");
 const canvas = hero && hero.querySelector("canvas.live");
@@ -63,6 +63,18 @@ const clock = (ms, i) =>
 const dateText = (ms, i) =>
   new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long", year: "numeric" }).format(ms);
 
+/* Without a network the weather is the last forecast this browser saw;
+   say when MET made it. */
+function ago(updated, i) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(updated)) / 60000));
+  if (!Number.isFinite(m)) return i ? "no network: as last forecast" : "uten nett: som sist varslet";
+  const h = Math.round(m / 60), d = Math.round(m / 1440);
+  const span = m < 60 ? (i ? `${m} min` : `${m} min`)
+    : h < 48 ? (i ? `${h} hour${h === 1 ? "" : "s"}` : `${h} time${h === 1 ? "" : "r"}`)
+    : (i ? `${d} days` : `${d} dager`);
+  return i ? `no network: as forecast ${span} ago` : `uten nett: som varslet for ${span} siden`;
+}
+
 /* A forecast says what the sky is; an assumed day only has its cloud. */
 const cloudText = (c, i) => c < 0.2 ? (i ? "clear" : "klart") : c < 0.6 ? (i ? "partly cloudy" : "delvis skyet") : (i ? "overcast" : "skyet");
 
@@ -86,6 +98,7 @@ function line(s, i) {
     parts.push(w < 1 ? (i ? "still air" : "vindstille")
       : (i ? `wind ${w} m/s from ${dirText(wx.windFrom, 1)}` : `vind ${w} m/s fra ${dirText(wx.windFrom, 0)}`));
     if (src === "forecast") parts.push(i ? "as forecast" : "som varslet");
+    else if (s.conditions.offline) parts.push(ago(wx.updated, i));
   } else if (s.conditions.status === "failed") {
     parts.push(i ? "weather unavailable, drawn as overcast" : "fikk ikke hentet været, tegnet som overskyet");
   }
@@ -297,7 +310,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=21");
+    const { start } = await import("./bergen/scene.js?v=22");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {

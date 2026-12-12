@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=21";
-import * as W from "./weather.js?v=21";
-import * as C from "./calendar.js?v=21";
-import { Renderer, FW_MAX } from "./renderer.js?v=21";
+import * as A from "./astro.js?v=22";
+import * as W from "./weather.js?v=22";
+import * as C from "./calendar.js?v=22";
+import { Renderer, FW_MAX } from "./renderer.js?v=22";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -506,6 +506,7 @@ export async function start(canvas, opts = {}) {
       wx = W.conditionsAt(f, clock());
       conditions.wx = wx;
       conditions.status = wx ? "ok" : "stale";
+      conditions.offline = !!f.offline;
     } catch (e) {
       conditions.status = "failed";
     }

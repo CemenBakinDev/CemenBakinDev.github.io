@@ -24,6 +24,7 @@ styles.css        everything else: layout below the fold, the other pages,
 fonts/            the three families, self-hosted (Latin subset, SIL OFL), and
                   fallback faces scaled to their widths (tools/fallbacks.html
                   measures them), so nothing moves when a font arrives
+sw.js             the offline copy: keeps what this browser loaded, see Offline
 main.js           language memory, theme memory, the bar, the introductions,
                   and the console greeting (its skyline is written by
                   tools/console_art.py from skyline.svg; rerun after a bake)
@@ -118,7 +119,20 @@ five. If you add a page, copy an existing one and change the
 against new HTML for ten minutes after a deploy, which looks exactly like the
 fix not working, and was reported as such. Every page links its assets as
 `styles.css?v=N`, `main.js?v=N`, `fonts/fonts.css?v=N`, and the home page
-imports `bergen/scene.js?v=N` from `home.js`; raise N everywhere at once.
+imports `bergen/scene.js?v=N` from `home.js`; raise N everywhere at once,
+`sw.js` included (its VERSION drops kept files of other versions), then run
+`tools/first_screen.py`.
+
+**Offline.** `sw.js` keeps what a browser has loaded from the site and nothing
+more: main.js hands it the list of files the page loaded before the worker
+started, and it keeps every later same-origin file as it passes. Pages are
+network first (the kept copy after four seconds, on an error, or offline),
+`?v=` files are kept copy first, the rest kept copy first and refreshed behind.
+Without a network `bergen/weather.js` falls back to the last forecast in
+localStorage and the readout dates it. To test it for real, Playwright's
+`setOffline` is not enough (a worker-controlled page still reached MET): serve
+on a spare port, load, stop the server, relaunch the browser with
+`--host-resolver-rules="MAP * ~NOTFOUND"` and clear its HTTP cache.
 
 **Moving between them** uses cross-document view transitions where the browser
 has them (`@view-transition { navigation: auto }` sits in each head) and a

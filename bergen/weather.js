@@ -8,16 +8,17 @@
 
    Everything degrades to "unknown": if a source fails, the field draws a
    plain overcast day, and the readout says the data is missing instead of
-   inventing it. */
+   inventing it. The one exception is the forecast without a network: the
+   last one this browser saw is used, and dated. */
 
 const LAT = 60.3913, LON = 5.3221;
 const MET = `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${LAT}&lon=${LON}`;
 const KP = "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json";
 
-function cached(key) {
+function cached(key, old) {
   try {
     const v = JSON.parse(localStorage.getItem(key));
-    if (v && v.until > Date.now()) return v.data;
+    if (v && (old || v.until > Date.now())) return v.data;
   } catch (e) { /* storage blocked or malformed */ }
   return null;
 }
@@ -65,7 +66,16 @@ export function conditionsAt(forecast, ms) {
 }
 
 export async function weather() {
-  return json(MET, "bergen.met.v1", 30 * 60000);
+  try {
+    return await json(MET, "bergen.met.v1", 30 * 60000);
+  } catch (e) {
+    /* No answer (offline, on a plane): the last forecast this browser saw
+       still covers the coming days. It is used, marked, and the readout
+       says when MET made it. */
+    const last = cached("bergen.met.v1", true);
+    if (last) return { ...last, offline: true };
+    throw e;
+  }
 }
 
 export async function kp() {
