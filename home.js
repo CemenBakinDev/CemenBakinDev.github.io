@@ -94,6 +94,25 @@ function line(s, i) {
 
 /* ------------------------------------------------------------ summits */
 
+let bergenApi = null;
+/* Point at a summit, or tap it, and it says how cold it is up there. */
+function summitWeather(el, p) {
+  const em = el.lastChild;
+  const ask = async () => {
+    if (!bergenApi || el.classList.contains("asked")) return;
+    el.classList.add("asked", "open");
+    try {
+      const t = await bergenApi.summitTemp(p);
+      if (t == null) { el.classList.remove("open"); return; }
+      em.firstChild.textContent = num(Math.round(t), 0) + "\u00a0°C på toppen";
+      em.lastChild.textContent = num(Math.round(t), 1) + "\u00a0°C on top";
+    } catch (e) { el.classList.remove("open"); }
+    setTimeout(() => el.classList.remove("asked"), 60000);
+  };
+  el.addEventListener("pointerenter", ask);
+  el.addEventListener("click", ask);
+  el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") el.classList.remove("open"); });
+}
 const marks = new Map();
 const PLANET_NB = { Mercury: "Merkur" };
 function placePeaks(list) {
@@ -119,9 +138,10 @@ function placePeaks(list) {
         el.firstChild.firstChild.textContent = PLANET_NB[p.name] || p.name;
         el.firstChild.lastChild.textContent = p.name;
       } else {
-        el.innerHTML = `<b></b><i></i>`;
+        el.innerHTML = `<b></b><i></i><em><span lang="nb"></span><span lang="en"></span></em>`;
         el.firstChild.textContent = p.name;
-        el.lastChild.textContent = num(p.ele, 0) + " m";
+        el.children[1].textContent = num(p.ele, 0) + "\u00a0m";
+        summitWeather(el, p);
       }
       peaksEl.appendChild(el);
       marks.set(p.name, el);
@@ -196,6 +216,8 @@ function timeControl(api) {
 
   const show = (ms, jump) => {
     api.setTime(ms, jump);
+    /* A summit's temperature was for the time it was asked at. */
+    for (const el of hero.querySelectorAll(".peak.open, .peak.asked")) el.classList.remove("open", "asked");
     hero.classList.toggle("is-pinned", ms != null);
     sync();
   };
@@ -211,7 +233,7 @@ function timeControl(api) {
   /* Or drag sideways across the sky: the width of the screen is a day. */
   let drag = null;
   hero.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("a, button, input, label, .hero-in, .hero-foot, .time-panel")) return;
+    if (e.button !== 0 || e.target.closest("a, button, input, label, .hero-in, .hero-foot, .time-panel, .peak")) return;
     drag = { x: e.clientX, y: e.clientY, t0: api.time, id: e.pointerId, on: false };
   });
   hero.addEventListener("pointermove", (e) => {
@@ -262,7 +284,7 @@ async function go() {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=14");
+    const { start } = await import("./bergen/scene.js?v=15");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -285,6 +307,7 @@ async function go() {
     return;
   }
   window.__bergen = api;
+  bergenApi = api;
   syncClock = timeControl(api);
 
   if (reduced) { setInterval(() => api.redraw(), 60000); return; }

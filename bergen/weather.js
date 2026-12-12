@@ -73,3 +73,12 @@ export async function kp() {
   const last = rows[rows.length - 1];
   return { kp: last.estimated_kp ?? last.kp_index, time: last.time_tag };
 }
+
+/* The forecast for a summit at its own height. MET's altitude parameter
+   corrects the temperature for height and nothing else (the wind is the
+   model's for that spot, whatever the height), so only the temperature is
+   used from it. Fetched when someone asks, cached until Expires. */
+export async function summit(name, lat, lon, ele) {
+  const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&altitude=${Math.round(ele)}`;
+  return json(url, "bergen.met.summit." + name, 30 * 60000);
+}

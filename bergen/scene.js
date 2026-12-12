@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=14";
-import * as W from "./weather.js?v=14";
-import * as C from "./calendar.js?v=14";
-import { Renderer, FW_MAX } from "./renderer.js?v=14";
+import * as A from "./astro.js?v=15";
+import * as W from "./weather.js?v=15";
+import * as C from "./calendar.js?v=15";
+import { Renderer, FW_MAX } from "./renderer.js?v=15";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -649,7 +649,7 @@ export async function start(canvas, opts = {}) {
         const dd = d * t;
         if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
       }
-      out.push({ name: s.name, ele: s.ele, grid: s.grid, x, y, hidden, dist: d });
+      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x, y, hidden, dist: d });
     }
     /* A planet gets a label when you could see it there: above the hills,
        the sky dark enough for its brightness, and not behind cloud. */
@@ -742,6 +742,13 @@ export async function start(canvas, opts = {}) {
       if (reduced) api.redraw();
     },
     get time() { return now(); },
+    /* A summit's temperature at its own height at the time being shown, or
+       null when MET's forecast does not reach that far. */
+    async summitTemp(p) {
+      const f = await W.summit(p.name, p.lat, p.lon, p.ele);
+      const c = W.conditionsAt(f, now());
+      return c ? c.temperature : null;
+    },
     get pinned() { return !!pinned; },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },

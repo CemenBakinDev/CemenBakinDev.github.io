@@ -19,8 +19,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=14">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="fonts/fonts.css?v=15">
+<link rel="stylesheet" href="styles.css?v=15">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -123,8 +123,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">The real weather and aurora, with no server of my own</h3>
       <h3 lang="nb">Det virkelige været og nordlyset, uten egen server</h3>
-      <p lang="en">This site is static files. The question was whether a browser may ask MET Norway and NOAA directly, which depends on headers they choose to send. Both do: their responses carry <code>Access-Control-Allow-Origin: *</code>. So the page fetches MET’s forecast for Bergen (cloud cover overall and low, fog, rain, temperature, humidity, wind) and NOAA’s planetary Kp index, keeps each until the time its server says it expires, and draws from them: the cloud decks drift with the real wind, the rain falls at the reported rate and beads on the lens, snow lies above the height the temperature allows, and from about Kp 4 the aurora shows low in the north.</p>
-      <p lang="nb">Denne siden er statiske filer. Spørsmålet var om en nettleser får spørre Meteorologisk institutt og NOAA direkte, og det avhenger av hoder de selv velger å sende. Begge gjør det: svarene deres har <code>Access-Control-Allow-Origin: *</code>. Så siden henter METs varsel for Bergen (skydekke totalt og lavt, tåke, regn, temperatur, fuktighet, vind) og NOAAs planetariske Kp-indeks, beholder hvert svar til tiden serveren sier det går ut, og tegner fra dem: skydekkene driver med den virkelige vinden, regnet faller i meldt mengde og legger seg som dråper på linsen, snøen ligger over høyden temperaturen tillater, og fra omtrent Kp 4 viser nordlyset seg lavt i nord.</p>
+      <p lang="en">This site is static files. The question was whether a browser may ask MET Norway and NOAA directly, which depends on headers they choose to send. Both do: their responses carry <code>Access-Control-Allow-Origin: *</code>. So the page fetches MET’s forecast for Bergen (cloud cover overall and low, fog, rain, temperature, humidity, wind) and NOAA’s planetary Kp index, keeps each until the time its server says it expires, and draws from them: the cloud decks drift with the real wind, the rain falls at the reported rate and beads on the lens, snow lies above the height the temperature allows, and from about Kp 4 the aurora shows low in the north. Point at a summit’s name, or tap it, and it gives the temperature on top: MET’s forecast asked for that summit at its own height. MET corrects only the temperature for height, not the wind, so the temperature is all it shows.</p>
+      <p lang="nb">Denne siden er statiske filer. Spørsmålet var om en nettleser får spørre Meteorologisk institutt og NOAA direkte, og det avhenger av hoder de selv velger å sende. Begge gjør det: svarene deres har <code>Access-Control-Allow-Origin: *</code>. Så siden henter METs varsel for Bergen (skydekke totalt og lavt, tåke, regn, temperatur, fuktighet, vind) og NOAAs planetariske Kp-indeks, beholder hvert svar til tiden serveren sier det går ut, og tegner fra dem: skydekkene driver med den virkelige vinden, regnet faller i meldt mengde og legger seg som dråper på linsen, snøen ligger over høyden temperaturen tillater, og fra omtrent Kp 4 viser nordlyset seg lavt i nord. Pek på navnet til en fjelltopp, eller trykk på det, så får du temperaturen på toppen: METs varsel spurt for den toppen i dens egen høyde. MET justerer bare temperaturen for høyden, ikke vinden, så temperaturen er alt den viser.</p>
     </li>
 
     <li class="goal">
@@ -196,8 +196,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 3 563 lines of plain JavaScript and GLSL in seven files, served as written. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else.</p>
-      <p lang="nb">Rendereren er 3 563 linjer ren JavaScript og GLSL i sju filer, servert slik de er skrevet. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet.</p>
+      <p lang="en">The renderer is 3 602 lines of plain JavaScript and GLSL in seven files, served as written. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else.</p>
+      <p lang="nb">Rendereren er 3 602 linjer ren JavaScript og GLSL i sju filer, servert slik de er skrevet. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet.</p>
     </li>
   </ol>
 </section>
@@ -269,6 +269,6 @@
   </div>
 </section>
 
-<script src="main.js?v=14" defer></script>
+<script src="main.js?v=15" defer></script>
 </body>
 </html>
