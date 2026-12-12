@@ -73,14 +73,16 @@
       <h3 lang="nb">Sola, månen og stjernene akkurat der de er</h3>
       <p lang="en">The astronomy is written from the published formulas (NOAA’s for the sun, Meeus’ lunar theory for the moon, IAU precession for the stars), with no library. It was checked two ways. Against astropy, the reference library astronomers use, at 400 random moments in 2026 and 2027:</p>
       <p lang="nb">Astronomien er skrevet fra de publiserte formlene (NOAAs for sola, Meeus’ måneteori for månen, IAU-presesjon for stjernene), uten bibliotek. Den ble sjekket på to måter. Mot astropy, referansebiblioteket astronomer bruker, på 400 tilfeldige tidspunkt i 2026 og 2027:</p>
-      <table class="data">
-        <thead><tr><th></th><th lang="en">median error</th><th lang="nb">medianavvik</th><th lang="en">worst</th><th lang="nb">verst</th></tr></thead>
-        <tbody>
-          <tr><th lang="en">Sun</th><th lang="nb">Sola</th><td>0,30′</td><td>0,76′</td></tr>
-          <tr><th lang="en">Moon</th><th lang="nb">Månen</th><td>0,45′</td><td>1,48′</td></tr>
-          <tr><th lang="en">Six bright stars</th><th lang="nb">Seks klare stjerner</th><td>0,27–0,36′</td><td>0,48′</td></tr>
-        </tbody>
-      </table>
+      <div class="data-scroll">
+        <table class="data">
+          <thead><tr><th></th><th lang="en">median error</th><th lang="nb">medianavvik</th><th lang="en">worst</th><th lang="nb">verst</th></tr></thead>
+          <tbody>
+            <tr><th lang="en">Sun</th><th lang="nb">Sola</th><td>0,30′</td><td>0,76′</td></tr>
+            <tr><th lang="en">Moon</th><th lang="nb">Månen</th><td>0,45′</td><td>1,48′</td></tr>
+            <tr><th lang="en">Six bright stars</th><th lang="nb">Seks klare stjerner</th><td>0,27–0,36′</td><td>0,48′</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p lang="en">A minute of arc is a thirtieth of the moon’s width; the sun’s median error is a hundredth of its own. And against MET Norway’s sunrise service for Bergen on four dates (12 and 20 December 2026, 21 March and 21 June 2027): 15 of 16 sunrises, sunsets, moonrises and moonsets fall in the same minute as MET’s. The sixteenth, a moonset, is one minute early.</p>
       <p lang="nb">Et bueminutt er en trettidel av månens bredde; solas medianavvik er en hundredel av dens egen. Og mot Meteorologisk institutts soloppgangstjeneste for Bergen på fire datoer (12. og 20. desember 2026, 21. mars og 21. juni 2027): 15 av 16 soloppganger, solnedganger, måneoppganger og månenedganger faller i samme minutt som METs. Den sekstende, en månenedgang, er ett minutt tidlig.</p>
       <p class="how"><code>node tools/check_astro.mjs 2026-12-12</code> · <code>tools/check_astro.py</code></p>
@@ -92,19 +94,21 @@
       <h3 lang="nb">Terreng fra oppmålingsdata, riktig på et par meter</h3>
       <p lang="en">The mountains are Kartverket’s laser-scanned terrain model, fetched at 6.25 m and averaged to a 25 m grid over 32 × 32 km. Built on top of that is the tree canopy (the surface model minus the terrain) and 11 491 buildings from OpenStreetMap, 11 179 of them raised to the height the laser measured inside their outline. The check: the highest ground in the model at each named summit, against the height mapped there.</p>
       <p lang="nb">Fjellene er Kartverkets laserskannede terrengmodell, hentet i 6,25 m og midlet til et rutenett på 25 m over 32 × 32 km. Oppå den ligger tretoppene (overflatemodellen minus terrenget) og 11 491 bygninger fra OpenStreetMap, 11 179 av dem reist til høyden laseren målte innenfor omrisset. Sjekken: det høyeste punktet i modellen ved hver navngitt topp, mot høyden som er kartlagt der.</p>
-      <table class="data">
-        <thead><tr><th></th><th lang="en">mapped</th><th lang="nb">kartlagt</th><th lang="en">model</th><th lang="nb">modellen</th><th lang="en">difference</th><th lang="nb">forskjell</th></tr></thead>
-        <tbody>
-          <tr><th>Ulriken</th><td>643</td><td>642,4</td><td>−0,6</td></tr>
-          <tr><th>Rundemanen</th><td>568</td><td>567,5</td><td>−0,5</td></tr>
-          <tr><th>Blåmanen</th><td>551</td><td>552,4</td><td>+1,4</td></tr>
-          <tr><th>Løvstakken</th><td>477</td><td>477,4</td><td>+0,4</td></tr>
-          <tr><th>Sandviksfjellet</th><td>417</td><td>416,8</td><td>−0,2</td></tr>
-          <tr><th>Fløyfjellet</th><td>400</td><td>398,6</td><td>−1,4</td></tr>
-          <tr><th>Lyderhorn</th><td>396</td><td>396,9</td><td>+0,9</td></tr>
-          <tr class="off"><th>Damsgårdsfjellet</th><td>345</td><td>337,3</td><td>−7,7</td></tr>
-        </tbody>
-      </table>
+      <div class="data-scroll">
+        <table class="data">
+          <thead><tr><th></th><th lang="en">mapped</th><th lang="nb">kartlagt</th><th lang="en">model</th><th lang="nb">modellen</th><th lang="en">difference</th><th lang="nb">forskjell</th></tr></thead>
+          <tbody>
+            <tr><th>Ulriken</th><td>643</td><td>642,4</td><td>−0,6</td></tr>
+            <tr><th>Rundemanen</th><td>568</td><td>567,5</td><td>−0,5</td></tr>
+            <tr><th>Blåmanen</th><td>551</td><td>552,4</td><td>+1,4</td></tr>
+            <tr><th>Løvstakken</th><td>477</td><td>477,4</td><td>+0,4</td></tr>
+            <tr><th>Sandviksfjellet</th><td>417</td><td>416,8</td><td>−0,2</td></tr>
+            <tr><th>Fløyfjellet</th><td>400</td><td>398,6</td><td>−1,4</td></tr>
+            <tr><th>Lyderhorn</th><td>396</td><td>396,9</td><td>+0,9</td></tr>
+            <tr class="off"><th>Damsgårdsfjellet</th><td>345</td><td>337,3</td><td>−7,7</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p lang="en">Seven of eight within a metre and a half. Damsgårdsfjellet is the exception, and the model says why: the map’s summit point is not on the top. The ground under it is 337 m; the highest ground is 377 m away, at 352.5 m. The second note is Gullfjellet, the highest of the seven. OpenStreetMap has no point on its top, only a shoulder named Midtfjellet at 914 m, so its label sits on the model’s own highest ground: 987.4 m, which is the 987 m the mountain is known for.</p>
       <p lang="nb">Sju av åtte innenfor halvannen meter. Damsgårdsfjellet er unntaket, og modellen sier hvorfor: kartets topp-punkt står ikke på toppen. Bakken under det er 337 m; det høyeste punktet ligger 377 m unna, på 352,5 m. Den andre merknaden er Gullfjellet, det høyeste av de sju. OpenStreetMap har ikke noe punkt på toppen, bare en skulder kalt Midtfjellet på 914 m, så merkelappen står på modellens eget høyeste punkt: 987,4 m, som er de 987 meterne fjellet er kjent for.</p>
       <p class="how"><code>tools/bake_bergen.py</code></p>
@@ -132,14 +136,16 @@
       <h3 lang="nb">Hele byen i omtrent én megabyte</h3>
       <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.09 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
       <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,09 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
-      <table class="data">
-        <tbody>
-          <tr><th lang="en">Terrain, trees, city light</th><th lang="nb">Terreng, trær, bylys</th><td>862 KB</td></tr>
-          <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
-          <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
-          <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>33 KB</td></tr>
-        </tbody>
-      </table>
+      <div class="data-scroll">
+        <table class="data">
+          <tbody>
+            <tr><th lang="en">Terrain, trees, city light</th><th lang="nb">Terreng, trær, bylys</th><td>862 KB</td></tr>
+            <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
+            <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
+            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>33 KB</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p lang="en">It loads after the page is readable, never before, and a browser that cannot draw it never downloads it.</p>
       <p lang="nb">Den lastes etter at siden er lesbar, aldri før, og en nettleser som ikke kan tegne den, laster den aldri ned.</p>
     </li>
@@ -225,7 +231,7 @@
   <div class="skyline" aria-hidden="true"></div>
   <div class="field-in wrap">
     <p class="field-status live"><span lang="en">Taking work now</span><span lang="nb">Tar oppdrag nå</span></p>
-    <a class="mailto" href="mailto:CemenBakinDev@gmail.com">CemenBakinDev@gmail.com</a>
+    <a class="mailto" href="mailto:kontakt@alexanderfomin.no">kontakt@alexanderfomin.no</a>
     <p class="field-meta">
       <span>Oslo &amp; Bergen</span>
       <span aria-hidden="true">·</span>

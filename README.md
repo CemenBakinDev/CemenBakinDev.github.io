@@ -367,10 +367,13 @@ each page name and a `404.html`, all of which send the visitor to the same
 path, query and `#fragment` on alexanderfomin.no. A new page here needs no
 change there, since the `404.html` catches it.
 
-**Still under the old name:** the contact address (CemenBakinDev@gmail.com)
-and the LinkedIn and GitHub links, because those accounts have not been
-renamed yet. Change them together when they are: the mailto in the four
-pages' contact fields, and the LinkedIn and GitHub links beside it. A GitHub
+**Contact:** kontakt@alexanderfomin.no, a forwarding address set up at the
+registrar (domene.no) that delivers to the inbox the old address used. The
+domain's MX and SPF records belong to that forwarding; leave them alone when
+editing DNS.
+
+**Still under the old name:** the LinkedIn and GitHub links in the four pages'
+contact fields, because those accounts have not been renamed yet. A GitHub
 rename also changes the `www` CNAME of both domains (they point at
 `cemenbakindev.github.io`).
 

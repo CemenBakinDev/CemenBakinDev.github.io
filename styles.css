@@ -254,6 +254,12 @@ img { max-width: 100%; height: auto; display: block; }
   transition: color .15s, border-color .15s, background-color .15s;
 }
 .controls button:hover { color: var(--ink); border-color: var(--ink-3); }
+/* At 320 px the name and the three switches are 9 px too wide together; tighten
+   the switches rather than shorten the name. */
+@media (max-width: 22rem) {
+  .controls { margin-left: .5rem; gap: .25rem; }
+  .controls button { padding-inline: .4rem; }
+}
 
 .seg { display: flex; }
 .seg button:first-child { border-radius: 5px 0 0 5px; }
@@ -1574,6 +1580,7 @@ a:hover { text-decoration-thickness: 2px; }
 .goal {
   counter-increment: goal;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0 3rem;
   padding: clamp(2rem, 5vh, 3rem) 0;
   border-bottom: 1px solid var(--line-2);
@@ -1583,7 +1590,8 @@ a:hover { text-decoration-thickness: 2px; }
   .goal > * { grid-column: 2; }
   .goal > .verdict { grid-column: 1; grid-row: 1 / span 20; }
 }
-.goal > p, .goal > table { max-width: 42rem; }
+.goal > p, .goal > .data-scroll { max-width: 42rem; }
+.data-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .goal > p { margin: 1rem 0 0; text-wrap: pretty; }
 .goal h3 {
   margin: 0;
@@ -1632,6 +1640,7 @@ table.data {
   width: 100%;
 }
 table.data th, table.data td { padding: .5rem 1rem .5rem 0; text-align: left; border-bottom: 1px solid var(--line-2); }
+table.data tr > :last-child { padding-right: 0; }
 table.data td { font-family: var(--mono); font-size: .82rem; text-align: right; color: var(--ink); }
 table.data thead th { font: 400 .66rem/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-align: right; }
 table.data thead th:first-child, table.data tbody th { text-align: left; font-weight: 500; }
