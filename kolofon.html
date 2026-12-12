@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="nb" data-lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kolofon · Alexander Fomin</title>
+<meta name="description" content="Hvordan forsidens Bergen er laget: målene, hvordan hvert av dem ble testet, tallene, og det som ikke lot seg gjøre.">
+<meta name="color-scheme" content="dark light">
+<link rel="canonical" href="https://cemenbakin.no/kolofon.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Kolofon · Alexander Fomin">
+<meta property="og:description" content="Bergen akkurat nå, tegnet i nettleseren: målene, testene og tallene bak.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://cemenbakin.no/kolofon.html">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:site_name" content="Alexander Fomin">
+<meta property="og:image" content="https://cemenbakin.no/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css?v=12">
+<link rel="stylesheet" href="styles.css?v=12">
+<style>@view-transition { navigation: auto; }</style>
+</head>
+<body class="colophon-page">
+
+<a class="skip" href="#content" lang="en">Skip to the content</a>
+<a class="skip" href="#content" lang="nb">Hopp til innholdet</a>
+
+<header class="topbar" id="topbar">
+  <div class="bar">
+    <a class="wordmark" href="index.html">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M6.5 26 16 6l9.5 20M10.1 18.4h11.8" fill="none" stroke="currentColor"
+              stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Alexander&nbsp;Fomin</span>
+    </a>
+    <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
+      <a href="index.html#work"><span lang="en">Work</span><span lang="nb">Arbeid</span></a>
+      <a href="kolofon.html" aria-current="page"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
+      <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+    </nav>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+      </div>
+      <button type="button" class="ghost" id="theme" aria-label="Bytt fargetema" data-l10n="theme">
+        <span class="to-dark">Dark</span><span class="to-light">Light</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="content" class="wrap colo">
+
+<header class="colo-head">
+  <h1 class="page-title"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></h1>
+  <p class="lede" lang="en">The front page is Bergen as it is right now, drawn by your browser. Before any of it was built I wrote down what it should be able to do, most of it at the edge of what a web page can, checked the riskiest goals before building toward them, and measured the rest once built. Below is each one, how it was checked, and what came out. One did not work, and it says so.</p>
+  <p class="lede" lang="nb">Forsiden er Bergen slik byen er akkurat nå, tegnet av nettleseren din. Før noe av det ble bygget, skrev jeg ned hva den skulle klare, det meste i ytterkanten av hva en nettside kan, sjekket de mest usikre målene før jeg bygget mot dem, og målte resten når de var bygget. Under står hvert av dem, hvordan det ble sjekket, og hva som kom ut. Ett gikk ikke, og det står også.</p>
+</header>
+
+<section aria-labelledby="goals-h">
+  <h2 class="colo-h" id="goals-h"><span lang="en">The goals</span><span lang="nb">Målene</span></h2>
+
+  <ol class="goals">
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">The sun, moon and stars exactly where they are</h3>
+      <h3 lang="nb">Sola, månen og stjernene akkurat der de er</h3>
+      <p lang="en">The astronomy is written from the published formulas (NOAA’s for the sun, Meeus’ lunar theory for the moon, IAU precession for the stars), with no library. It was checked two ways. Against astropy, the reference library astronomers use, at 400 random moments in 2026 and 2027:</p>
+      <p lang="nb">Astronomien er skrevet fra de publiserte formlene (NOAAs for sola, Meeus’ måneteori for månen, IAU-presesjon for stjernene), uten bibliotek. Den ble sjekket på to måter. Mot astropy, referansebiblioteket astronomer bruker, på 400 tilfeldige tidspunkt i 2026 og 2027:</p>
+      <table class="data">
+        <thead><tr><th></th><th lang="en">median error</th><th lang="nb">medianavvik</th><th lang="en">worst</th><th lang="nb">verst</th></tr></thead>
+        <tbody>
+          <tr><th lang="en">Sun</th><th lang="nb">Sola</th><td>0,30′</td><td>0,76′</td></tr>
+          <tr><th lang="en">Moon</th><th lang="nb">Månen</th><td>0,45′</td><td>1,48′</td></tr>
+          <tr><th lang="en">Six bright stars</th><th lang="nb">Seks klare stjerner</th><td>0,27–0,36′</td><td>0,48′</td></tr>
+        </tbody>
+      </table>
+      <p lang="en">A minute of arc is a thirtieth of the moon’s width; the sun’s median error is a hundredth of its own. And against MET Norway’s sunrise service for Bergen on four dates (12 and 20 December 2026, 21 March and 21 June 2027): 15 of 16 sunrises, sunsets, moonrises and moonsets fall in the same minute as MET’s. The sixteenth, a moonset, is one minute early.</p>
+      <p lang="nb">Et bueminutt er en trettidel av månens bredde; solas medianavvik er en hundredel av dens egen. Og mot Meteorologisk institutts soloppgangstjeneste for Bergen på fire datoer (12. og 20. desember 2026, 21. mars og 21. juni 2027): 15 av 16 soloppganger, solnedganger, måneoppganger og månenedganger faller i samme minutt som METs. Den sekstende, en månenedgang, er ett minutt tidlig.</p>
+      <p class="how"><code>node tools/check_astro.mjs 2026-12-12</code> · <code>tools/check_astro.py</code></p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held, with two notes</span><span lang="nb">Holdt, med to merknader</span></p>
+      <h3 lang="en">Terrain from survey data, true to a few metres</h3>
+      <h3 lang="nb">Terreng fra oppmålingsdata, riktig på et par meter</h3>
+      <p lang="en">The mountains are Kartverket’s laser-scanned terrain model, fetched at 6.25 m and averaged to a 25 m grid over 32 × 32 km. Built on top of that is the tree canopy (the surface model minus the terrain) and 11 491 buildings from OpenStreetMap, 11 179 of them raised to the height the laser measured inside their outline. The check: the highest ground in the model at each named summit, against the height mapped there.</p>
+      <p lang="nb">Fjellene er Kartverkets laserskannede terrengmodell, hentet i 6,25 m og midlet til et rutenett på 25 m over 32 × 32 km. Oppå den ligger tretoppene (overflatemodellen minus terrenget) og 11 491 bygninger fra OpenStreetMap, 11 179 av dem reist til høyden laseren målte innenfor omrisset. Sjekken: det høyeste punktet i modellen ved hver navngitt topp, mot høyden som er kartlagt der.</p>
+      <table class="data">
+        <thead><tr><th></th><th lang="en">mapped</th><th lang="nb">kartlagt</th><th lang="en">model</th><th lang="nb">modellen</th><th lang="en">difference</th><th lang="nb">forskjell</th></tr></thead>
+        <tbody>
+          <tr><th>Ulriken</th><td>643</td><td>642,4</td><td>−0,6</td></tr>
+          <tr><th>Rundemanen</th><td>568</td><td>567,5</td><td>−0,5</td></tr>
+          <tr><th>Blåmanen</th><td>551</td><td>552,4</td><td>+1,4</td></tr>
+          <tr><th>Løvstakken</th><td>477</td><td>477,4</td><td>+0,4</td></tr>
+          <tr><th>Sandviksfjellet</th><td>417</td><td>416,8</td><td>−0,2</td></tr>
+          <tr><th>Fløyfjellet</th><td>400</td><td>398,6</td><td>−1,4</td></tr>
+          <tr><th>Lyderhorn</th><td>396</td><td>396,9</td><td>+0,9</td></tr>
+          <tr class="off"><th>Damsgårdsfjellet</th><td>345</td><td>337,3</td><td>−7,7</td></tr>
+        </tbody>
+      </table>
+      <p lang="en">Seven of eight within a metre and a half. Damsgårdsfjellet is the exception, and the model says why: the map’s summit point is not on the top. The ground under it is 337 m; the highest ground is 377 m away, at 352.5 m. The second note is Gullfjellet, the highest of the seven. OpenStreetMap has no point on its top, only a shoulder named Midtfjellet at 914 m, so its label sits on the model’s own highest ground: 987.4 m, which is the 987 m the mountain is known for.</p>
+      <p lang="nb">Sju av åtte innenfor halvannen meter. Damsgårdsfjellet er unntaket, og modellen sier hvorfor: kartets topp-punkt står ikke på toppen. Bakken under det er 337 m; det høyeste punktet ligger 377 m unna, på 352,5 m. Den andre merknaden er Gullfjellet, det høyeste av de sju. OpenStreetMap har ikke noe punkt på toppen, bare en skulder kalt Midtfjellet på 914 m, så merkelappen står på modellens eget høyeste punkt: 987,4 m, som er de 987 meterne fjellet er kjent for.</p>
+      <p class="how"><code>tools/bake_bergen.py</code></p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">The real weather and aurora, with no server of my own</h3>
+      <h3 lang="nb">Det virkelige været og nordlyset, uten egen server</h3>
+      <p lang="en">This site is static files. The question was whether a browser may ask MET Norway and NOAA directly, which depends on headers they choose to send. Both do: their responses carry <code>Access-Control-Allow-Origin: *</code>. So the page fetches MET’s forecast for Bergen (cloud cover overall and low, fog, rain, temperature, humidity, wind) and NOAA’s planetary Kp index, keeps each until the time its server says it expires, and draws from them: the cloud decks drift with the real wind, the rain falls at the reported rate and beads on the lens, snow lies above the height the temperature allows, and from about Kp 4 the aurora shows low in the north.</p>
+      <p lang="nb">Denne siden er statiske filer. Spørsmålet var om en nettleser får spørre Meteorologisk institutt og NOAA direkte, og det avhenger av hoder de selv velger å sende. Begge gjør det: svarene deres har <code>Access-Control-Allow-Origin: *</code>. Så siden henter METs varsel for Bergen (skydekke totalt og lavt, tåke, regn, temperatur, fuktighet, vind) og NOAAs planetariske Kp-indeks, beholder hvert svar til tiden serveren sier det går ut, og tegner fra dem: skydekkene driver med den virkelige vinden, regnet faller i meldt mengde og legger seg som dråper på linsen, snøen ligger over høyden temperaturen tillater, og fra omtrent Kp 4 viser nordlyset seg lavt i nord.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict failed"><span lang="en">Not done</span><span lang="nb">Ikke gjort</span></p>
+      <h3 lang="en">The clouds where they really are</h3>
+      <h3 lang="nb">Skyene der de faktisk er</h3>
+      <p lang="en">The forecast says how much of the sky is covered at each height, not where. So the amount of cloud, its height and its drift are real, and the shapes are invented: noise, in the right quantity, in the right layer. Placing real clouds would take satellite pictures, and I have not yet found or tested a source a browser can fetch directly that is sharp enough to put a cloud over Ulriken rather than over Hordaland. That makes this untested rather than impossible.</p>
+      <p lang="nb">Varselet sier hvor mye av himmelen som er dekket i hver høyde, ikke hvor. Så mengden skyer, høyden og driften er ekte, og formene er oppdiktet: støy, i riktig mengde, i riktig lag. Å plassere ekte skyer krever satellittbilder, og jeg har ennå ikke funnet eller testet en kilde nettleseren kan hente direkte, som er skarp nok til å legge en sky over Ulriken og ikke over Hordaland. Det gjør dette uprøvd, ikke umulig.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">The whole city in about a megabyte</h3>
+      <h3 lang="nb">Hele byen i omtrent én megabyte</h3>
+      <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.09 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
+      <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,09 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
+      <table class="data">
+        <tbody>
+          <tr><th lang="en">Terrain, trees, city light</th><th lang="nb">Terreng, trær, bylys</th><td>862 KB</td></tr>
+          <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
+          <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
+          <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>33 KB</td></tr>
+        </tbody>
+      </table>
+      <p lang="en">It loads after the page is readable, never before, and a browser that cannot draw it never downloads it.</p>
+      <p lang="nb">Den lastes etter at siden er lesbar, aldri før, og en nettleser som ikke kan tegne den, laster den aldri ned.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">Sixty frames a second on a laptop without a graphics card</h3>
+      <h3 lang="nb">Seksti bilder i sekundet på en bærbar uten skjermkort</h3>
+      <p lang="en">Measured on the built-in graphics of an ordinary laptop (Intel UHD Graphics, Alder Lake), rendering frames back to back and waiting for the GPU to finish each one. At 1440 × 900 a frame takes 12.6 ms by day and 13.1 ms at night, inside the 16.7 ms a 60 Hz screen allows. At 1920 × 1080 it is 16 to 18 ms, at the edge, so the page measures itself while it runs and lowers its resolution until the frame fits: on a 1920 × 1080 screen at 2× it starts at 1.5× and settles at 1.0×, holding 60 frames a second. The terrain mesh is also cut to the screen’s field of view: 390 000 triangles on a wide screen and 280 000 on a phone held upright, against 920 000 for a fan that covers every view.</p>
+      <p lang="nb">Målt på den innebygde grafikken i en vanlig bærbar (Intel UHD Graphics, Alder Lake), med bilder tegnet etter hverandre og venting på at grafikkprosessoren blir ferdig med hvert. I 1440 × 900 tar et bilde 12,6 ms om dagen og 13,1 ms om natta, innenfor de 16,7 ms en 60 Hz-skjerm gir. I 1920 × 1080 er det 16 til 18 ms, på grensen, så siden måler seg selv mens den går og senker oppløsningen til bildet får plass: på en 1920 × 1080-skjerm med 2× starter den på 1,5× og legger seg på 1,0×, med 60 bilder i sekundet. Terrengnettet er også skåret til skjermens synsfelt: 390 000 trekanter på en bred skjerm og 280 000 på en mobil holdt på høykant, mot 920 000 for en vifte som dekker alle synsvinkler.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">Nobody gets a blank page</h3>
+      <h3 lang="nb">Ingen får en tom side</h3>
+      <p lang="en">The page is written first and drawn second. It opens on a still frame from the same renderer, with a caption that says it is a still, and the live scene fades in over it only once it has drawn a frame. Tested in Chromium with each of these switched off or on: no JavaScript, no WebGL, reduced motion (one frame, redrawn once a minute so the light still follows the clock, nothing moving), and Save-Data (the still, with a button that says what the live scene costs). Each kept the name, the work and the address on screen.</p>
+      <p lang="nb">Siden skrives først og tegnes etterpå. Den åpner på et stillbilde fra den samme rendereren, med en bildetekst som sier at det er et stillbilde, og den levende scenen toner inn over det først når den har tegnet et bilde. Testet i Chromium med hver av disse slått av eller på: uten JavaScript, uten WebGL, redusert bevegelse (ett bilde, tegnet på nytt hvert minutt så lyset følger klokka, uten at noe beveger seg), og Save-Data (stillbildet, med en knapp som sier hva den levende scenen koster). Alle beholdt navnet, arbeidet og adressen på skjermen.</p>
+    </li>
+
+    <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">No libraries, no build step, nobody else watching</h3>
+      <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
+      <p lang="en">The renderer is 2 667 lines of plain JavaScript and GLSL in six files, served as written. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else.</p>
+      <p lang="nb">Rendereren er 2 667 linjer ren JavaScript og GLSL i seks filer, servert slik de er skrevet. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="how-h">
+  <h2 class="colo-h" id="how-h"><span lang="en">How a frame is made</span><span lang="nb">Hvordan et bilde lages</span></h2>
+  <div class="steps">
+    <div>
+      <h3 lang="en">The sky</h3><h3 lang="nb">Himmelen</h3>
+      <p lang="en">Sunlight scattered by air and haze, computed along each line of sight through a model atmosphere with an ozone layer, into a small table that is redrawn only when the sun or the haze moves. Twilight’s blue comes from the ozone; the pink on the snow at dusk from the long path the light takes to reach it.</p>
+      <p lang="nb">Sollys spredt av luft og dis, regnet langs hver synslinje gjennom en modellatmosfære med ozonlag, inn i en liten tabell som bare tegnes på nytt når sola eller disen flytter seg. Skumringens blåfarge kommer fra ozonet; det rosa på snøen om ettermiddagen fra den lange veien lyset går for å nå den.</p>
+    </div>
+    <div>
+      <h3 lang="en">The ground</h3><h3 lang="nb">Bakken</h3>
+      <p lang="en">A fan of 390 000 triangles spreading out from the camera, dense at the shore and sparse at the horizon, bent down by the curve of the Earth. Surface angles and the light that reaches into hollows are worked out once on the GPU; the long shadows are traced through the height grid whenever the sun moves.</p>
+      <p lang="nb">En vifte av 390 000 trekanter som sprer seg ut fra kameraet, tett ved fjæra og glissen ved horisonten, bøyd ned av jordkrumningen. Hellinger og lyset som når ned i søkk regnes ut én gang på grafikkprosessoren; de lange skyggene spores gjennom høydegitteret hver gang sola flytter seg.</p>
+    </div>
+    <div>
+      <h3 lang="en">The water</h3><h3 lang="nb">Vannet</h3>
+      <p lang="en">The city drawn a second time upside down at half resolution for the reflection, broken up by waves made of ninety random ripples that tile without a seam, moving with the reported wind. In rain, rings.</p>
+      <p lang="nb">Byen tegnet en gang til, opp ned i halv oppløsning, for speilingen, brutt opp av bølger laget av nitti tilfeldige krusninger som gjentar seg uten skjøt, og som beveger seg med den meldte vinden. I regn: ringer.</p>
+    </div>
+    <div>
+      <h3 lang="en">The night</h3><h3 lang="nb">Natta</h3>
+      <p lang="en">291 105 windows on walls that face the camera, a share of them lit that follows the hour. At a kilometre a window is smaller than a pixel, so each is drawn as a point that keeps its light and gives up its size, as a camera sees it. The moon is shaded as a sphere lit by the real sun, and dims with its phase the way the real one does: half a moon is a tenth as bright as a full one, not half.</p>
+      <p lang="nb">291 105 vinduer på vegger som vender mot kameraet, en andel av dem tent som følger klokka. På en kilometers avstand er et vindu mindre enn en piksel, så hvert tegnes som et punkt som beholder lyset og gir opp størrelsen, slik et kamera ser det. Månen skyggelegges som en kule lyst av den virkelige sola, og dempes med fasen slik den virkelige gjør: en halvmåne er en tidel så lys som fullmåne, ikke halvparten.</p>
+    </div>
+    <div>
+      <h3 lang="en">The camera</h3><h3 lang="nb">Kameraet</h3>
+      <p lang="en">Everything is lit in real units, from snow in the noon sun to the dark between the stars, a range of several million to one. An exposure that adapts like an eye brings it to the screen, worked out on the GPU from the frame’s own brightness so nothing waits on a readback; then glow around bright lights, a film curve, and grain.</p>
+      <p lang="nb">Alt lyses i virkelige enheter, fra snø i middagssol til mørket mellom stjernene, et spenn på flere millioner til én. En eksponering som tilpasser seg som et øye bringer det til skjermen, regnet ut på grafikkprosessoren fra bildets egen lysstyrke så ingenting venter på å lese tilbake; så glød rundt sterke lys, en filmkurve og korn.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="open-h">
+  <h2 class="colo-h" id="open-h"><span lang="en">Not yet checked</span><span lang="nb">Ikke sjekket ennå</span></h2>
+  <p lang="en">The measurements above were made in Chromium on one laptop. Safari and Firefox, and real phones, have not been tested yet; the still frame is what they show if the live scene fails.</p>
+  <p lang="nb">Målingene over er gjort i Chromium på én bærbar. Safari og Firefox, og ekte mobiler, er ikke testet ennå; stillbildet er det de viser hvis den levende scenen feiler.</p>
+</section>
+
+<section aria-labelledby="src-h">
+  <h2 class="colo-h" id="src-h"><span lang="en">Sources and licences</span><span lang="nb">Kilder og lisenser</span></h2>
+  <ul class="sources">
+    <li><b lang="en">Terrain and surface models</b><b lang="nb">Terreng- og overflatemodell</b> © Kartverket, <a href="https://hoydedata.no" rel="noopener">hoydedata.no</a>, CC BY 4.0</li>
+    <li><b lang="en">Weather</b><b lang="nb">Vær</b> MET Norway, Locationforecast, CC BY 4.0</li>
+    <li><b lang="en">Geomagnetic Kp index</b><b lang="nb">Geomagnetisk Kp-indeks</b> NOAA Space Weather Prediction Center</li>
+    <li><b lang="en">Buildings and summits</b><b lang="nb">Bygninger og fjelltopper</b> © OpenStreetMap contributors, ODbL</li>
+    <li><b lang="en">Stars</b><b lang="nb">Stjerner</b> Yale Bright Star Catalogue, 5th revised edition (Hoffleit &amp; Warren)</li>
+    <li><b lang="en">Type</b><b lang="nb">Skrift</b> Instrument Serif, Schibsted Grotesk, IBM Plex Mono, all SIL Open Font License</li>
+  </ul>
+</section>
+
+</main>
+
+<section class="field" id="contact">
+  <div class="skyline" aria-hidden="true"></div>
+  <div class="field-in wrap">
+    <p class="field-status live"><span lang="en">Taking work now</span><span lang="nb">Tar oppdrag nå</span></p>
+    <a class="mailto" href="mailto:CemenBakinDev@gmail.com">CemenBakinDev@gmail.com</a>
+    <p class="field-meta">
+      <span>Oslo &amp; Bergen</span>
+      <span aria-hidden="true">·</span>
+      <a href="https://www.linkedin.com/in/cemen-bakin/" rel="me noopener">LinkedIn</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/CemenBakinDev" rel="me noopener">GitHub</a>
+    </p>
+  </div>
+</section>
+
+<script src="main.js?v=12" defer></script>
+</body>
+</html>

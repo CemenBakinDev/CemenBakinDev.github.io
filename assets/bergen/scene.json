@@ -1,0 +1,123 @@
+{
+ "source": {
+  "terrain": "Kartverket, NHM DTM (hoydedata.no), CC BY 4.0",
+  "buildings": "OpenStreetMap contributors, ODbL",
+  "summits": "OpenStreetMap contributors, ODbL"
+ },
+ "grid": {
+  "w": 1280,
+  "h": 1280,
+  "res": 25.0,
+  "e0": 281400.0,
+  "n1": 6716800.0,
+  "quant": 0.25,
+  "offset": -16.0,
+  "sea": -6.0
+ },
+ "centre": {
+  "lat": 60.392682,
+  "lon": 5.322781
+ },
+ "north": 3.1983,
+ "stars": 5080,
+ "max": 987.4,
+ "buildings": 110975,
+ "extruded": 11491,
+ "laserHeights": 11179,
+ "camera": {
+  "x": -1705,
+  "z": -1861,
+  "y": 60,
+  "heading": 135,
+  "pitch": 0.5,
+  "fov": 50
+ },
+ "summits": [
+  {
+   "name": "Ulriken",
+   "ele": 643.0,
+   "lat": 60.377503,
+   "lon": 5.386923,
+   "x": 3438.9,
+   "z": 1884.4,
+   "grid": 642.4
+  },
+  {
+   "name": "Fløyfjellet",
+   "ele": 400.0,
+   "lat": 60.398386,
+   "lon": 5.345405,
+   "x": 1280.9,
+   "z": -565.3,
+   "grid": 398.6
+  },
+  {
+   "name": "Løvstakken",
+   "ele": 477.0,
+   "lat": 60.360776,
+   "lon": 5.319141,
+   "x": -398.9,
+   "z": 3538.5,
+   "grid": 477.4
+  },
+  {
+   "name": "Lyderhorn",
+   "ele": 396.0,
+   "lat": 60.373787,
+   "lon": 5.242093,
+   "x": -4562.4,
+   "z": 1851.1,
+   "grid": 396.9
+  },
+  {
+   "name": "Damsgårdsfjellet",
+   "ele": 345.0,
+   "lat": 60.375707,
+   "lon": 5.291435,
+   "x": -1832.2,
+   "z": 1791.7,
+   "grid": 337.3
+  },
+  {
+   "name": "Sandviksfjellet",
+   "ele": 417.0,
+   "lat": 60.409484,
+   "lon": 5.340581,
+   "x": 1084.0,
+   "z": -1814.8,
+   "grid": 416.8
+  },
+  {
+   "name": "Rundemanen",
+   "ele": 568.0,
+   "lat": 60.413185,
+   "lon": 5.366547,
+   "x": 2535.6,
+   "z": -2147.3,
+   "grid": 567.5
+  },
+  {
+   "name": "Blåmanen",
+   "ele": 551.0,
+   "lat": 60.401356,
+   "lon": 5.363264,
+   "x": 2282.2,
+   "z": -841.2,
+   "grid": 552.4
+  },
+  {
+   "name": "Gullfjellet",
+   "ele": 987,
+   "eleFrom": "terrain",
+   "lat": 60.38754,
+   "lon": 5.590464,
+   "x": 14709.4,
+   "z": 1365.6,
+   "grid": 987.4,
+   "osm": {
+    "name": "Midtfjellet - Gullfjellet",
+    "ele": 914.0
+   }
+  }
+ ]
+}

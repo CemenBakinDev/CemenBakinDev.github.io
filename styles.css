@@ -1,16 +1,19 @@
 /* ==========================================================================
-   Cemen Bakin — portfolio
+   Alexander Fomin, portfolio
 
    Five rules this stylesheet keeps:
-   1. The page has no accent colour. Every colour you see belongs to the work
-      being shown. Emphasis is contrast, an underline, or a dot — never a hue.
+   1. The page has no accent colour of its own. Every colour you see belongs
+      to the work: the screenshots, and the city at the top, whose colours are
+      the sky's. Emphasis is contrast, an underline, or a dot.
    2. Dark is the ground the page was designed on; light is a proper
-      inversion of it, not an afterthought.
-   3. Depth is spent once, on the evidence: the stage a screenshot sits on.
-      Nothing else on the page is a card.
-   4. The serif appears four times — the name, the project titles, the two
-      closing statements. Everywhere else is the grotesque.
-   5. Nothing moves except the bar, marking where you are.
+      inversion of it, not an afterthought. The opening scene is the one
+      exception: it is a picture of the sky, so its type is always light.
+   3. Depth is spent on the evidence: the stage a screenshot sits on, and the
+      screenshot that follows the pointer down the index.
+   4. The serif is for names and numbers: the name, section titles, project
+      names, the figures, the address. Everything else is the grotesque.
+   5. Motion carries information or follows the pointer. It never hides
+      content: nothing starts invisible and waits for an animation.
    ========================================================================== */
 
 /* --- tokens ---------------------------------------------------------------
@@ -273,138 +276,179 @@ img { max-width: 100%; height: auto; display: block; }
   :root:not([data-theme="dark"]) .to-light { display: none; }
 }
 
-/* --- the opening field ---------------------------------------------------
-   Full width, just under a screen tall so the first section shows its edge.
-   The grain gives it depth without anything on it moving. */
+/* --- the opening: Bergen, now --------------------------------------------
+   A full screen of the city as it is this minute. Whatever the page's theme,
+   the scene is a picture of the sky, so the type on it is always light ink
+   over a scrim, never the theme's ink. */
 
 .hero {
+  --ink:   #f6f6f8;
+  --ink-2: #dcdce4;
+  --ink-3: #b9b9c6;
+  --line:  #ffffff38;
   position: relative;
   min-height: 100vh;
   min-height: 100svh;   /* the mobile browser chrome must not crop the name */
-  padding: calc(var(--bar-h) + 2rem) var(--gutter) clamp(1.5rem, 4vh, 2.5rem);
+  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(1.1rem, env(safe-area-inset-bottom));
   display: grid;
   grid-template-rows: 1fr auto;
-  align-items: center;
+  gap: clamp(1.25rem, 3vh, 2rem);
+  color: var(--ink);
+  background: #2a2838;
   isolation: isolate;
-  border-bottom: 1px solid var(--line);
+  overflow: hidden;
 }
-.hero::before {
-  content: "";
-  position: absolute; inset: 0; z-index: -1;
-  background: var(--sheen);
-}
-/* The ridges sit under the grain and over the sheen. The canvas is sized in
-   CSS and its backing store in JS, so it stays sharp on a retina screen. */
-.ridge {
-  position: absolute; inset: 0; z-index: -1;
+
+.scene { position: absolute; inset: 0; z-index: -1; }
+.poster, .poster img, .scene canvas.live {
+  position: absolute; inset: 0;
   width: 100%; height: 100%;
   display: block;
 }
+.poster img { object-fit: cover; }
+/* The live frame fades in over the still one; until then (and for anyone it
+   cannot run for) the still is simply what is there. */
+.scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
+.hero.is-live canvas.live { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .scene canvas.live { transition: none; } }
 
-.hero::after {
+/* Two scrims: the bar's at the top, the name's at the bottom. Nothing in the
+   middle, which is where the mountains are. */
+.scene::after {
   content: "";
-  position: absolute; inset: 0; z-index: -1;
-  background-image: var(--grain);
-  background-size: 200px 200px;
-  opacity: .16;
-  mix-blend-mode: overlay;
+  position: absolute; inset: 0; z-index: 1;
+  background:
+    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / 0) 52%),
+    linear-gradient(to bottom, rgb(8 8 14 / .5) 0%, rgb(8 8 14 / 0) calc(var(--bar-h) + 4rem));
   pointer-events: none;
 }
-:root[data-theme="light"] .hero::after { opacity: .1; mix-blend-mode: multiply; }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .hero::after { opacity: .1; mix-blend-mode: multiply; }
+
+/* Summit plaques, as on a panorama board: name, height, a hairline down to
+   the top itself. Placed by the renderer's own projection, and dropped when
+   a nearer ridge hides the summit. */
+.peaks {
+  position: absolute; inset: 0; z-index: 2;
+  container-type: size;
+  pointer-events: none;
 }
+.peak {
+  position: absolute; left: 0; top: 0;
+  display: grid; justify-items: center;
+  opacity: 0;
+  transition: opacity .8s ease;
+  will-change: transform;
+}
+.peak.on { opacity: 1; }
+.peak b, .peak i {
+  font: 500 .62rem/1.25 var(--mono);
+  font-style: normal;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
+}
+.peak i { color: rgb(255 255 255 / .72); letter-spacing: .08em; }
+.peak::after {
+  content: "";
+  width: 1px; height: var(--lift, 1.6rem);
+  margin-top: .3rem;
+  background: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .1));
+}
+@media (max-width: 40rem) { .peak b, .peak i { font-size: .55rem; } }
 
 .hero-in {
-  position: relative;
+  align-self: end;
   max-width: var(--sheet);
   width: 100%;
   margin: 0 auto;
-  text-align: center;
-  align-self: center;
+  text-shadow: 0 1px 24px rgb(0 0 0 / .28);
 }
 
-.hero-foot { position: relative; }
-
-.eyebrow {
-  margin: 0 0 clamp(1.25rem, 3.5vh, 2rem);
-  font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em;
+.kicker {
+  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
+  font: 400 .72rem/1 var(--mono);
+  letter-spacing: .22em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 h1 {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(3.4rem, 13vw, 9rem);
-  line-height: .92;
-  letter-spacing: -.02em;
+  font-size: clamp(3.5rem, 12.5vw, 11rem);
+  line-height: .9;
+  letter-spacing: -.025em;
   text-wrap: balance;
 }
 
-.role {
-  margin: clamp(1rem, 2.5vh, 1.6rem) 0 0;
-  font-size: clamp(1rem, 2vw, 1.15rem);
-  font-weight: 400;
-  letter-spacing: .01em;
-  color: var(--ink-2);
-}
-
-/* The affiliation answers what a name and a discipline leave open: who he does
-   it for. It is set like the eyebrow above the name rather than as a third
-   headline, so the two of them frame the name as a pair — and it is a link,
-   because a studio you can open is a check the reader can make. */
 .affil {
-  margin: clamp(.85rem, 2vh, 1.2rem) 0 0;
-  font: 400 .7rem/1.6 var(--mono);
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  margin: clamp(.8rem, 2vh, 1.2rem) 0 0;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  color: var(--ink-2);
 }
 .affil a {
-  color: var(--ink-2);
+  color: var(--ink);
   text-decoration: none;
   border-bottom: 1px solid var(--line);
-  padding-bottom: .15em;
-  transition: color .2s ease, border-color .2s ease;
+  padding-bottom: .1em;
+  transition: border-color .2s ease;
 }
-.affil a:hover { color: var(--ink); border-bottom-color: var(--ink-3); }
-@media (prefers-reduced-motion: reduce) { .affil a { transition: none; } }
+.affil a:hover { border-bottom-color: var(--ink); }
 
-/* The 404 borrows .affil for its explanation, but that line is a sentence, not
-   a credential: mono caps that read well as "PROGRAMVAREINGENIØR I SOULSCALER"
-   turn a two-line sentence into work. Same size and weight in the page, set as
-   prose. */
-.affil.plain {
-  font: 400 .95rem/1.55 var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
-}
+/* The 404 borrows .affil for its explanation. */
+.affil.plain { font-size: .98rem; line-height: 1.55; }
 
-/* Nothing but the cue lives down here now, so it sits on the centre line
-   under the name rather than off in a corner on its own. */
+/* What you are looking at, said plainly, along the bottom edge. */
 .hero-foot {
   max-width: var(--sheet);
   width: 100%;
   margin: 0 auto;
+  padding-top: .9rem;
+  border-top: 1px solid var(--line);
   display: grid;
-  justify-items: center;
-}
-
-.cue {
-  display: grid; place-items: center;
-  width: 2.6rem; height: 2.6rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  gap: .45rem 2rem;
+  font: 400 .74rem/1.55 var(--mono);
   color: var(--ink-2);
-  text-decoration: none;
-  font-size: 1rem;
-  transition: color .2s ease, border-color .2s ease;
 }
-.cue:hover { color: var(--ink); border-color: var(--ink-3); }
+@media (min-width: 60rem) {
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+}
+.hero-foot p { margin: 0; }
+.readout { display: flex; gap: .6rem; align-items: baseline; }
+.readout .dot {
+  flex: none;
+  width: .45rem; height: .45rem;
+  border-radius: 50%;
+  background: var(--ink-3);
+  transform: translateY(-.05rem);
+}
+.hero.is-live .readout .dot { background: #7ee2a8; box-shadow: 0 0 0 0 rgb(126 226 168 / .6); animation: live 2.4s ease-out infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 .45rem rgb(126 226 168 / 0); } 100% { box-shadow: 0 0 0 0 rgb(126 226 168 / 0); } }
+@media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
+.whatis { color: var(--ink-3); }
+.whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; }
+.golive {
+  justify-self: start;
+  font: 500 .72rem/1 var(--mono);
+  letter-spacing: .06em;
+  color: var(--ink);
+  background: rgb(255 255 255 / .08);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .6rem .9rem;
+  cursor: pointer;
+}
 
+/* Over the scene the bar is light ink whatever the theme, until it has a
+   ground of its own to sit on. */
+.home .topbar:not(.is-scrolled) {
+  --ink: #f6f6f8; --ink-2: #dcdce4; --ink-3: #c9c9d4; --line: #ffffff38;
+  --ground: #0a0a0b;
+}
+.home .topbar:not(.is-scrolled) .wordmark,
+.home .topbar:not(.is-scrolled) .secnav a { text-shadow: 0 1px 12px rgb(0 0 0 / .35); }
 
 /* --- arriving on a page --------------------------------------------------
    Cross-document view transitions where the browser has them (the
@@ -431,124 +475,187 @@ main, .hero-in, .hero-foot {
   ::view-transition-new(*) { animation: none !important; }
 }
 
-/* --- the two doors -------------------------------------------------------
-   The home page's whole job is to be the shortest route into the work, so it
-   offers two doors and gets out of the way. Each shows what is behind it
-   rather than describing it: two screenshots, the name, and a count. */
+/* --- the home page's frame ------------------------------------------------ */
 
-.doors {
-  display: grid;
-  gap: clamp(1rem, 2.5vw, 1.75rem);
-  padding-top: clamp(3rem, 9vh, 5.5rem);
+.wrap {
+  max-width: var(--sheet);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
 }
 
-/* The introduction now sits above the doors, and both carried their own air:
-   the two paddings stacked into a dead field with nothing in it. The one below
-   the introduction is enough for both. */
-#tongues + .doors { padding-top: 0; }
-@media (min-width: 52rem) { .doors { grid-template-columns: 1fr 1fr; } }
+.sec-head {
+  display: grid;
+  gap: 1rem 3rem;
+  padding: clamp(4.5rem, 12vh, 7.5rem) 0 clamp(2rem, 5vh, 3rem);
+}
+@media (min-width: 52rem) { .sec-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; } }
+.sec-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 6.5vw, 4.75rem);
+  line-height: .95;
+  letter-spacing: -.02em;
+}
+.sec-head p {
+  margin: 0;
+  max-width: var(--measure);
+  font-size: clamp(1.02rem, 1.6vw, 1.12rem);
+  line-height: 1.55;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
 
-.door {
+/* --- the work index --------------------------------------------------------
+   Eight rows, each the whole way into a write-up. The row is the link, so
+   the target is the full width of the page; the screenshot that follows a
+   hovering pointer is a bonus for the people who have one. */
+
+.index-group { margin-top: clamp(1.5rem, 4vh, 2.5rem); }
+.index-label {
+  margin: 0;
+  padding-bottom: .8rem;
+  border-bottom: 1px solid var(--line);
+  font: 400 .7rem/1 var(--mono);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.index-label a { color: inherit; text-decoration: none; }
+.index-label a:hover { color: var(--ink); }
+
+.work { counter-reset: ix; }
+.index { list-style: none; margin: 0; padding: 0; }
+.index li { counter-increment: ix; border-bottom: 1px solid var(--line-2); }
+.index a {
   position: relative;
   display: grid;
-  align-content: end;
-  gap: .3rem;
-  min-height: clamp(19rem, 42vh, 27rem);
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--raise);
-  color: inherit;
-  text-decoration: none;
-  overflow: hidden;
-  isolation: isolate;
-  transition: border-color .3s ease;
-}
-.door:hover { border-color: var(--ink-3); }
-
-/* Two shots, the back one peeking out from behind the front — enough to say
-   "there is more than one of these" without a caption saying so. */
-.door-shot { position: absolute; inset: 0; z-index: -1; }
-.door-shot img {
-  position: absolute;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  box-shadow: var(--lift);
-  transition: transform .5s cubic-bezier(.22, .61, .36, 1);
-}
-.door-shot img:first-child {
-  width: 78%; left: 6%; top: 8%;
-  transform: rotate(-2deg);
-}
-.door-shot img:last-child {
-  width: 62%; right: 4%; top: 30%;
-  transform: rotate(2.5deg);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .door:hover .door-shot img:first-child { transform: rotate(-2deg) translateY(-8px) scale(1.02); }
-  .door:hover .door-shot img:last-child  { transform: rotate(2.5deg) translateY(-4px) scale(1.02); }
-}
-/* the ground the names sit on, so they stay readable over the shots */
-.door::before {
-  content: "";
-  position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(to top,
-    var(--raise) 22%,
-    color-mix(in srgb, var(--raise) 72%, transparent) 45%,
-    transparent 72%);
-}
-
-.door-name {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(2.1rem, 5vw, 3rem);
-  line-height: 1;
-  letter-spacing: -.015em;
-}
-.door-n { font-size: .95rem; color: var(--ink-2); }
-.door-n b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.5em;
-  line-height: .8;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: .15rem 1rem;
+  padding: clamp(1.1rem, 2.6vh, 1.6rem) 0;
   color: var(--ink);
-  margin-right: .1em;
+  text-decoration: none;
 }
+.index a::before {
+  content: counter(ix, decimal-leading-zero);
+  grid-row: span 3;
+  padding-top: .9rem;
+  font: 400 .7rem/1 var(--mono);
+  color: var(--ink-3);
+}
+.ix-name {
+  font-family: var(--serif);
+  font-size: clamp(1.9rem, 4.6vw, 3.4rem);
+  line-height: 1.05;
+  letter-spacing: -.015em;
+  transition: transform .45s cubic-bezier(.22, .61, .36, 1);
+}
+.ix-line { color: var(--ink-2); max-width: 40rem; text-wrap: pretty; }
+.ix-meta { font: 400 .7rem/1.6 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 
+@media (min-width: 60rem) {
+  .index a {
+    grid-template-columns: 3rem minmax(0, 1.1fr) minmax(0, 1fr) 12rem;
+    align-items: baseline;
+    gap: 2rem;
+  }
+  .index a::before { grid-row: auto; padding-top: 0; }
+  .ix-meta { text-align: right; }
+}
+@media (hover: hover) {
+  .index:hover a { color: var(--ink-3); }
+  .index:hover a .ix-line { color: var(--ink-3); }
+  .index a:hover, .index a:focus-visible { color: var(--ink); }
+  .index a:hover .ix-line { color: var(--ink-2); }
+  .index a:hover .ix-name { transform: translateX(.6rem); }
+  .index a, .index a .ix-line { transition: color .3s ease; }
+}
+@media (prefers-reduced-motion: reduce) { .ix-name { transition: none; } .index a:hover .ix-name { transform: none; } }
 
-/* --- the closing field ---------------------------------------------------
-   The page ends the way it began. Everything that used to sit here — an about
-   grid, a method essay, a column of contact rows — was the same shape repeated
-   six times down the page, which is both what makes a page feel generated and
-   what buries the one thing a visitor came to find. This is that one thing. */
+/* The screenshot that follows the pointer. Fixed, under the pointer's
+   shadow, never over the row's text column; it exists only where a pointer
+   can hover, and JS moves it. */
+.peek {
+  position: fixed; left: 0; top: 0; z-index: 40;
+  width: clamp(16rem, 26vw, 24rem);
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(.92);
+  transition: opacity .25s ease, transform .35s cubic-bezier(.22, .61, .36, 1);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / .6), 0 0 0 1px var(--line);
+  background: var(--raise);
+}
+.peek img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.peek.on { opacity: 1; }
+@media not ((hover: hover) and (pointer: fine)) { .peek { display: none; } }
+
+/* --- the figures ----------------------------------------------------------
+   Four measured numbers about the scene at the top. Big because they are the
+   argument; each one's method is in the colophon. */
+
+.figures {
+  margin: 0;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 44rem) { .figures { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 72rem) { .figures { grid-template-columns: repeat(4, 1fr); } }
+.figures > div {
+  padding: clamp(1.4rem, 3vh, 2rem) clamp(0rem, 2vw, 1.5rem) clamp(1.4rem, 3vh, 2rem) 0;
+  border-bottom: 1px solid var(--line-2);
+}
+@media (min-width: 44rem) {
+  .figures > div:nth-child(2n) { padding-left: clamp(1rem, 2vw, 1.5rem); border-left: 1px solid var(--line-2); }
+}
+@media (min-width: 72rem) {
+  .figures > div + div { padding-left: clamp(1rem, 2vw, 1.5rem); border-left: 1px solid var(--line-2); }
+}
+.figures dt {
+  font-family: var(--serif);
+  font-size: clamp(3rem, 6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -.02em;
+  font-variant-numeric: lining-nums;
+}
+.figures dd { margin: .9rem 0 0; font-size: .95rem; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.made .more { margin: clamp(2rem, 5vh, 3rem) 0 0; font-size: 1.05rem; }
+.made .more a { text-underline-offset: .3em; }
+
+/* --- the closing field -----------------------------------------------------
+   The page ends under the same mountains it opened on: the skyline is the
+   ridge line seen from the opening's camera, traced through the same terrain
+   by the bake (assets/bergen/skyline.svg), used as a mask so it takes the
+   theme's ink. */
 
 .field {
   position: relative;
-  min-height: min(78vh, 40rem);
-  margin-inline: calc(50% - 50vw);
-  padding: clamp(4rem, 12vh, 7rem) var(--gutter);
-  display: grid;
-  place-items: center;
+  padding: 0 0 clamp(2.5rem, 6vh, 4rem);
   text-align: center;
   isolation: isolate;
-  border-top: 1px solid var(--line);
   overflow: hidden;
 }
-.field::after {
-  content: "";
-  position: absolute; inset: 0; z-index: -1;
-  background-image: var(--grain);
-  background-size: 200px 200px;
-  opacity: .16;
-  mix-blend-mode: overlay;
-  pointer-events: none;
+.skyline {
+  height: clamp(5rem, 14vw, 12rem);
+  margin-top: clamp(4rem, 10vh, 7rem);
+  background: linear-gradient(to bottom, var(--raise), var(--ground) 140%);
+  -webkit-mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
+  mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
 }
-:root[data-theme="light"] .field::after { opacity: .1; mix-blend-mode: multiply; }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .field::after { opacity: .1; mix-blend-mode: multiply; }
+.field-in {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(1rem, 3vh, 1.6rem);
+  padding-top: clamp(3rem, 8vh, 5rem);
+  background: var(--raise);
+  margin-top: -1px;
+  max-width: none;
 }
-
-.field-in { position: relative; display: grid; gap: clamp(1rem, 3vh, 1.75rem); }
+.field { background: linear-gradient(to bottom, transparent clamp(9rem, calc(14vw + 7rem), 19rem), var(--raise) 0); }
 
 .field-status {
   margin: 0;
@@ -559,12 +666,10 @@ main, .hero-in, .hero-foot {
 }
 .field-status::before { vertical-align: .08em; }
 
-/* The address is the largest thing on the page after the name. It is the
-   whole point of the page, so it is allowed to be. */
 .mailto {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(1.75rem, 6.5vw, 4.25rem);
+  font-size: clamp(1.75rem, 6.5vw, 4.5rem);
   line-height: 1;
   letter-spacing: -.02em;
   color: var(--ink);
@@ -585,13 +690,22 @@ main, .hero-in, .hero-foot {
 .field-meta a { color: var(--ink-2); }
 .field-meta a:hover { color: var(--ink); }
 
+.credits {
+  max-width: 44rem;
+  margin: clamp(1.5rem, 4vh, 2.5rem) 0 0;
+  font-size: .76rem;
+  line-height: 1.6;
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+
 /* --- the three languages -------------------------------------------------
    Shown, not claimed. This is the one block on the page that ignores the
    EN/NO switch on purpose: all three lines are always visible, because the
    point is that all three exist. */
 
 #tongues {
-  padding: clamp(4rem, 11vh, 6.5rem) 0 clamp(4rem, 11vh, 6.5rem);
+  padding-block: clamp(4rem, 11vh, 6.5rem);
   display: grid;
   gap: .1rem;
 }
@@ -952,6 +1066,64 @@ main, .hero-in, .hero-foot {
 }
 .detail .stage .mob { max-width: 9rem; }
 @media (max-width: 41.999rem) { .detail .stage .mob { max-width: 7rem; } }
+
+/* --- chapters ---------------------------------------------------------------
+   Since v12 the row of cards is a table of contents and every write-up is
+   open beneath it, one chapter each. The sideways strip hid most of the work
+   behind a scroll few people made, and opening one project closed another.
+   The rules above for the strip and the collapsed panels stay for the record
+   of how it was; these override them. */
+
+.track {
+  margin: clamp(2rem, 5vh, 3rem) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: clamp(.75rem, 1.6vw, 1.1rem);
+  overflow: visible;
+  scroll-snap-type: none;
+}
+/* The page's own title, set like the home page's section titles. */
+.track-head .sec {
+  margin: 0;
+  padding-top: clamp(5rem, 14vh, 8rem);
+  font-family: var(--serif);
+  font-size: clamp(3rem, 9vw, 6.5rem);
+  line-height: .95;
+  letter-spacing: -.025em;
+  text-transform: none;
+  color: var(--ink);
+}
+.track-head .sec::after { display: none; }
+
+#sites .track { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.pcard, #sites .pcard { flex: none; }
+.track-nav { display: none !important; }
+
+.details { margin-top: clamp(3rem, 8vh, 5rem); counter-reset: chapter; }
+.detail {
+  counter-increment: chapter;
+  display: block !important;
+  padding-top: clamp(3rem, 8vh, 5rem);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--bar-h);
+}
+.detail + .detail { margin-top: clamp(4rem, 10vh, 6.5rem); }
+.detail::before {
+  content: counter(chapter, decimal-leading-zero);
+  display: block;
+  margin-bottom: 1rem;
+  font: 400 .7rem/1 var(--mono);
+  letter-spacing: .2em;
+  color: var(--ink-3);
+}
+.details .detail .wcard-body h3, .details .detail .case-head h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.4rem, 6vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -.02em;
+}
 
 /* --- the stage the evidence sits on -------------------------------------- */
 
@@ -1363,6 +1535,117 @@ a:hover { text-decoration-thickness: 2px; }
   color: var(--ink-3);
   text-wrap: pretty;
 }
+
+/* --- the colophon -----------------------------------------------------------
+   A report, set as one: each goal with its verdict first, the method and the
+   numbers under it. The verdict is the only coloured thing on the page, a
+   dot, because it is a state and not decoration. */
+
+.colo { padding-bottom: clamp(3rem, 8vh, 5rem); }
+.colo-head { padding: calc(var(--bar-h) + clamp(3rem, 10vh, 6rem)) 0 clamp(2rem, 5vh, 3rem); }
+.page-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(3.5rem, 11vw, 8rem);
+  line-height: .9;
+  letter-spacing: -.025em;
+}
+.lede {
+  max-width: 40rem;
+  margin: clamp(1.25rem, 3vh, 2rem) 0 0;
+  font-size: clamp(1.08rem, 1.8vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.colo-h {
+  margin: clamp(4rem, 10vh, 6rem) 0 0;
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--line);
+  font: 400 .7rem/1 var(--mono);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.colo section > p { max-width: var(--measure); color: var(--ink-2); margin: 1.5rem 0 0; }
+
+.goals { list-style: none; margin: 0; padding: 0; counter-reset: goal; }
+.goal {
+  counter-increment: goal;
+  display: grid;
+  gap: 0 3rem;
+  padding: clamp(2rem, 5vh, 3rem) 0;
+  border-bottom: 1px solid var(--line-2);
+}
+@media (min-width: 60rem) {
+  .goal { grid-template-columns: 14rem minmax(0, 1fr); }
+  .goal > * { grid-column: 2; }
+  .goal > .verdict { grid-column: 1; grid-row: 1 / span 20; }
+}
+.goal > p, .goal > table { max-width: 42rem; }
+.goal > p { margin: 1rem 0 0; text-wrap: pretty; }
+.goal h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(1.7rem, 3.6vw, 2.5rem);
+  line-height: 1.08;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.verdict {
+  margin: 0 0 1rem;
+  font: 500 .7rem/1.4 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.verdict::before {
+  content: "";
+  display: inline-block;
+  width: .5rem; height: .5rem;
+  margin-right: .55rem;
+  border-radius: 50%;
+  vertical-align: .05em;
+}
+.verdict.held::before { background: #3fb67a; }
+.verdict.failed::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.goal > p.verdict::before { counter-increment: none; }
+.goal > .verdict::after {
+  content: counter(goal, decimal-leading-zero);
+  display: block;
+  margin-top: .6rem;
+  color: var(--ink-3);
+  letter-spacing: .2em;
+}
+
+.how { font: 400 .74rem/1.6 var(--mono); color: var(--ink-3); }
+.how code, .goal code { font-family: var(--mono); font-size: .9em; }
+.goal p code { padding: .05em .3em; border-radius: 4px; background: var(--raise); }
+
+table.data {
+  margin: 1.25rem 0 .25rem;
+  border-collapse: collapse;
+  font-size: .92rem;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+table.data th, table.data td { padding: .5rem 1rem .5rem 0; text-align: left; border-bottom: 1px solid var(--line-2); }
+table.data td { font-family: var(--mono); font-size: .82rem; text-align: right; color: var(--ink); }
+table.data thead th { font: 400 .66rem/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-align: right; }
+table.data thead th:first-child, table.data tbody th { text-align: left; font-weight: 500; }
+table.data tr.off td:last-child { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+[data-lang="en"] table.data [lang="nb"], [data-lang="nb"] table.data [lang="en"] { display: none; }
+
+.steps { display: grid; gap: 2rem 3rem; margin-top: clamp(2rem, 5vh, 3rem); }
+@media (min-width: 52rem) { .steps { grid-template-columns: 1fr 1fr; } }
+.steps h3 { margin: 0 0 .5rem; font-family: var(--serif); font-weight: 400; font-size: 1.6rem; letter-spacing: -.01em; }
+.steps p { margin: 0; color: var(--ink-2); text-wrap: pretty; }
+
+.sources { list-style: none; margin: 1.5rem 0 0; padding: 0; max-width: 46rem; }
+.sources li { padding: .7rem 0; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }
+.sources b { display: block; font: 400 .68rem/1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 
 /* --- print: a clean two-page CV -----------------------------------------
    "Send me your CV" is already answered by Ctrl+P. */

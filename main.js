@@ -1,9 +1,7 @@
 /* Alexander Fomin — portfolio
-   Four small jobs: remember the language, remember the theme, keep the bar
-   pointing at wherever you actually are, and drive the two buttons on the
-   websites track. Nothing else.
-   The page is fully readable with this file blocked — the track is a real
-   scroll container, so it still scrolls without the buttons. */
+   Three small jobs: remember the language, remember the theme, and keep the
+   bar pointing at wherever you actually are. The opening scene is home.js.
+   Every page is fully readable with this file blocked. */
 
 (function () {
   "use strict";
@@ -34,8 +32,7 @@
     "work":           ["Work", "Arbeid"],
     "tongues":        ["Languages", "Språk"],
     "cue":            ["Go to the work", "Gå til arbeidet"],
-    "track-sites":    ["Client websites, scrolls sideways", "Kundenettsider, ruller sidelengs"],
-    "track-software": ["Software projects, scrolls sideways", "Programvareprosjekter, ruller sidelengs"]
+    "chapters":       ["Projects", "Prosjekter"]
   };
 
   /* Image descriptions are the same problem as a label: one attribute, two
@@ -123,144 +120,9 @@
   }
 
 
-  /* --- the project tracks ------------------------------------------------
-     Each section holds a row of small cards and a stack of full write-ups.
-     Without this file the write-ups are all simply open and the row is an
-     ordinary scrollable strip — so the enhancement is collapsing them, not
-     revealing them, and nothing is unreachable if the script never runs. */
-
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  Array.prototype.forEach.call(document.querySelectorAll(".track"), function (track) {
-    var sec     = track.closest("section");
-    if (!sec) return;
-    var cards   = Array.prototype.slice.call(sec.querySelectorAll(".pcard"));
-    var count   = sec.querySelector("[data-count]");
-    var total   = sec.querySelector("[data-total]");
-    var btns    = Array.prototype.slice.call(sec.querySelectorAll("[data-track]"));
-    if (!cards.length) return;
-
-    sec.setAttribute("data-enhanced", "");
-
-    /* -- the row -- */
-
-    /* The counter measures screenfuls, not cards. Counting cards claimed
-       "1 / 5" on a row that showed all five at once and had nothing to
-       scroll to — the number has to describe what moves, not what exists. */
-
-    function pages() {
-      return Math.max(1, Math.ceil((track.scrollWidth - 4) / track.clientWidth));
-    }
-
-    /* Measured against the distance that actually scrolls, not against whole
-       screenfuls: the last page is usually a partial one, and dividing by
-       clientWidth left the counter reading 1 while sitting at the far end. */
-    function page() {
-      var n = pages();
-      var max = track.scrollWidth - track.clientWidth;
-      if (n <= 1 || max <= 0) return 1;
-      return 1 + Math.round((track.scrollLeft / max) * (n - 1));
-    }
-
-    function sync() {
-      var n = pages();
-      /* A row with one screenful has nothing to drive, so it shows no controls. */
-      sec.classList.toggle("no-scroll", n <= 1);
-
-      if (total) total.textContent = String(n);
-      if (count) count.textContent = String(page());
-
-      /* aria-disabled rather than disabled: a keyboard user paging to the end
-         would otherwise have the focused button disabled underneath them, and
-         the browser hands focus back to <body>. The click handler no-ops
-         instead, so the button stays focusable and Tab order survives. */
-      var atStart = track.scrollLeft <= 4;
-      var atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4;
-      btns.forEach(function (b) {
-        b.setAttribute("aria-disabled",
-          String(b.dataset.track === "prev" ? atStart : atEnd));
-      });
-    }
-
-    btns.forEach(function (b) {
-      b.addEventListener("click", function () {
-        if (b.getAttribute("aria-disabled") === "true") return;
-        var dir = b.dataset.track === "next" ? 1 : -1;
-        track.scrollBy({ left: dir * track.clientWidth,
-                         behavior: reduced.matches ? "auto" : "smooth" });
-      });
-    });
-
-    var ticking = false;
-    track.addEventListener("scroll", function () {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(function () { sync(); ticking = false; });
-    }, { passive: true });
-    window.addEventListener("resize", sync, { passive: true });
-
-    /* -- opening a project -- */
-
-    function close(card) {
-      var panel = document.getElementById(card.dataset.detail);
-      card.setAttribute("aria-expanded", "false");
-      card.classList.remove("is-open");
-      if (panel) panel.classList.remove("is-open");
-    }
-
-    function open(card, focusPanel) {
-      cards.forEach(function (c) { if (c !== card) close(c); });
-      var panel = document.getElementById(card.dataset.detail);
-      if (!panel) return;
-      card.setAttribute("aria-expanded", "true");
-      card.classList.add("is-open");
-      panel.classList.add("is-open");
-      if (focusPanel) {
-        panel.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: "nearest" });
-      }
-    }
-
-    cards.forEach(function (card) {
-      card.addEventListener("click", function (e) {
-        e.preventDefault();
-        if (card.getAttribute("aria-expanded") === "true") { close(card); return; }
-        open(card, true);
-        history.replaceState(null, "", "#" + card.dataset.detail);
-      });
-    });
-
-    Array.prototype.forEach.call(sec.querySelectorAll("[data-close]"), function (b) {
-      b.addEventListener("click", function () {
-        var panel = b.closest(".detail");
-        var card = cards.filter(function (c) { return c.dataset.detail === panel.id; })[0];
-        if (!card) return;
-        close(card);
-        card.focus();
-        card.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth",
-                              block: "nearest", inline: "nearest" });
-      });
-    });
-
-    sec.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      var openCard = cards.filter(function (c) {
-        return c.getAttribute("aria-expanded") === "true";
-      })[0];
-      if (openCard) { close(openCard); openCard.focus(); }
-    });
-
-    /* A link straight to a project opens it; otherwise the first one is
-       already open. Landing with everything shut made the track a row of
-       pictures with nothing to read, and left the section under it empty —
-       the same reason the Norwegian introduction opens on the home page.
-       Neither case scrolls: the reader still starts at the top of the
-       section, with text already under the row. */
-    var hash = (location.hash || "").slice(1);
-    var deep = cards.filter(function (c) { return c.dataset.detail === hash; })[0];
-    open(deep || cards[0], false);
-
-    sync();
-  });
+  /* The work pages used to collapse their write-ups behind a sideways row
+     of cards, one open at a time. They are chapters now, all open, and the
+     cards are a table of contents made of ordinary links: nothing to drive. */
 
   /* --- the three languages -----------------------------------------------
      Each sentence opens the same introduction written in that language. The

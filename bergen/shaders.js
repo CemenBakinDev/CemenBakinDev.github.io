@@ -1,0 +1,977 @@
+/* GLSL for the Bergen field. WebGL2 / GLSL ES 3.00.
+
+   Units are loosely physical on purpose: the sun's illuminance is SUN_E, the
+   moon is the sun times its real ratio, stars and city lights are emitters in
+   the same units. One exposure value then decides what is visible, the way an
+   eye does: in daylight the city lights are there and simply too faint to see,
+   at night the sky is there and simply too dark. Nothing switches on or off. */
+
+export const COMMON = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+#define PI 3.14159265
+uniform vec3 uSunDir;
+uniform vec3 uMoonDir;
+uniform vec3 uSunCol;      /* sun illuminance after the atmosphere, at the ground */
+uniform vec3 uMoonCol;
+uniform vec3 uCam;
+uniform vec4 uGrid;        /* half width, half height, width, height (m) */
+uniform vec4 uWx;          /* cloud cover, low cloud, fog, rain mm/h */
+uniform vec4 uWx2;         /* temperature C, wind toward (rad), wind m/s, humidity */
+uniform float uTime;       /* seconds, for motion only */
+uniform float uNight;      /* 0 day .. 1 full night, from the sun's altitude */
+uniform sampler2D uSky;    /* sky-view table */
+uniform sampler2D uNoise;  /* 256^2 random, tiling */
+
+vec2 gridUV(vec2 xz) { return (xz + uGrid.xy) / uGrid.zw; }
+
+/* Sky-view table: azimuth across, altitude down, the altitude axis bent so
+   most rows describe the few degrees around the horizon where all the colour
+   is. */
+vec2 skyUV(vec3 d) {
+  float az = atan(d.x, -d.z) / (2.0 * PI) + 0.5;
+  float alt = asin(clamp(d.y, -1.0, 1.0));
+  float v = 0.5 + 0.5 * sign(alt) * sqrt(abs(alt) / (0.5 * PI));
+  return vec2(az, v);
+}
+vec3 skyLUT(vec3 d) { return texture(uSky, skyUV(d)).rgb; }
+
+/* The underside of an overcast deck. Inside a cloud light scatters so many
+   times that it comes out nearly colourless, so this is the brightness of
+   the light falling on the deck, kept mostly grey with a quarter of its
+   tint. At night the deck is lit from below by the city instead. */
+vec3 deckLight() {
+  vec3 e = uSunCol * max(uSunDir.y, 0.0) + uMoonCol * max(uMoonDir.y, 0.0);
+  vec3 sky = skyLUT(vec3(0.0, 1.0, 0.0)) * PI;
+  vec3 tot = e * 0.55 + sky * 0.7;
+  float L = dot(tot, vec3(0.2126, 0.7152, 0.0722)) / PI;
+  vec3 tint = tot / max(1e-12, dot(tot, vec3(0.3333)));
+  return L * mix(vec3(0.92, 0.95, 1.0), tint, 0.22) + vec3(0.9, 0.78, 0.72) * 7e-6 * uNight;
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * .1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) { return texture(uNoise, p / 256.0).r; }
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; }
+  return s;
+}
+
+/* ACES, Narkowicz fit. */
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+`;
+
+/* ------------------------------------------------------------------------ */
+/* Full-screen triangle, shared by every screen pass. */
+export const FULL_VS = /* glsl */ `#version 300 es
+out vec2 vUV;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUV = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The sky-view table, single scattering after Nishita, with ozone, which is
+   what makes twilight blue instead of grey. Recomputed when the sun or the
+   moon has moved, a few times a minute at most. */
+export const SKY_LUT_FS = COMMON + /* glsl */ `
+in vec2 vUV;
+out vec4 o;
+uniform float uMie;        /* Mie scattering at sea level: haze, from humidity */
+uniform float uMoonE;      /* moon illuminance relative to the sun */
+const float Re = 6360e3, Ra = 6420e3;
+const vec3 bR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
+const vec3 bO = vec3(0.650e-6, 1.881e-6, 0.085e-6);
+
+vec2 sphere(vec3 o, vec3 d, float r) {
+  float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c;
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h);
+  return vec2(-b - h, -b + h);
+}
+vec3 density(float h) {
+  float oz = max(0.0, 1.0 - abs(h - 25000.0) / 15000.0);
+  return vec3(exp(-h / 8000.0), exp(-h / 1200.0), oz);
+}
+vec3 extinction(vec3 d) { return bR * d.x + vec3(uMie * 1.11) * d.y + bO * d.z; }
+
+vec3 transmittanceTo(vec3 p, vec3 l) {
+  vec2 t = sphere(p, l, Ra);
+  vec2 g = sphere(p, l, Re);
+  if (g.x > 0.0) return vec3(0.0);
+  float L = t.y, dt = L / 8.0;
+  vec3 od = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec3 q = p + l * (dt * (float(i) + 0.5));
+    od += density(length(q) - Re) * dt;
+  }
+  return exp(-extinction(od));
+}
+
+vec3 scatter(vec3 dir, vec3 l, float E) {
+  vec3 p = vec3(0.0, Re + max(uCam.y, 2.0), 0.0);
+  vec2 t = sphere(p, dir, Ra);
+  vec2 g = sphere(p, dir, Re);
+  float L = g.x > 0.0 ? g.x : t.y;
+  L = min(L, 300e3);
+  float mu = dot(dir, l);
+  float pr = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
+  float gg = 0.8;
+  float pm = 3.0 / (8.0 * PI) * ((1.0 - gg * gg) * (1.0 + mu * mu)) /
+             ((2.0 + gg * gg) * pow(1.0 + gg * gg - 2.0 * gg * mu, 1.5));
+  vec3 sum = vec3(0.0), od = vec3(0.0);
+  const int N = 20;
+  float prev = 0.0;
+  for (int i = 0; i < N; i++) {
+    float f = (float(i) + 1.0) / float(N);
+    float s = L * f * f;                 /* quadratic steps: dense near the eye */
+    float ds = s - prev;
+    vec3 q = p + dir * (s - ds * 0.5);
+    prev = s;
+    vec3 d = density(length(q) - Re);
+    od += d * ds;
+    vec3 tl = transmittanceTo(q, l);
+    vec3 tv = exp(-extinction(od));
+    sum += tv * tl * (bR * d.x * pr + uMie * d.y * pm) * ds;
+  }
+  return sum * E;
+}
+
+void main() {
+  float az = (vUV.x - 0.5) * 2.0 * PI;
+  float v = vUV.y * 2.0 - 1.0;
+  float alt = sign(v) * v * v * 0.5 * PI;
+  vec3 dir = vec3(sin(az) * cos(alt), sin(alt), -cos(az) * cos(alt));
+  /* Rotated into a frame where y is up at the observer: the table is built in
+     a local frame, so the sun's direction is the world one unchanged. */
+  vec3 c = scatter(dir, uSunDir, 20.0) + scatter(dir, uMoonDir, 20.0 * uMoonE);
+  /* Multiple scattering, approximated. Single scattering alone turns the
+     twilight sky red from horizon to zenith; in reality light scattered twice
+     fills it with blue, which is the blue hour. An isotropic term, strongest
+     a few degrees after sunset and fading as the sun sinks, brighter toward
+     the sun and near the horizon. */
+  float sy = uSunDir.y;
+  /* Flat to about three degrees below the horizon, then down by roughly a
+     factor of ten every four degrees, as measured twilight is. */
+  float tw = exp(32.0 * min(sy + 0.05, 0.0)) * (1.0 - 0.75 * smoothstep(-0.02, 0.12, sy));
+  float toward = 0.6 + 0.4 * max(0.0, dot(normalize(vec3(dir.x, 0.0, dir.z) + 1e-5), normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + 1e-5)));
+  float up = 0.55 + 0.45 * smoothstep(0.6, 0.0, max(dir.y, 0.0));
+  c += vec3(0.16, 0.30, 0.62) * 0.11 * tw * toward * up * smoothstep(-0.12, 0.0, dir.y + 0.05);
+  o = vec4(c, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Normals and ambient occlusion of the grid, once, at load. */
+export const NORMAL_FS = COMMON + /* glsl */ `
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uH;
+uniform vec2 uTexel;
+uniform float uRes;
+float H(vec2 uv) { return texture(uH, uv).r; }
+void main() {
+  vec2 uv = vUV;
+  float l = H(uv - vec2(uTexel.x, 0.0)), r = H(uv + vec2(uTexel.x, 0.0));
+  float u = H(uv - vec2(0.0, uTexel.y)), d = H(uv + vec2(0.0, uTexel.y));
+  /* +v is south, which is +z in the world. */
+  vec3 n = normalize(vec3(l - r, 2.0 * uRes, u - d));
+  float h0 = H(uv) + 2.0;
+  float occ = 0.0;
+  for (int k = 0; k < 12; k++) {
+    float a = float(k) / 12.0 * 2.0 * PI + 0.3;
+    vec2 dir = vec2(cos(a), sin(a));
+    float best = 0.0;
+    float t = 1.0;
+    for (int s = 0; s < 7; s++) {
+      vec2 q = uv + dir * uTexel * t;
+      float rise = (H(q) - h0) / (t * uRes);
+      best = max(best, rise);
+      t *= 2.0;
+    }
+    occ += 1.0 - sin(atan(best));
+  }
+  o = vec4(n * 0.5 + 0.5, occ / 12.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Soft shadows from the key light, marched through the height field and
+   stored per grid cell. Cheap enough to refresh as the sun moves. */
+export const SHADOW_FS = COMMON + /* glsl */ `
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uH;
+uniform vec3 uKey;
+void main() {
+  vec2 xz = vUV * uGrid.zw - uGrid.xy;
+  float h0 = texture(uH, vUV).r;
+  if (uKey.y < -0.02) { o = vec4(0.0); return; }
+  vec3 p = vec3(xz.x, max(h0, 0.0) + 3.0, xz.y);
+  float res = 1.0, t = 20.0;
+  for (int i = 0; i < 56; i++) {
+    vec3 q = p + uKey * t;
+    vec2 uv = gridUV(q.xz);
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 || q.y > 1100.0) break;
+    float d = q.y - texture(uH, uv).r;
+    res = min(res, 24.0 * d / t);
+    if (res < -0.2) break;
+    t = t * 1.09 + 12.0;
+  }
+  o = vec4(smoothstep(-0.15, 1.0, res));
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The sky, with the sun, the moon, the Milky Way and the clouds. */
+export const SKY_FS = COMMON + /* glsl */ `
+in vec2 vUV;
+out vec4 o;
+uniform mat4 uInvVP;
+uniform float uMirror;
+uniform mat3 uGal;         /* world direction to galactic */
+uniform float uKp;
+uniform float uMoonPhase;  /* illuminated fraction */
+uniform float uSunE;
+uniform vec3 uMoonTr;      /* the atmosphere's transmittance toward the moon */
+
+/* Two cloud decks moving with the real wind. Their amount is the forecast's;
+   their shapes are invented. */
+float clouds(vec3 d, float alt, float cover, float scale, out float dist) {
+  if (d.y <= 0.002) { dist = 30000.0; return cover; }
+  float t = (alt - uCam.y) / d.y;
+  dist = t;
+  vec2 p = (uCam.xz + d.xz * t);
+  vec2 wind = vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * uTime;
+  p = (p + wind) / scale;
+  float n = fbm(p) * 0.65 + fbm(p * 3.1 + 7.0) * 0.35;
+  float th = 1.0 - cover;
+  float c = smoothstep(th - 0.08, th + 0.25, n * (0.55 + 0.6 * cover));
+  /* A full deck is full: no gaps however the noise falls. */
+  c = mix(c, 1.0, smoothstep(0.85, 1.0, cover));
+  /* Toward the horizon a broken deck is seen edge-on and closes up. */
+  return mix(c, cover, smoothstep(0.08, 0.0, d.y));
+}
+
+void main() {
+  vec4 ndc = vec4(vUV * 2.0 - 1.0, 1.0, 1.0);
+  vec4 w = uInvVP * ndc;
+  vec3 d = normalize(w.xyz / w.w - uCam);
+  if (uMirror > 0.5) d.y = -d.y;
+  vec3 dd = d;
+  dd.y = max(dd.y, 0.0);
+  vec3 col = skyLUT(normalize(dd + vec3(0.0, 0.0001, 0.0)));
+
+  /* The Milky Way: a band along galactic latitude 0, brighter toward the
+     centre, cut by dust. Faint, and it should be: Bergen's sky is not dark. */
+  vec3 g = uGal * d;
+  float b = asin(clamp(g.z, -1.0, 1.0));
+  float l = atan(g.y, g.x);
+  float band = exp(-b * b * 22.0) * (0.55 + 0.45 * cos(l));
+  /* Dust lanes run along the band, so the noise is stretched along l; kept
+     soft, or at this brightness they read as streaks on the lens. */
+  float dust = fbm(vec2(l * 4.0, b * 11.0));
+  band *= mix(0.5, 1.0, smoothstep(0.3, 0.7, dust));
+  col += vec3(0.85, 0.88, 1.0) * band * 1.6e-6 * (1.0 - uWx.x);
+
+  /* Airglow and the city's own glow on the underside of the sky. */
+  float hz = exp(-max(d.y, 0.0) * 6.0);
+  col += vec3(0.16, 0.3, 1.0) * 1.1e-6 * (0.5 + 0.5 * hz) + vec3(1.0, 0.75, 0.55) * 3.5e-7 * hz * (0.4 + 2.0 * uWx.x);
+
+  /* Aurora, from the live Kp index. At Bergen's latitude it sits low in the
+     north and only shows at all from about Kp 4. */
+  if (uKp > 3.5 && d.y > 0.0) {
+    float north = max(0.0, -d.z);
+    float reach = smoothstep(3.5, 7.0, uKp);
+    float h = d.y / max(0.12 + reach * 0.5, 1e-3);
+    float curtain = smoothstep(0.0, 0.1, h) * exp(-h * 2.5);
+    float az = atan(d.x, -d.z);
+    float waves = fbm(vec2(az * 6.0 + uTime * 0.04, uTime * 0.02)) ;
+    float rays = pow(vnoise(vec2(az * 140.0, uTime * 0.3)), 3.0);
+    float a = curtain * north * north * smoothstep(0.35, 0.8, waves) * (0.5 + rays);
+    col += mix(vec3(0.1, 1.0, 0.45), vec3(0.8, 0.2, 0.6), smoothstep(0.4, 1.2, h)) * a * reach * 2.5e-5;
+  }
+
+  /* Sun and moon discs. The moon is shaded as a sphere lit by the real sun
+     direction, so its phase and the tilt of the terminator are not drawn but
+     follow. */
+  float sd = dot(d, uSunDir);
+  float sunR = 0.00465;
+  if (sd > cos(sunR)) {
+    float r = acos(min(sd, 1.0)) / sunR;
+    float limb = 1.0 - 0.6 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));
+    col += uSunCol * 2.2e4 * limb * smoothstep(1.0, 0.92, r);
+  }
+  float md = dot(d, uMoonDir);
+  float moonR = 0.0047;
+  if (md > cos(moonR * 1.2)) {
+    vec3 up = abs(uMoonDir.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
+    vec3 X = normalize(cross(up, uMoonDir)), Y = cross(uMoonDir, X);
+    vec2 q = vec2(dot(d, X), dot(d, Y)) / moonR;
+    float r2 = dot(q, q);
+    if (r2 < 1.0) {
+      vec3 n = normalize(q.x * X + q.y * Y - sqrt(1.0 - r2) * uMoonDir);
+      float lit = max(0.0, dot(n, uSunDir));
+      float maria = 0.72 + 0.28 * smoothstep(0.35, 0.65, fbm(q * 2.2 + 3.0));
+      /* Full-moon surface radiance is about 1.6e-6 of the sun's disc; the
+         dark side keeps a trace of earthshine. */
+      vec3 moonL = vec3(1.0, 0.96, 0.9) * maria * (lit * 0.75 + 0.0006) * uMoonTr;
+      col = mix(col, col + moonL, smoothstep(1.0, 0.92, r2));
+    }
+  }
+
+  /* Clouds. Lit from the sun's side, darker underneath when thick, and lit
+     orange from below at night by the city, which is what an overcast night
+     in Bergen actually looks like. */
+  float dist1, dist2;
+  float high = clouds(d, 6500.0, uWx.x * 0.8, 9000.0, dist2) * 0.6;
+  float low = clouds(d, 1400.0, max(uWx.x, uWx.y), 3200.0, dist1);
+  vec3 amb = skyLUT(vec3(0.0, 1.0, 0.0)) * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
+  float silver = pow(max(0.0, sd), 12.0) * 2.0;
+  vec3 lit = uSunCol * (0.12 + silver) + uMoonCol * 0.12 + amb * 0.5;
+  vec3 glow = vec3(0.9, 0.75, 0.62) * 1.1e-6 * uNight;
+  vec3 cHigh = lit * 1.1 + glow * 0.3;
+  float thick = smoothstep(0.4, 1.0, max(uWx.x, uWx.y));
+  vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0));
+  vec3 cLow = mix(lit * 0.6 + glow, deck, thick);
+  float fade1 = exp(-dist1 / 45000.0), fade2 = exp(-dist2 / 90000.0);
+  col = mix(col, cHigh, high * fade2);
+  col = mix(col, cLow, low * fade1);
+
+  /* Fog: the forecast's fog fraction pulls the whole sky toward one grey. */
+  col = mix(col, deckLight() * 0.9, uWx.z * 0.9);
+  o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Stars as points. Positions are the catalogue's, rotated on the CPU into
+   the observer's frame for this instant. */
+export const STAR_VS = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 aDir;      /* J2000 unit vector */
+in vec2 aMag;      /* V magnitude, B-V */
+uniform mat3 uStar;    /* J2000 to world */
+uniform mat4 uVP;
+uniform vec3 uCam;
+uniform float uMirror;
+uniform float uTime;
+uniform float uPx;     /* device pixels per CSS pixel */
+uniform float uCloud;
+out vec3 vCol;
+out float vI;
+vec3 bvColor(float bv) {
+  float t = 4600.0 * (1.0 / (0.92 * bv + 1.7) + 1.0 / (0.92 * bv + 0.62));
+  float x = clamp((t - 2500.0) / 9000.0, 0.0, 1.0);
+  return mix(vec3(1.0, 0.62, 0.32), vec3(0.72, 0.8, 1.0), x) + 0.25;
+}
+void main() {
+  vec3 d = uStar * aDir;
+  if (uMirror > 0.5) d.y = -d.y;
+  float alt = uMirror > 0.5 ? -d.y : d.y;
+  /* Extinction: a star near the horizon looks through ~38 airmasses. */
+  float airmass = 1.0 / (max(alt, 0.0) + 0.025 * exp(-11.0 * max(alt, 0.0)));
+  float flux = pow(10.0, -0.4 * (aMag.x + 0.18 * airmass));
+  float tw = 1.0 + 0.35 * sin(uTime * (3.0 + fract(aMag.x * 91.7) * 7.0) + aMag.x * 40.0) * smoothstep(0.6, 0.0, alt);
+  vI = flux * tw * 3.5e-3 * (1.0 - uCloud) * step(0.0, alt);
+  vCol = bvColor(aMag.y);
+  gl_Position = uVP * vec4(uCam + d * 1e4, 1.0);
+  gl_Position.z = gl_Position.w * 0.99999;
+  gl_PointSize = clamp(2.2 + 1.6 * (2.0 - aMag.x) * 0.25, 1.5, 4.5) * uPx;
+}`;
+
+export const STAR_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 vCol;
+in float vI;
+out vec4 o;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(p, p);
+  float a = exp(-r * 5.0);
+  o = vec4(vCol * vI * a, 1.0);
+}`;
+
+
+/* Shared by everything that stands in the light: terrain and buildings. */
+export const LIGHT = /* glsl */ `
+uniform float uKeyMoon;   /* 1 when the shadow field was cast for the moon */
+
+vec3 shade(vec3 alb, vec3 n, float ao, float sh) {
+  float ns = max(0.0, dot(n, uSunDir));
+  float nm = max(0.0, dot(n, uMoonDir));
+  float shS = uKeyMoon > 0.5 ? 1.0 : sh;
+  float shM = uKeyMoon > 0.5 ? sh : 1.0;
+  float cover = max(uWx.x, uWx.y);
+  /* A matte surface sends back albedo/pi of the light that falls on it. The
+     sky's share is read from the sky table: the zenith, and the horizon
+     toward and away from the sun. Under cloud the direct beam is spread
+     into the diffuse share instead of being lost. */
+  vec3 Lz = skyLUT(vec3(0.0, 1.0, 0.0));
+  vec3 La = skyLUT(normalize(vec3(-uSunDir.x, 0.12, -uSunDir.z)));
+  vec3 Lt = skyLUT(normalize(vec3(uSunDir.x, 0.12, uSunDir.z)));
+  vec3 skyE = PI * (0.5 * Lz + 0.25 * La + 0.25 * Lt) * (0.55 + 0.45 * n.y);
+  vec3 direct = uSunCol * ns * shS + uMoonCol * nm * shM;
+  vec3 spread = (uSunCol * max(uSunDir.y, 0.0) + uMoonCol * max(uMoonDir.y, 0.0)) * 0.55;
+  return alb / PI * (direct * (1.0 - 0.88 * cover)
+                    + skyE * (0.3 + 0.7 * ao) * (1.0 - 0.5 * cover)
+                    + spread * cover * (0.4 + 0.6 * ao) * (0.6 + 0.4 * n.y));
+}
+
+vec3 fogged(vec3 col, vec3 p) {
+  vec3 v = p - uCam;
+  float dist = length(v);
+  vec3 d = v / dist;
+  float hAvg = max(0.0, (uCam.y + p.y) * 0.5);
+  float haze = 1.0 + uWx2.w * 2.5 + uWx.z * 25.0 + uWx.w * 3.0;
+  vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) * exp(-hAvg / 8000.0) + vec3(4.4e-6 * haze) * exp(-hAvg / 1200.0);
+  vec3 tr = exp(-ext * dist);
+  vec3 dd = normalize(vec3(d.x, max(d.y, 0.0) + 0.02, d.z));
+  vec3 inscat = mix(skyLUT(dd), deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
+  /* Low cloud: if the forecast has it, the upper slopes vanish into it. */
+  float base = 520.0 - 260.0 * uWx.y;
+  float inCloud = smoothstep(base, base + 180.0, p.y) * uWx.y;
+  vec3 cloudCol = deckLight();
+  /* At night the city lights its own air: a warm dome low over the town,
+     thicker when the air is wet. */
+  inscat += vec3(1.0, 0.8, 0.62) * 3.5e-7 * uNight * (0.6 + uWx2.w + 3.0 * uWx.z) * exp(-max(p.y, 0.0) / 400.0);
+  col = col * tr + inscat * (1.0 - tr);
+  /* Fog proper: a layer a few hundred metres thick, thick enough at full
+     cover to leave about a kilometre of visibility. */
+  float fogD = uWx.z * 3.0e-3 * exp(-hAvg / 260.0);
+  float fogT = exp(-fogD * dist);
+  col = mix(cloudCol * 0.9, col, fogT);
+  return mix(col, cloudCol, inCloud * 0.92);
+}
+
+`;
+
+/* ------------------------------------------------------------------------ */
+/* The terrain. A polar grid centred near the camera, so vertices are dense
+   close by and sparse far away, which keeps them about one per data cell on
+   screen at every distance. Heights are read in the vertex shader. */
+export const TERRAIN_VS = COMMON + /* glsl */ `
+in vec2 aXZ;
+uniform mat4 uVP;
+uniform sampler2D uH;
+uniform float uMirror;
+uniform float uFlat;   /* 1 for the water mesh */
+out vec3 vPos;
+out float vH;
+float height(vec2 xz) {
+  vec2 uv = gridUV(xz);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -6.0;
+  return texture(uH, uv).r;
+}
+void main() {
+  float h = uFlat > 0.5 ? 0.0 : height(aXZ);
+  /* The earth curves away: 1/(2R) with 13% refraction folded in. */
+  float r = length(aXZ - uCam.xz);
+  float drop = r * r / (2.0 * 6371e3 / 0.87);
+  vec3 p = vec3(aXZ.x, h - drop, aXZ.y);
+  vH = h;
+  vPos = p;
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const TERRAIN_FS = COMMON + LIGHT + /* glsl */ `
+in vec3 vPos;
+in float vH;
+out vec4 o;
+uniform sampler2D uN;
+uniform sampler2D uShadow;
+uniform sampler2D uL;
+uniform sampler2D uC;
+uniform float uMirror;
+uniform float uSnowLine;
+uniform float uDebug;
+
+void main() {
+  if (uMirror > 0.5 && vPos.y < 0.0) discard;
+  vec2 uv = gridUV(vPos.xz);
+  vec4 nt = texture(uN, uv);
+  vec3 n = normalize(nt.xyz * 2.0 - 1.0);
+  float ao = nt.w;
+  float sh = texture(uShadow, uv).r;
+  float lights = texture(uL, uv).r;
+  float dist = length(vPos - uCam);
+
+  /* Detail the 25 m grid does not have: rock and heather texture, faded
+     out with distance so it does not shimmer. */
+  float near = smoothstep(6000.0, 400.0, dist);
+  float n1 = fbm(vPos.xz / 60.0);
+  float n2 = vnoise(vPos.xz / 9.0);
+  vec2 g = vec2(vnoise(vPos.xz / 14.0 + 3.0), vnoise(vPos.xz / 14.0 + 9.0)) - 0.5;
+  n = normalize(n + vec3(g.x, 0.0, g.y) * 0.5 * near);
+
+  float slope = 1.0 - n.y;
+  float can = texture(uC, uv).r * 127.5;     /* metres of trees or roofs */
+  float urban = smoothstep(0.1, 0.45, lights);
+  float wood = smoothstep(2.0, 7.0, can) * (1.0 - urban);
+  float built = smoothstep(2.0, 6.0, can) * urban;
+  /* December: the spruce is near black-green, the birch and oak bare and
+     grey-brown, the open hill dead grass and heather, the tops bare rock. */
+  vec3 spruce = mix(vec3(0.016, 0.026, 0.019), vec3(0.028, 0.038, 0.026), n2);
+  vec3 bare   = mix(vec3(0.045, 0.040, 0.034), vec3(0.062, 0.054, 0.045), n2);
+  vec3 forest = mix(spruce, bare, smoothstep(0.55, 0.78, n1) * smoothstep(250.0, 60.0, vH));
+  vec3 grass  = mix(vec3(0.075, 0.07, 0.045), vec3(0.11, 0.095, 0.06), n2);
+  vec3 heath  = mix(vec3(0.085, 0.072, 0.055), vec3(0.12, 0.10, 0.075), n2);
+  vec3 rock   = mix(vec3(0.13, 0.13, 0.125), vec3(0.19, 0.185, 0.175), n2);
+  vec3 town   = mix(vec3(0.08, 0.075, 0.072), vec3(0.16, 0.13, 0.11), hash12(floor(vPos.xz / 9.0)));
+  vec3 alb = mix(grass, heath, smoothstep(150.0, 320.0, vH + n1 * 60.0));
+  alb = mix(alb, rock, smoothstep(0.42, 0.7, slope + n1 * 0.25) * smoothstep(60.0, 200.0, vH));
+  alb = mix(alb, rock * 0.9, smoothstep(480.0, 600.0, vH + n1 * 80.0) * 0.6);
+  alb = mix(alb, forest, wood);
+  alb = mix(alb, town * 0.85, urban * (1.0 - wood));
+  alb = mix(alb, town, built);
+  /* Rain darkens everything a little. */
+  alb *= 1.0 - 0.25 * smoothstep(0.0, 1.0, uWx.w);
+  /* Snow above the line, more of it on the flat and in the open; the
+     forest holds less of it. */
+  float snow = smoothstep(uSnowLine - 60.0, uSnowLine + 90.0, vH + n1 * 90.0)
+             * smoothstep(0.55, 0.25, slope) * (1.0 - 0.6 * wood);
+  alb = mix(alb, vec3(0.78, 0.8, 0.84), snow);
+
+  vec3 col = shade(alb, n, ao, sh);
+
+  /* City lights: the buildings OpenStreetMap knows about, broken into points
+     with a per-cell hash so they read as windows and streets, not a smear. */
+  float cell = 11.0;
+  vec2 c = floor(vPos.xz / cell);
+  float hsh = hash12(c);
+  float pt = step(1.0 - lights * 0.35, hsh);
+  vec2 f = fract(vPos.xz / cell) - 0.5;
+  float spot = exp(-dot(f, f) * 40.0);
+  /* Where a light point would be under a pixel it is drawn as its average,
+     so the hills do not sparkle and crawl. */
+  float px = fwidth(vPos.x / cell) + fwidth(vPos.z / cell);
+  float glowAmt = mix(pt * spot, lights * 0.35 * 0.08, smoothstep(0.3, 1.2, px));
+  vec3 lamp = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.86, 0.7), hash12(c + 7.0));
+  col += lamp * glowAmt * 4.0e-4 * smoothstep(0.02, 0.2, lights) * (1.0 - wood * 0.8);
+
+  col = fogged(col, vPos);
+  if (uDebug > 0.5) col = uDebug < 1.5 ? vec3(can / 20.0, wood, urban) : uDebug < 2.5 ? vec3(sh) : vec3(ao);
+  o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The fjord. Reflections come from the mirrored pass; the surface is moved by
+   the real wind, and broken into rings when it rains. */
+export const WATER_FS = COMMON + /* glsl */ `
+in vec3 vPos;
+in float vH;
+out vec4 o;
+uniform sampler2D uRefl;
+uniform vec2 uView;     /* framebuffer size */
+uniform float uSunE;
+
+/* Slopes of the surface, from a tiling normal map sampled twice at two
+   scales drifting with the wind. The map is mipmapped, so distant water
+   settles to its average instead of crawling. */
+uniform sampler2D uWave;
+vec2 waveGrad(vec2 p, float t) {
+  vec2 wd = vec2(sin(uWx2.y), -cos(uWx2.y));
+  vec2 side = vec2(-wd.y, wd.x);
+  float v = 0.4 + uWx2.z * 0.12;
+  vec2 a = texture(uWave, p / 37.0 + wd * t * v / 37.0).xy * 2.0 - 1.0;
+  vec2 b = texture(uWave, mat2(0.8, -0.6, 0.6, 0.8) * p / 13.0 + (wd * 0.7 + side * 0.4) * t * v / 13.0).xy * 2.0 - 1.0;
+  vec2 c = texture(uWave, p / 160.0 + wd * t * v * 0.6 / 160.0).xy * 2.0 - 1.0;
+  return a + b * 0.6 + c * 0.8;
+}
+
+float ripples(vec2 p, float t) {
+  float r = 0.0;
+  for (int k = 0; k < 2; k++) {
+    vec2 q = p / 1.3 + float(k) * 3.7;
+    vec2 id = floor(q), f = fract(q) - 0.5;
+    float h = hash12(id + float(k) * 17.0);
+    float ph = fract(t * 0.9 + h);
+    vec2 off = vec2(hash12(id + 3.1), hash12(id + 5.7)) - 0.5;
+    float d = length(f - off * 0.5);
+    r += sin((d - ph * 0.5) * 60.0) * smoothstep(0.5, 0.0, abs(d - ph * 0.5) * 6.0) * (1.0 - ph);
+  }
+  return r;
+}
+
+void main() {
+  vec3 v = vPos - uCam;
+  float dist = length(v);
+  vec3 V = v / dist;
+  /* Wind decides how broken the mirror is: near calm the mountains stand
+     in the fjord, in a gale the reflection is a smear. */
+  float rough = 0.03 + uWx2.z * 0.022;
+  vec2 g = waveGrad(vPos.xz, uTime) * rough;
+  float fade = smoothstep(9000.0, 300.0, dist);
+  if (uWx.w > 0.05) {
+    float e = 0.04;
+    float r0 = ripples(vPos.xz, uTime);
+    g += vec2(ripples(vPos.xz + vec2(e, 0.0), uTime) - r0, ripples(vPos.xz + vec2(0.0, e), uTime) - r0)
+         * 0.004 * min(uWx.w, 4.0) * smoothstep(1500.0, 100.0, dist);
+  }
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  float cosV = max(0.0, dot(N, -V));
+  float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+
+  vec2 suv = gl_FragCoord.xy / uView + vec2(N.x * 0.35, N.z * 1.0) * 0.5 / (1.0 + dist / 900.0);
+  vec3 refl = texture(uRefl, suv).rgb;
+  vec3 skyAmb = skyLUT(vec3(0.0, 1.0, 0.0));
+  vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * max(uWx.x, uWx.y)) * 6.0;
+  vec3 col = mix(deep, refl, fres);
+
+  /* The sun's path on the water: a glitter that follows the wind. */
+  vec3 Hs = normalize(uSunDir - V);
+  float spec = pow(max(0.0, dot(N, Hs)), 900.0 / (1.0 + rough * 3.0)) * 220.0;
+  col += uSunCol * spec * fres * (1.0 - 0.9 * max(uWx.x, uWx.y));
+  vec3 Hm = normalize(uMoonDir - V);
+  col += uMoonCol * pow(max(0.0, dot(N, Hm)), 600.0) * 120.0 * fres;
+
+  /* Aerial perspective, the same as the land's. */
+  float haze = 1.0 + uWx2.w * 2.5 + uWx.z * 25.0 + uWx.w * 3.0;
+  vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) + vec3(4.4e-6 * haze);
+  vec3 tr = exp(-ext * dist);
+  vec3 inscat = mix(skyLUT(normalize(vec3(V.x, 0.02, V.z))), deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
+  col = col * tr + inscat * (1.0 - tr);
+  col = mix(deckLight() * 0.9, col, exp(-uWx.z * 3.0e-3 * dist));
+  o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Bloom: a short downsample chain and back up, so the sun, the moon and the
+   city lights bleed the way they do through a real lens. */
+export const DOWN_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec2 uTexel;
+uniform float uFirst;
+uniform float uExposure;
+uniform sampler2D uExp;
+void main() {
+  vec3 c = texture(uSrc, vUV).rgb * 4.0;
+  c += texture(uSrc, vUV + uTexel * vec2(-1, -1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(1, -1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(-1, 1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(1, 1)).rgb;
+  c /= 8.0;
+  if (uFirst > 0.5) {
+    c *= uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
+    float l = max(c.r, max(c.g, c.b));
+    c *= smoothstep(1.4, 6.0, l);
+  }
+  o = vec4(c, 1.0);
+}`;
+
+export const UP_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec2 uTexel;
+void main() {
+  vec3 c = vec3(0.0);
+  c += texture(uSrc, vUV + uTexel * vec2(-1, 0)).rgb * 2.0;
+  c += texture(uSrc, vUV + uTexel * vec2(1, 0)).rgb * 2.0;
+  c += texture(uSrc, vUV + uTexel * vec2(0, -1)).rgb * 2.0;
+  c += texture(uSrc, vUV + uTexel * vec2(0, 1)).rgb * 2.0;
+  c += texture(uSrc, vUV + uTexel * vec2(-1, -1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(1, -1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(-1, 1)).rgb;
+  c += texture(uSrc, vUV + uTexel * vec2(1, 1)).rgb;
+  o = vec4(c / 12.0, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The last pass: exposure, the bloom, rain on the glass when it is raining in
+   Bergen, falling rain or snow, grain, and a dither so the dark gradients of
+   a night sky do not band. */
+export const FINAL_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uExposure;
+uniform sampler2D uExp;
+uniform float uTime;
+uniform vec2 uView;
+uniform vec4 uWx;          /* cloud, low, fog, rain mm/h */
+uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
+uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * .1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec3 hash32(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
+  p3 += dot(p3, p3.yxz + 33.33);
+  return fract((p3.xxy + p3.yzz) * p3.zyx);
+}
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+/* Drops on the lens: a grid of cells, each with one drop that slides down
+   in fits and starts and leaves a short trail. Returns the refraction offset
+   and how much of the pixel is under water. */
+vec3 drops(vec2 uv, float t, float scale) {
+  vec2 aspect = vec2(uView.x / uView.y, 1.0);
+  vec2 p = uv * aspect * scale;
+  p.y += t * 0.15;
+  vec2 id = floor(p);
+  vec2 f = fract(p) - 0.5;
+  vec3 h = hash32(id);
+  if (h.z > 0.55) return vec3(0.0);
+  float ph = fract(t * (0.05 + h.y * 0.08) + h.x);
+  float y = -0.45 + 0.9 * smoothstep(0.0, 1.0, ph) + sin(ph * 30.0 + h.x * 6.0) * 0.02;
+  vec2 c = vec2((h.x - 0.5) * 0.6 + sin(y * 9.0 + h.y * 6.0) * 0.05, y);
+  vec2 d = f - c;
+  d.y *= 1.0 + 0.6 * smoothstep(0.0, 0.3, ph);
+  float r = 0.12 + 0.08 * h.y;
+  float drop = smoothstep(r, r * 0.6, length(d));
+  float trail = smoothstep(0.035, 0.0, abs(f.x - c.x)) * smoothstep(c.y, c.y + 0.4, f.y) * smoothstep(0.5, c.y + 0.1, f.y) * 0.25;
+  vec2 off = d / r * drop * 0.6;
+  return vec3(off, max(drop, trail));
+}
+
+/* Falling precipitation, three layers at different depths, tilted by the
+   wind. Rain is streaks; at or below freezing it is snow. */
+float precip(vec2 uv, float t, float snow) {
+  float sum = 0.0;
+  vec2 wind = vec2(sin(uWx2.y), 0.0) * clamp(uWx2.z / 12.0, 0.0, 1.0);
+  for (int i = 0; i < 3; i++) {
+    float z = 1.0 + float(i) * 0.9;
+    vec2 p = uv * vec2(uView.x / uView.y, 1.0) * (snow > 0.5 ? 14.0 + z * 16.0 : 6.0 + z * 9.0);
+    float fall = snow > 0.5 ? 0.12 : 3.5;
+    p.y += t * fall * (2.0 / z) * 2.0;
+    p.x += p.y * wind.x * (snow > 0.5 ? 0.3 : 0.25) + (snow > 0.5 ? sin(t * 0.7 + p.y * 0.3) * 0.4 : 0.0);
+    vec2 id = floor(p * vec2(1.0, snow > 0.5 ? 1.0 : 0.12));
+    vec2 f = fract(p * vec2(1.0, snow > 0.5 ? 1.0 : 0.12)) - 0.5;
+    float h = hash12(id + float(i) * 13.0);
+    float x = f.x - (h - 0.5) * 0.7;
+    if (snow > 0.5) {
+      float y = f.y - (hash12(id + 2.0) - 0.5) * 0.7;
+      float size = (0.04 + 0.06 * hash12(id + 5.0)) / z;
+      sum += smoothstep(size, size * 0.2, length(vec2(x, y))) * step(0.35, h) * 1.4 / z;
+    } else {
+      sum += smoothstep(0.035 / z, 0.0, abs(x)) * smoothstep(0.5, 0.0, abs(f.y)) * step(0.72, h) / z;
+    }
+  }
+  return sum;
+}
+
+void main() {
+  vec2 uv = vUV;
+  float rain = clamp(uWx.w / 2.5, 0.0, 1.0);
+  float snowy = step(uWx2.x, 0.8);
+  float wet = rain * uLens * (1.0 - snowy);
+  vec2 off = vec2(0.0);
+  float under = 0.0;
+  if (wet > 0.01) {
+    vec3 a = drops(uv, uTime, 3.0);
+    vec3 b = drops(uv + 0.37, uTime * 1.13, 5.5);
+    off = (a.xy + b.xy * 0.7) * 0.02;
+    under = max(a.z, b.z) * wet;
+  }
+  vec3 c = texture(uScene, uv - off * wet).rgb * uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
+  /* Off the drops, the glass is a little misted: blur toward the bloom. */
+  vec3 bl = texture(uBloom, uv - off * wet).rgb;
+  c += bl * 0.45;
+  c = mix(c, c * 0.85 + bl * 0.5 + 0.004, wet * 0.35 * (1.0 - under));
+
+  float pr = precip(uv, uTime, snowy) * clamp(uWx.w / 3.0, 0.0, 1.0) * uLens;
+  vec3 ambient = texture(uBloom, vec2(0.5, 0.6)).rgb + c * 0.3 + 0.03;
+  c += ambient * pr * (snowy > 0.5 ? 0.9 : 0.35);
+
+  c = aces(c);
+  c = pow(c, vec3(1.0 / 2.2));
+  /* Vignette and grain, slight. */
+  vec2 q = uv - 0.5;
+  c *= 1.0 - dot(q, q) * 0.35;
+  float n = hash12(gl_FragCoord.xy + fract(uTime * 7.0) * 100.0) - 0.5;
+  c += n * (1.5 / 255.0 + 0.012 * (1.0 - dot(c, vec3(0.33))));
+  o = vec4(c, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Buildings: OpenStreetMap outlines at the height the laser scan measured.
+   Walls carry a grid of windows, one per 2.7 m by 3 m storey; at night a
+   share of them is lit, a larger share in the evening than at four in the
+   morning. */
+export const BUILD_VS = COMMON + /* glsl */ `
+in vec3 aPos;
+in vec3 aNrm;
+in vec3 aUV;      /* along the wall (m), up the wall (m), building id */
+uniform mat4 uVP;
+uniform float uMirror;
+out vec3 vPos;
+out vec3 vN;
+out vec3 vUV;
+void main() {
+  float r = length(aPos.xz - uCam.xz);
+  vec3 p = aPos;
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  vPos = p; vN = aNrm; vUV = aUV;
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const BUILD_FS = COMMON + LIGHT + /* glsl */ `
+in vec3 vPos;
+in vec3 vN;
+in vec3 vUV;
+out vec4 o;
+uniform sampler2D uShadow;
+uniform float uMirror;
+uniform float uLit;       /* share of windows lit now */
+/* Lit rooms are as bright at dusk as at midnight; only the exposure changes.
+   Ours compresses a city night about fifty times against a real camera, so
+   the windows get the same compression at dusk, or blue hour would show a
+   city with every light off. */
+uniform float uWinGain;
+uniform float uSnowLine;
+
+void main() {
+  if (uMirror > 0.5 && vPos.y < 0.0) discard;
+  vec3 n = normalize(vN);
+  float id = vUV.z;
+  float h = hash12(vec2(id, 3.7));
+  float h2 = hash12(vec2(id, 9.1));
+  bool roof = n.y > 0.5;
+  /* Bergen's palette: white and cream timber, ochre, oxblood, grey stone,
+     brick. Weighted toward white, as the city is. */
+  vec3 wall = h < 0.38 ? vec3(0.62, 0.60, 0.56)
+            : h < 0.52 ? vec3(0.55, 0.47, 0.34)
+            : h < 0.62 ? vec3(0.50, 0.32, 0.12)
+            : h < 0.72 ? vec3(0.32, 0.09, 0.07)
+            : h < 0.88 ? vec3(0.30, 0.29, 0.28)
+            : vec3(0.30, 0.14, 0.09);
+  wall *= 0.8 + 0.4 * h2;
+  vec3 alb = roof ? mix(vec3(0.05, 0.05, 0.055), vec3(0.18, 0.07, 0.05), step(0.7, h2)) : wall;
+
+  float dist = length(vPos - uCam);
+  float emit = 0.0;
+  if (!roof) {
+    /* Windows. Their pattern fades to its average where a window would be
+       smaller than a pixel. */
+    vec2 cell = vec2(vUV.x / 2.7, (vUV.y - 0.6) / 3.0);
+    vec2 f = fract(cell);
+    float win = step(0.28, f.x) * step(f.x, 0.72) * step(0.3, f.y) * step(f.y, 0.78) * step(0.0, cell.y);
+    float fw = max(fwidth(cell.x), fwidth(cell.y));
+    win = mix(win, 0.2, smoothstep(0.25, 0.9, fw));
+    float on = step(hash12(floor(cell) + id * 1.37), uLit);
+    alb = mix(alb, vec3(0.03, 0.035, 0.04), win * 0.85);
+    /* Far off, the window points carry the light (see WIN_VS). */
+    emit = win * on * (1.0 - smoothstep(0.25, 0.5, fw));
+  } else {
+    float snow = smoothstep(uSnowLine - 40.0, uSnowLine + 60.0, vPos.y + 40.0 * h2);
+    alb = mix(alb, vec3(0.75, 0.77, 0.8), snow);
+  }
+  float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  float ao = roof ? 1.0 : mix(0.55, 1.0, smoothstep(0.0, 6.0, vUV.y));
+  vec3 col = shade(alb, n, ao, sh);
+  vec3 lamp = mix(vec3(1.0, 0.68, 0.36), vec3(1.0, 0.85, 0.68), hash12(vec2(id, 1.3)));
+  col += lamp * emit * 3.6e-4 * uWinGain;
+  col = fogged(col, vPos);
+  o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Average brightness of the frame, for the eye's adaptation: each texel of a
+   64 x 32 target is the mean log luminance of its patch of the scene. It is
+   read back asynchronously a few frames later, so it never stalls. */
+export const LUM_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec2 uCell;
+void main() {
+  float s = 0.0;
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++) {
+      vec2 uv = vUV + (vec2(x, y) - 1.5) / 4.0 * uCell;
+      vec3 c = texture(uSrc, uv).rgb;
+      s += log(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-9));
+    }
+  /* Centre-weighted: the middle of the frame is where the eye goes. The
+     weight rides along in g, so the 1x1 mip holds sum(w log L) / sum(w). */
+  vec2 d = (vUV - 0.5) * 2.0;
+  float k = 1.2 - 0.7 * min(1.0, dot(d, d));
+  o = vec4(s / 16.0 * k, k, 0.0, 1.0);
+}`;
+
+/* Exposure, adapted on the GPU: the frame's mean log luminance from the top
+   mip of the table above, a target that puts it at the key, fenced around the
+   prior curve, and eased from last frame's value. Nothing is read back. */
+export const ADAPT_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uLum;
+uniform sampler2D uPrev;
+uniform float uLevel;
+uniform vec4 uEx;          /* prior, key, fence, rate (1 = jump) */
+void main() {
+  vec2 m = textureLod(uLum, vec2(0.5), uLevel).rg;
+  float logLum = m.x / max(m.y, 1e-6);
+  float target = clamp(uEx.y - logLum / log(10.0), uEx.x - uEx.z, uEx.x + uEx.z);
+  float prev = texelFetch(uPrev, ivec2(0), 0).r;
+  o = vec4(mix(prev, target, uEx.w), 0.0, 0.0, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Lit windows as points. At a kilometre a window is smaller than a pixel, so
+   drawn as part of a wall it averages into a glowing facade, which is not
+   what a city at night looks like. As a point it keeps its brightness and
+   gives up its size: the sprite carries the window's light spread over the
+   pixels it covers, which is how a camera sees it too. */
+export const WIN_VS = COMMON + /* glsl */ `
+in vec3 aPos;
+in vec3 aNrm;      /* normal x, normal z, seed */
+uniform mat4 uVP;
+uniform float uMirror;
+uniform float uLit;
+uniform float uWinGain;
+uniform float uPxAngle;   /* radians per framebuffer pixel */
+out float vI;
+out vec3 vCol;
+void main() {
+  vec3 p = aPos;
+  vec3 toCam = uCam - p;
+  float d = length(toCam);
+  float facing = dot(vec2(aNrm.x, aNrm.y), toCam.xz / d);
+  float seed = fract(sin(aNrm.z * 12.9898) * 43758.5453);
+  float on = step(seed, uLit) * step(0.05, facing);
+  float r = length(p.xz - uCam.xz);
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+  /* Window 1.2 x 1.5 m, seen at an angle, over a sprite of s x s pixels. */
+  float wpx = sqrt(1.8 * facing) / (d * uPxAngle);
+  float s = max(1.6, wpx);
+  gl_PointSize = s;
+  /* Close enough that the wall draws its own windows: hand over. */
+  float hand = 1.0 - smoothstep(2.0, 4.0, wpx);
+  vI = on * hand * min(1.0, wpx * wpx / (s * s) * 2.2) * 3.6e-4 * uWinGain * (0.6 + 0.8 * fract(seed * 7.3));
+  vCol = mix(vec3(1.0, 0.66, 0.34), vec3(1.0, 0.86, 0.7), fract(seed * 3.1));
+  if (on < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+export const WIN_FS = /* glsl */ `#version 300 es
+precision highp float;
+in float vI;
+in vec3 vCol;
+out vec4 o;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float a = exp(-dot(q, q) * 2.5);
+  o = vec4(vCol * vI * a * 1.8, 1.0);
+}`;

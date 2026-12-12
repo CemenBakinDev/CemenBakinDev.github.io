@@ -1,0 +1,221 @@
+/* The opening scene: Bergen, now.
+
+   The page is whole before this runs. The hero ships with a still frame
+   rendered by the same code (assets/bergen/poster-*.webp) and a caption that
+   says so; this file swaps in the live renderer once the page is idle, and
+   only replaces the caption when it has something true to put there.
+
+   It stays on the still frame when the browser has no WebGL2, when the
+   visitor asked for less data (Save-Data), or when anything at all fails.
+   With reduced motion it renders one frame and redraws it once a minute, so
+   the light still follows the clock but nothing moves. */
+
+const hero = document.querySelector(".hero");
+const canvas = hero && hero.querySelector("canvas.live");
+const peaksEl = hero && hero.querySelector(".peaks");
+const readNb = hero && hero.querySelector('[data-readout] [lang="nb"]');
+const readEn = hero && hero.querySelector('[data-readout] [lang="en"]');
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ------------------------------------------------------------ wording */
+
+const SKY = {
+  clearsky: ["klart", "clear"],
+  fair: ["lettskyet", "mostly clear"],
+  partlycloudy: ["delvis skyet", "partly cloudy"],
+  cloudy: ["skyet", "overcast"],
+  fog: ["tåke", "fog"],
+  lightrain: ["lett regn", "light rain"], rain: ["regn", "rain"], heavyrain: ["kraftig regn", "heavy rain"],
+  lightrainshowers: ["lette regnbyger", "light showers"], rainshowers: ["regnbyger", "showers"],
+  heavyrainshowers: ["kraftige regnbyger", "heavy showers"],
+  lightsleet: ["lett sludd", "light sleet"], sleet: ["sludd", "sleet"], heavysleet: ["kraftig sludd", "heavy sleet"],
+  lightsleetshowers: ["sluddbyger", "sleet showers"], sleetshowers: ["sluddbyger", "sleet showers"],
+  heavysleetshowers: ["kraftige sluddbyger", "heavy sleet showers"],
+  lightsnow: ["lett snø", "light snow"], snow: ["snø", "snow"], heavysnow: ["kraftig snø", "heavy snow"],
+  lightsnowshowers: ["lette snøbyger", "light snow showers"], snowshowers: ["snøbyger", "snow showers"],
+  heavysnowshowers: ["kraftige snøbyger", "heavy snow showers"],
+};
+const skyText = (code, i) => {
+  if (!code) return null;
+  const base = code.replace(/_(day|night|polartwilight)$/, "").replace(/andthunder$/, "");
+  const t = SKY[base];
+  return t ? t[i] + (code.includes("thunder") ? (i ? " and thunder" : " og torden") : "") : null;
+};
+
+const DIRS = [
+  ["nord", "the north"], ["nordøst", "the north-east"], ["øst", "the east"], ["sørøst", "the south-east"],
+  ["sør", "the south"], ["sørvest", "the south-west"], ["vest", "the west"], ["nordvest", "the north-west"],
+];
+const dirText = (deg, i) => DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8][i];
+
+const num = (v, i, digits = 0) =>
+  new Intl.NumberFormat(i ? "en-GB" : "nb-NO", { maximumFractionDigits: digits, minimumFractionDigits: digits })
+    .format(v).replace("-", "−");
+
+const clock = (ms, i) =>
+  new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" }).format(ms);
+
+function line(s, i) {
+  const parts = [(i ? "Bergen, " : "Bergen kl. ") + clock(s.ms, i)];
+  const wx = s.conditions.wx;
+  if (wx) {
+    parts.push(num(Math.round(wx.temperature), i) + " °C");
+    const sky = skyText(wx.symbol, i);
+    if (sky) parts.push(sky);
+    const w = Math.round(wx.wind);
+    parts.push(w < 1 ? (i ? "still air" : "vindstille")
+      : (i ? `wind ${w} m/s from ${dirText(wx.windFrom, 1)}` : `vind ${w} m/s fra ${dirText(wx.windFrom, 0)}`));
+  } else if (s.conditions.status === "failed") {
+    parts.push(i ? "weather unavailable, drawn as overcast" : "fikk ikke hentet været, tegnet som overskyet");
+  }
+  const alt = s.sun.apparent;
+  const a = num(Math.abs(alt), i, Math.abs(alt) < 10 ? 1 : 0) + "°";
+  parts.push(alt >= 0 ? (i ? `sun ${a} up` : `sola ${a} over horisonten`)
+                      : (i ? `sun ${a} below the horizon` : `sola ${a} under horisonten`));
+  if (alt < -6 && s.moon.apparent > 0)
+    parts.push(i ? `moon ${num(s.moon.fraction * 100, 1)} % lit` : `månen ${num(s.moon.fraction * 100, 0)} % opplyst`);
+  const kp = s.kp && s.kp.kp;
+  if (kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
+  return parts.join(" · ");
+}
+
+/* ------------------------------------------------------------ summits */
+
+const marks = new Map();
+function placePeaks(list) {
+  const w = hero.clientWidth;
+  const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
+  /* Two labels closer than a label's width stagger onto a second row. */
+  let lastX = -1e9, row = 0;
+  const rows = new Map();
+  for (const p of shown) {
+    const px = p.x * w;
+    row = px - lastX < 120 ? 1 - row : 0;
+    rows.set(p.name, row);
+    lastX = px;
+  }
+  for (const p of list) {
+    let el = marks.get(p.name);
+    if (!el) {
+      el = document.createElement("span");
+      el.className = "peak";
+      el.innerHTML = `<b></b><i></i>`;
+      el.firstChild.textContent = p.name;
+      el.lastChild.textContent = num(p.ele, 0) + " m";
+      peaksEl.appendChild(el);
+      marks.set(p.name, el);
+    }
+    const on = rows.has(p.name);
+    el.classList.toggle("on", on);
+    if (on) {
+      el.style.transform = `translate3d(${(p.x * 100).toFixed(2)}cqw, ${(p.y * 100).toFixed(2)}cqh, 0) translate(-50%, -100%)`;
+      el.style.setProperty("--lift", rows.get(p.name) ? "3.4rem" : "1.6rem");
+    }
+  }
+  for (const [name, el] of marks) if (!list.some((p) => p.name === name)) el.classList.remove("on");
+}
+
+/* -------------------------------------------------------------- start */
+
+/* Ask a throwaway canvas, so the real one keeps the context attributes the
+   renderer wants, and so a browser without WebGL2 never downloads the
+   megabyte of terrain it cannot draw. */
+function capable() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const ok = !!(gl && gl.getExtension("EXT_color_buffer_float"));
+    gl && gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return ok;
+  } catch (e) { return false; }
+}
+
+async function go() {
+  if (!capable()) { hero.classList.add("is-still"); return; }
+  hero.classList.add("is-loading");
+  let api;
+  try {
+    const { start } = await import("./bergen/scene.js?v=12");
+    api = await start(canvas, {
+      still: reduced,
+      onFirstFrame() {
+        hero.classList.remove("is-loading");
+        hero.classList.add("is-live");
+        /* Only now is "not a picture" true. */
+        for (const el of hero.querySelectorAll("[data-live]")) el.textContent = el.dataset.live;
+      },
+      onLabels: placePeaks,
+      onState(s) {
+        if (readNb) readNb.textContent = line(s, 0);
+        if (readEn) readEn.textContent = line(s, 1);
+      },
+    });
+  } catch (e) {
+    hero.classList.remove("is-loading");
+    hero.classList.add("is-still");
+    console.info("Bergen stays a still frame:", e && e.message);
+    return;
+  }
+  window.__bergen = api;
+
+  if (reduced) { setInterval(() => api.redraw(), 60000); return; }
+
+  /* Only draw while the scene is on screen and the tab is visible. */
+  let inView = true;
+  const sync = () => (inView && !document.hidden ? api.play() : api.pause());
+  new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { threshold: 0 }).observe(hero);
+  document.addEventListener("visibilitychange", sync);
+
+  hero.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = hero.getBoundingClientRect();
+    api.pointer((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1);
+  }, { passive: true });
+  hero.addEventListener("pointerleave", () => api.pointer(0, 0));
+  addEventListener("scroll", () => api.scroll(Math.min(1, scrollY / innerHeight)), { passive: true });
+}
+
+if (hero && canvas) {
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (saveData) {
+    /* Asked for less data: offer the scene instead of loading it. */
+    const btn = hero.querySelector("[data-golive]");
+    if (btn) {
+      btn.hidden = false;
+      btn.addEventListener("click", () => { btn.hidden = true; go(); }, { once: true });
+    }
+    hero.classList.add("is-still");
+  } else {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    const kick = () => idle(go, { timeout: 1200 });
+    if (document.readyState === "complete") kick(); else addEventListener("load", kick, { once: true });
+  }
+}
+
+/* ------------------------------------------------------- the work index */
+
+/* The screenshot that follows a hovering pointer down the index. It sits to
+   the right of the pointer and eases after it; the row stays the link. */
+const peek = document.querySelector(".peek");
+if (peek && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  const img = peek.querySelector("img");
+  let x = 0, y = 0, px = 0, py = 0, raf = 0, shown = false;
+  const step = () => {
+    px += (x - px) * 0.18; py += (y - py) * 0.18;
+    const s = shown ? 1 : 0.92;
+    peek.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-10%, -50%) scale(${s})`;
+    raf = Math.abs(x - px) + Math.abs(y - py) > 0.5 || !shown ? requestAnimationFrame(step) : 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+  for (const a of document.querySelectorAll(".index a[data-shot]")) {
+    a.addEventListener("pointerenter", (e) => {
+      if (img.getAttribute("src") !== a.dataset.shot) img.src = a.dataset.shot;
+      if (!shown) { px = x = e.clientX + 40; py = y = e.clientY; }
+      shown = true; peek.classList.add("on"); kick();
+    });
+    a.addEventListener("pointerleave", () => { shown = false; peek.classList.remove("on"); });
+  }
+  addEventListener("pointermove", (e) => { x = e.clientX + 40; y = e.clientY; if (shown) kick(); }, { passive: true });
+  /* Warm the cache so the first hover is not an empty frame. */
+  const warm = () => document.querySelectorAll(".index a[data-shot]").forEach((a) => { const i = new Image(); i.src = a.dataset.shot; });
+  (window.requestIdleCallback || setTimeout)(warm, { timeout: 4000 });
+}

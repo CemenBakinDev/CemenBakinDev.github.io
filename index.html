@@ -2,14 +2,15 @@
 <html lang="nb" data-lang="nb">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alexander Fomin — nettsider og programvare</title>
-<meta name="description" content="Alexander Fomin er programvareingeniør i SoulScaler og bygger nettsider og programvare for norske bedrifter. Oslo og Bergen; norsk, engelsk og russisk.">
-<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alexander Fomin · nettsider og programvare</title>
+<meta name="description" content="Alexander Fomin er programvareingeniør i SoulScaler og bygger nettsider og programvare for norske bedrifter. Forsiden er Bergen akkurat nå, tegnet live i nettleseren fra Kartverkets høydedata.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0a0b">
 <link rel="canonical" href="https://cemenbakin.no/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<meta property="og:title" content="Alexander Fomin — nettsider og programvare">
-<meta property="og:description" content="Nettsider og programvare som gjør jobben, og beviser at de gjorde den. Utvalgt arbeid, 2026.">
+<meta property="og:title" content="Alexander Fomin · nettsider og programvare">
+<meta property="og:description" content="Bergen akkurat nå, tegnet live i nettleseren: Kartverkets terreng, 11 491 bygninger, sola, månen, stjernene og været som er der nå.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cemenbakin.no/">
 <meta property="og:locale" content="nb_NO">
@@ -17,22 +18,20 @@
 <meta property="og:image" content="https://cemenbakin.no/assets/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Alexander Fomin — nettsider og programvare. Programvareingeniør i SoulScaler.">
+<meta property="og:image:alt" content="Alexander Fomin over Bergen i skumringen, tegnet av sidens egen renderer.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/bergen/poster-wide.webp" as="image" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" href="assets/bergen/poster-tall.webp" as="image" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="stylesheet" href="fonts/fonts.css?v=12">
+<link rel="stylesheet" href="styles.css?v=12">
 <style>@view-transition { navigation: auto; }</style>
 </head>
-<body>
+<body class="home">
 
 <a class="skip" href="#content" lang="en">Skip to the content</a>
 <a class="skip" href="#content" lang="nb">Hopp til innholdet</a>
 
-<!-- One piece of chrome, not three. The bar carries identity, position and the
-     two switches; it is also the only thing on the page that changes state as
-     you scroll, so the motion is information rather than atmosphere. -->
 <header class="topbar" id="topbar">
   <div class="bar">
     <a class="wordmark" href="index.html">
@@ -44,8 +43,8 @@
     </a>
 
     <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
-      <a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
-      <a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
+      <a href="#work"><span lang="en">Work</span><span lang="nb">Arbeid</span></a>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
       <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
     </nav>
 
@@ -61,45 +60,58 @@
   </div>
 </header>
 
-<!-- The opening is a field, not a card: near-black, the name, and the two
-     lines that say what he does and who for. The place-and-year line that used
-     to sit above the name is gone — it dated the page, and the closing field
-     already carries "Oslo & Bergen". Nothing here is a control except the cue. -->
+<!-- The opening is Bergen as it is right now, drawn in the browser: the
+     terrain from Kartverket's laser survey, the sun, moon and stars where they
+     stand over the city this minute, and the weather MET Norway reports for
+     it. Until that is running, and for anyone it cannot run for, the same
+     renderer's still frame stands in, and the caption says which one you are
+     looking at. -->
 <section class="hero" id="top">
-  <!-- Seven ridges, because Bergen is the city between the seven mountains.
-       Drawn in canvas rather than photographed: nothing here is stock. -->
-  <canvas class="ridge" aria-hidden="true"></canvas>
+  <div class="scene" aria-hidden="true">
+    <picture class="poster">
+      <source media="(max-aspect-ratio: 4/5)" srcset="assets/bergen/poster-tall.webp" width="860" height="1864">
+      <img src="assets/bergen/poster-wide.webp" width="1920" height="1080" alt="" decoding="async" fetchpriority="high">
+    </picture>
+    <canvas class="live"></canvas>
+    <div class="peaks"></div>
+  </div>
+
   <div class="hero-in">
-    <h1>Alexander&nbsp;Fomin</h1>
-    <p class="role" lang="en">Websites &amp; software</p>
-    <p class="role" lang="nb">Nettsider og programvare</p>
-    <p class="affil" lang="en">Software engineer at <a href="https://soulscaler.no" rel="noopener">SoulScaler</a></p>
-    <p class="affil" lang="nb">Programvareingeniør i <a href="https://soulscaler.no" rel="noopener">SoulScaler</a></p>
+    <p class="kicker"><span lang="en">Websites &amp; software</span><span lang="nb">Nettsider og programvare</span></p>
+    <h1>Alexander Fomin</h1>
+    <p class="affil" lang="en">Software engineer at <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. Oslo and Bergen.</p>
+    <p class="affil" lang="nb">Programvareingeniør i <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. Oslo og Bergen.</p>
   </div>
 
   <div class="hero-foot">
-    <a class="cue" href="#content" aria-label="Gå til arbeidet" data-l10n="cue"><span aria-hidden="true">&#8595;</span></a>
+    <p class="readout" data-readout>
+      <span class="dot" aria-hidden="true"></span>
+      <span lang="nb">Bergen 12. desember 2026 kl. 15.45, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en">Bergen on 12 December 2026 at 15:45, a still from the code that otherwise draws the city live.</span>
+    </p>
+    <p class="whatis">
+      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
+      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
+      <a href="#made"><span lang="nb">Slik er det gjort</span><span lang="en">How it is made</span></a>
+    </p>
+    <button type="button" class="golive" data-golive hidden>
+      <span lang="nb">Vis Bergen live (1,1 MB)</span><span lang="en">Show Bergen live (1.1 MB)</span>
+    </button>
   </div>
 </section>
 
-<div class="sheet">
-
 <main id="content">
-<!-- The three languages are demonstrated rather than asserted. A row of
-     flags would claim countries, not languages, and a self-reported "fluent"
-     is the kind of unverifiable adjective the rest of this site argues
-     against. The same sentence, three times, is the evidence itself. -->
-<!-- The three languages, and behind each one the same person introducing
-     himself in it. This is where the about text went: not deleted, moved
-     behind a click and into the language the reader picked. -->
-<section id="tongues" aria-label="Språk" data-l10n="tongues">
+
+<!-- The three languages are demonstrated rather than asserted: the same
+     person introducing himself in each, behind the sentence that opens it. -->
+<section id="tongues" class="wrap" aria-label="Språk" data-l10n="tongues">
   <button class="tongue" type="button" lang="nb" aria-expanded="false" aria-controls="bio-nb">
     <span class="tongue-tag" aria-hidden="true">NO</span>Jeg bygger nettsider som gjør jobben.
   </button>
   <div class="bio" id="bio-nb" lang="nb" role="region">
     <p><span>Jeg heter Alexander Fomin.</span></p>
     <p><span>Jeg studerer medisinsk vitenskap ved OsloMet og bor mellom Oslo og Bergen.</span></p>
-    <p><span>Jeg er programvareingeniør i SoulScaler, hvor jeg bygger nettsider for norske bedrifter — og verktøy som må gå videre når ingen ser på.</span></p>
+    <p><span>Jeg er programvareingeniør i SoulScaler, der jeg bygger nettsider for norske bedrifter, og verktøy som må gå videre når ingen ser på.</span></p>
     <p><span>Du kan se det jeg har bygget nedenfor.</span></p>
   </div>
 
@@ -109,7 +121,7 @@
   <div class="bio" id="bio-en" lang="en" role="region">
     <p><span>My name is Alexander Fomin.</span></p>
     <p><span>I study medical science at OsloMet and live between Oslo and Bergen.</span></p>
-    <p><span>I am a software engineer at SoulScaler, where I build websites for Norwegian businesses — and tools that have to keep running when nobody is watching.</span></p>
+    <p><span>I am a software engineer at SoulScaler, where I build websites for Norwegian businesses, and tools that have to keep running when nobody is watching.</span></p>
     <p><span>You can see what I have built below.</span></p>
   </div>
 
@@ -119,7 +131,7 @@
   <div class="bio" id="bio-ru" lang="ru" role="region">
     <p><span>Меня зовут Александр Фомин.</span></p>
     <p><span>Я изучаю медицинские науки в OsloMet и живу между Осло и Бергеном.</span></p>
-    <p><span>Я инженер-программист в SoulScaler: делаю сайты для норвежских компаний — и инструменты, которые продолжают работать, когда никто не смотрит.</span></p>
+    <p><span>Я инженер-программист в SoulScaler: делаю сайты для норвежских компаний и инструменты, которые продолжают работать, когда никто не смотрит.</span></p>
     <p><span>Ниже можно посмотреть, что я сделал.</span></p>
   </div>
 
@@ -129,59 +141,136 @@
   </p>
 </section>
 
-<!-- Two doors rather than two paragraphs, and they come after the
-     introduction rather than before it: a visitor who has just read who this
-     is should find the work under that sentence, not have to scroll back up
-     for the person once they have seen the projects. The last line of each
-     introduction points down here. -->
-<nav class="doors" aria-label="Arbeid" data-l10n="work">
-  <a class="door" href="nettsider.html">
-    <span class="door-shot">
-      <img src="assets/soulscaler.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="">
-      <img src="assets/eltervaag.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="">
-    </span>
-    <span class="door-name" lang="en">Websites</span>
-    <span class="door-name" lang="nb">Nettsider</span>
-    <span class="door-n"><b>3</b> <span lang="en">live, two of them for clients</span><span lang="nb">i drift, to av dem for kunder</span></span>
-  </a>
-  <a class="door" href="programvare.html">
-    <span class="door-shot">
-      <img src="assets/timeheist.webp" width="968" height="835" loading="lazy" decoding="async" alt="">
-      <img src="assets/leadbot.webp" width="1650" height="1095" loading="lazy" decoding="async" alt="">
-    </span>
-    <span class="door-name" lang="en">Software</span>
-    <span class="door-name" lang="nb">Programvare</span>
-    <span class="door-n"><b>5</b> <span lang="en">tools, a desktop, a game world, an app</span><span lang="nb">verktøy, et skrivebord, en spillverden, en app</span></span>
-  </a>
-</nav>
+<!-- The work as an index, not a gallery: eight rows, each a link to the
+     write-up with the screenshots, the counts and the reasoning. A pointer
+     that can hover gets the screenshot following it; everyone else gets the
+     row, which is the part that carries the information anyway. -->
+<section id="work" class="wrap work" aria-labelledby="work-h">
+  <header class="sec-head">
+    <h2 id="work-h"><span lang="en">Work</span><span lang="nb">Arbeid</span></h2>
+    <p lang="en">Three websites in production and five pieces of software. Each has its own write-up with screenshots, numbers and the reasoning behind it.</p>
+    <p lang="nb">Tre nettsider i drift og fem programvareprosjekter. Hvert har sin egen gjennomgang med skjermbilder, tall og resonnementet bak.</p>
+  </header>
+
+  <div class="index-group">
+    <h3 class="index-label"><a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a></h3>
+    <ol class="index">
+      <li><a href="nettsider.html#d-soulscaler" data-shot="assets/soulscaler.webp">
+        <span class="ix-name">SoulScaler</span>
+        <span class="ix-line" lang="en">The studio’s own site, with its product running in the corner.</span>
+        <span class="ix-line" lang="nb">Byråets egen side, med produktet kjørende i hjørnet.</span>
+        <span class="ix-meta"><span lang="en">Web studio · Bergen</span><span lang="nb">Webdesignbyrå · Bergen</span></span>
+      </a></li>
+      <li><a href="nettsider.html#d-eltervaag" data-shot="assets/eltervaag.webp">
+        <span class="ix-name">Eltervåg Gruppen</span>
+        <span class="ix-line" lang="en">A haulage firm whose phone number is a button on every screen width.</span>
+        <span class="ix-line" lang="nb">Et transportfirma der telefonnummeret er en knapp på hver skjermbredde.</span>
+        <span class="ix-meta"><span lang="en">Transport &amp; staffing · Sandnes</span><span lang="nb">Transport og bemanning · Sandnes</span></span>
+      </a></li>
+      <li><a href="nettsider.html#d-lcpulverlakk" data-shot="assets/lcpulverlakk.webp">
+        <span class="ix-name">LC Pulverlakk</span>
+        <span class="ix-line" lang="en">A coating shop with the corrosion class in the first paragraph.</span>
+        <span class="ix-line" lang="nb">Et lakkeringsverksted med korrosjonsklassen i første avsnitt.</span>
+        <span class="ix-meta"><span lang="en">Surface treatment · Tjelta</span><span lang="nb">Overflatebehandling · Tjelta</span></span>
+      </a></li>
+    </ol>
+  </div>
+
+  <div class="index-group">
+    <h3 class="index-label"><a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a></h3>
+    <ol class="index">
+      <li><a href="programvare.html#d-leadbot" data-shot="assets/leadbot.webp">
+        <span class="ix-name">Leadbot</span>
+        <span class="ix-line" lang="en">Finds businesses that need a website and rules out the ones that do not. 405 tests.</span>
+        <span class="ix-line" lang="nb">Finner bedrifter som trenger nettside og utelukker dem som ikke gjør det. 405 tester.</span>
+        <span class="ix-meta"><span lang="en">Sales tooling · Python</span><span lang="nb">Salgsverktøy · Python</span></span>
+      </a></li>
+      <li><a href="programvare.html#d-timeheist" data-shot="assets/timeheist.webp">
+        <span class="ix-name">Time Heist</span>
+        <span class="ix-line" lang="en">A Roblox world built entirely from source: 28 islands, 41 700 lines of Luau.</span>
+        <span class="ix-line" lang="nb">En Roblox-verden bygget helt fra kildekode: 28 øyer, 41 700 linjer Luau.</span>
+        <span class="ix-meta"><span lang="en">Roblox world · Luau</span><span lang="nb">Roblox-verden · Luau</span></span>
+      </a></li>
+      <li><a href="programvare.html#d-blurt" data-shot="assets/blurt.webp">
+        <span class="ix-name">Blurt</span>
+        <span class="ix-line" lang="en">One prompt a day, the same moment for everyone, two minutes to answer.</span>
+        <span class="ix-line" lang="nb">Ett spørsmål om dagen, samtidig for alle, to minutter på å svare.</span>
+        <span class="ix-meta">iOS · Android · Web</span>
+      </a></li>
+      <li><a href="programvare.html#d-daedalus" data-shot="assets/daedalus.webp">
+        <span class="ix-name">Daedalus</span>
+        <span class="ix-line" lang="en">A desktop written from the ground up, coloured by the picture on the wall.</span>
+        <span class="ix-line" lang="nb">Et skrivebord skrevet fra grunnen av, farget av bildet på veggen.</span>
+        <span class="ix-meta"><span lang="en">Arch Linux desktop · QML</span><span lang="nb">Skrivebord på Arch Linux · QML</span></span>
+      </a></li>
+      <li><a href="programvare.html#d-papercut" data-shot="assets/papercut.webp">
+        <span class="ix-name">Papercut Labs</span>
+        <span class="ix-line" lang="en">Three very small tools, each for one recurring chore.</span>
+        <span class="ix-line" lang="nb">Tre svært små verktøy, hvert for én gjentakende oppgave.</span>
+        <span class="ix-meta"><span lang="en">Browser tools</span><span lang="nb">Nettleserverktøy</span></span>
+      </a></li>
+    </ol>
+  </div>
+  <div class="peek" aria-hidden="true"><img alt="" decoding="async"></div>
+</section>
+
+<!-- What the opening is, in numbers that were measured rather than chosen.
+     The colophon has the method behind each one and the goals that failed. -->
+<section id="made" class="wrap made" aria-labelledby="made-h">
+  <header class="sec-head">
+    <h2 id="made-h"><span lang="en">The city at the top</span><span lang="nb">Byen øverst på siden</span></h2>
+    <p lang="en">It is not a video and not a photograph. Your browser draws it from the same data a surveyor would use, with the sun, the moon and the stars where they stand over Bergen this minute and the weather MET Norway reports for it. Every number below was measured, and the colophon says how.</p>
+    <p lang="nb">Det er ikke en video og ikke et foto. Nettleseren din tegner det fra de samme dataene en landmåler ville brukt, med sola, månen og stjernene der de står over Bergen akkurat nå, og været Meteorologisk institutt melder. Hvert tall under er målt, og kolofonen forteller hvordan.</p>
+  </header>
+
+  <dl class="figures">
+    <div>
+      <dt><span lang="en">0.3′</span><span lang="nb">0,3′</span></dt>
+      <dd lang="en">Median error in the sun’s position against the astropy library, over 400 random moments in 2026 and 2027. A hundredth of the sun’s own width.</dd>
+      <dd lang="nb">Medianavvik i solas posisjon mot astropy-biblioteket, over 400 tilfeldige tidspunkt i 2026 og 2027. En hundredel av solas egen bredde.</dd>
+    </div>
+    <div>
+      <dt>11&#8239;491</dt>
+      <dd lang="en">Buildings in view, extruded from OpenStreetMap outlines. 11 179 of them stand at the height Kartverket’s laser survey measured.</dd>
+      <dd lang="nb">Bygninger i bildet, reist fra OpenStreetMap-omrissene. 11 179 av dem står i høyden Kartverkets laserskanning målte.</dd>
+    </div>
+    <div>
+      <dt>5&#8239;080</dt>
+      <dd lang="en">Stars from the Yale Bright Star Catalogue, each where it is tonight: precession, the Earth’s turn and Bergen’s latitude applied.</dd>
+      <dd lang="nb">Stjerner fra Yale Bright Star Catalogue, hver der den står i natt: presesjon, jordas rotasjon og Bergens breddegrad regnet inn.</dd>
+    </div>
+    <div>
+      <dt data-fig="ms"><span lang="en">13 ms</span><span lang="nb">13 ms</span></dt>
+      <dd lang="en">Per frame at 1440 × 900 on a laptop’s integrated graphics (Intel UHD Graphics, Alder Lake). The resolution adapts to hold the frame rate on slower hardware.</dd>
+      <dd lang="nb">Per bilde i 1440 × 900 på en bærbar PCs innebygde grafikk (Intel UHD Graphics, Alder Lake). Oppløsningen tilpasser seg for å holde bildefrekvensen på tregere maskiner.</dd>
+    </div>
+  </dl>
+
+  <p class="more"><a href="kolofon.html"><span lang="en">The colophon: every goal, how it was tested, and the ones that could not be done</span><span lang="nb">Kolofonen: hvert mål, hvordan det ble testet, og de som ikke lot seg gjøre</span> <span aria-hidden="true">→</span></a></p>
+</section>
 
 </main>
 
-<!-- The page closes the way it opened: the same ridges, turned over, with
-     the one thing a visitor actually needs on top of them. Everything that
-     used to sit here — an about grid, a method essay, a list of contact rows —
-     said more and sold less. -->
 <section class="field" id="contact">
-  <canvas class="ridge" aria-hidden="true"></canvas>
-  <div class="field-in">
+  <div class="skyline" aria-hidden="true"></div>
+  <div class="field-in wrap">
     <p class="field-status live"><span lang="en">Taking work now</span><span lang="nb">Tar oppdrag nå</span></p>
     <a class="mailto" href="mailto:CemenBakinDev@gmail.com">CemenBakinDev@gmail.com</a>
     <p class="field-meta">
       <span>Oslo &amp; Bergen</span>
       <span aria-hidden="true">·</span>
-      <span lang="en">Software engineer at <a href="https://soulscaler.no" rel="noopener">SoulScaler</a></span>
-      <span lang="nb">Programvareingeniør i <a href="https://soulscaler.no" rel="noopener">SoulScaler</a></span>
-      <span aria-hidden="true">·</span>
       <a href="https://www.linkedin.com/in/cemen-bakin/" rel="me noopener">LinkedIn</a>
       <span aria-hidden="true">·</span>
       <a href="https://github.com/CemenBakinDev" rel="me noopener">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
     </p>
+    <p class="credits" lang="en">The skyline above is the ridge line seen from the opening’s camera, traced through the same terrain. Terrain © Kartverket, CC BY 4.0. Weather from MET Norway, CC BY 4.0. Buildings and summits © OpenStreetMap contributors, ODbL. Stars from the Yale Bright Star Catalogue.</p>
+    <p class="credits" lang="nb">Silhuetten over er fjellranden sett fra kameraet i åpningen, sporet gjennom det samme terrenget. Høydedata © Kartverket, CC BY 4.0. Vær fra Meteorologisk institutt, CC BY 4.0. Bygninger og fjelltopper © OpenStreetMap-bidragsytere, ODbL. Stjerner fra Yale Bright Star Catalogue.</p>
   </div>
 </section>
 
-</div><!-- /.sheet -->
-
-<script src="hero.js?v=11" defer></script>
-<script src="main.js?v=11" defer></script>
+<script src="main.js?v=12" defer></script>
+<script type="module" src="home.js?v=12"></script>
 </body>
 </html>

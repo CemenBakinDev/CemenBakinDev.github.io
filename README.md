@@ -1,38 +1,87 @@
 # Alexander Fomin: portfolio (cemenbakin.no)
 
-A single hand-written page. No framework, no build step, no tracking: what is
-in this directory is exactly what gets served.
+Hand-written pages and a real-time WebGL2 renderer. No framework, no
+libraries, no build step for the pages, no tracking: what is in this directory
+is exactly what gets served. The only build step is the data bake, which is a
+script you run when the source data should change, not on deploy.
 
 ```
-index.html        the opening, the two doors, the languages, the closing
-nettsider.html    the client websites
-programvare.html  the software
+index.html        the opening scene, the languages, the work index, the figures
+nettsider.html    the client websites, as chapters
+programvare.html  the software, as chapters
+kolofon.html      the colophon: each goal, how it was tested, the numbers
 404.html          the missing page (root-absolute paths, see below)
 robots.txt        allow everything, and point at the sitemap
-sitemap.xml       the three real pages
+sitemap.xml       the four real pages
 styles.css        tokens, layout, and the print stylesheet
-hero.js           the ridges in the opening field (index only, decoration)
-main.js           language memory, theme memory, the bar, the project rows
-assets/           screenshots as webp, plus the favicon
+fonts/            the three families, self-hosted (Latin subset, SIL OFL)
+main.js           language memory, theme memory, the bar, the introductions
+home.js           starts the opening scene, writes its readout, places the
+                  summit labels, and the screenshot that follows the pointer
+bergen/           the renderer: astro.js (sun, moon, stars), weather.js
+                  (MET + NOAA, cached by Expires), shaders.js, renderer.js
+                  (WebGL2 passes), scene.js (loads the bake, the camera, the
+                  frame loop, adaptive resolution)
+assets/           screenshots as webp, the favicon, share.jpg
+assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
+                  scene.json, skyline.svg, and the two poster stills
+tools/            bake_bergen.py (the data bake), check_astro.mjs and
+                  check_astro.py (the accuracy checks the colophon quotes)
 ```
 
-**Three pages, no build step.** The shell — head, top bar, footer — is repeated
-in each file rather than templated. That is the cost of having no build step,
-and it is a real one: a change to the bar has to be made three times. If you
-add a fourth page, copy an existing one and change the `aria-current="page"` in
-its nav.
+## The opening scene
+
+The home page opens on Bergen as it is this minute: Kartverket's terrain and
+surface models, OpenStreetMap buildings raised to laser-measured heights, the
+sun, moon and stars computed for the instant, and MET Norway's weather and
+NOAA's Kp index fetched straight from the browser (both send
+`Access-Control-Allow-Origin: *`). `kolofon.html` is the public write-up, with
+every number; keep it true when anything here changes.
+
+**The page never waits on it.** The hero ships with a still frame rendered by
+the same code (`assets/bergen/poster-wide.webp`, `poster-tall.webp`) and a
+caption that says it is a still. `home.js` imports the renderer when the page
+is idle, checks for WebGL2 on a throwaway canvas first (so a browser that
+cannot draw never downloads the megabyte of terrain), and fades the canvas in
+over the still after the first frame. It stays on the still with no WebGL2,
+with Save-Data (a button offers the live scene and says what it costs), or on
+any error. Reduced motion renders one frame and redraws it once a minute.
+
+**Re-baking.** `tools/bake_bergen.py` fetches from Kartverket's WCS, Overpass
+and the Yale BSC mirror into `tools/.cache/` (gitignored) and writes
+`assets/bergen/`. It needs numpy, tifffile, pyproj, pillow and imagecodecs.
+The camera is fixed in the bake (`CAMERA`), because the bake decides what the
+camera can see: terrain outside that wedge ships at 100 m, beyond 9 km at 50 m.
+Moving the camera means re-baking.
+
+**Re-rendering the posters and share image.** A gitignored lab page
+(`_lab.html`, not in the repo) drives `bergen/scene.js` with a fixed time and
+weather; the stills were rendered from it at 2026-12-12 14:45 UTC, clear, and
+saved as webp. The share image is that frame at 1200 × 630 with the name set
+over it.
+
+**Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
+times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
+python3 tools/check_astro.py a.json` compares positions with astropy. Frame
+times in the colophon were measured with `bench()` on the scene API, which
+renders frames back to back and waits for the GPU after each.
+
+**Pages, not templates.** The shell (head, top bar, contact field) is repeated
+in each file rather than templated; a change to the bar has to be made in all
+five. If you add a page, copy an existing one and change the
+`aria-current="page"` in its nav.
 
 **Bump `?v=` when you edit the CSS or the JS.** Pages serves everything with
-`cache-control: max-age=600`, so a returning visitor can run an old `hero.js`
-against new HTML for ten minutes after a deploy — which looks exactly like the
+`cache-control: max-age=600`, so a returning visitor can run an old script
+against new HTML for ten minutes after a deploy, which looks exactly like the
 fix not working, and was reported as such. Every page links its assets as
-`styles.css?v=N`, `hero.js?v=N`, `main.js?v=N`; raising N in all four HTML files
-retires the old copy the moment the new HTML lands.
+`styles.css?v=N`, `main.js?v=N`, `fonts/fonts.css?v=N`, and the home page
+imports `bergen/scene.js?v=N` from `home.js`; raise N everywhere at once.
 
 **Moving between them** uses cross-document view transitions where the browser
 has them (`@view-transition { navigation: auto }` sits in each head) and a
-`page-in` keyframe everywhere else. As with the panel reveal, it has no fill
-mode: if the animation never runs, the content is simply there.
+`page-in` keyframe everywhere else. It has no fill mode: if the animation never
+runs, the content is simply there.
 
 ## Run it locally
 
@@ -43,13 +92,11 @@ python3 -m http.server 8088     # then open http://127.0.0.1:8088
 ## Editing
 
 **The share card is generated from the site, not drawn.** `assets/share.jpg` is
-the opening field rendered at 1200x630 with the ridges the page draws itself, so
-the preview cannot drift from the design and nothing in it is stock. Regenerate
-it the way the screenshots are made — a temporary `_card.html` that loads
-`styles.css` and `hero.js`, `--window-size=1200,630 --force-device-scale-factor=2`,
-downscaled and saved at `quality=88`. It is referenced absolutely
-(`https://cemenbakin.no/assets/share.jpg`), because a relative `og:image` is
-ignored by most crawlers.
+the renderer's own 1200 × 630 frame of the opening scene with the name set over
+it in the site's type, so the preview cannot drift from the design and nothing
+in it is stock (see "Re-rendering the posters" above). It is referenced
+absolutely (`https://cemenbakin.no/assets/share.jpg`), because a relative
+`og:image` is ignored by most crawlers.
 
 **An `aria-label` cannot ship twice, and neither can `alt`.** Visible copy is
 duplicated and the CSS picks one, but an attribute has a single value, so the
@@ -94,23 +141,11 @@ readable. IBM Plex Mono is labels and data only.
 the stage a screenshot sits on. Nothing else gets a shadow, and nothing else is
 a card — that is what keeps the evidence reading as the point.
 
-**A new project.** Two pieces go together: an `<a class="pcard">` in the section's
-`.track`, and a `<div class="detail" id="d-NAME">` in its `.details`. The card's
-`data-detail` must match the panel's `id`. Nothing needs counting by hand — the
-`data-total` in `.track-count` is a placeholder `main.js` overwrites on every
-`sync()`. A website also needs a desktop shot and a phone shot — capture both
-with the headless Chromium recipe below, at 1440×900 and 390×844.
-
-**The section intro is placed, not auto-flowed.** Above 48rem `.track-head` is
-two columns, heading left, counter and arrows right, so a paragraph left to
-auto-placement lands in the right-hand column at half the page width and breaks
-after five or six words — it reads as a rendering fault rather than as copy.
-Moving it out of the head fixes the desktop and breaks the phone instead, where
-one column puts the row's controls *above* the text introducing the row. So the
-intro sits inside the head, before `.track-nav` in the DOM — which is the
-reading order on a phone — and desktop places all three explicitly: heading and
-nav on row one, intro spanning row two. Its bottom margin is zeroed inside the
-head; the grid gap does that spacing.
+**A new project.** Three pieces go together: a row in the home page's work
+index (`.index`, with `data-shot` pointing at its screenshot), an
+`<a class="pcard" href="#d-NAME">` in its page's `.track`, and a
+`<div class="detail" id="d-NAME">` in that page's `.details`. A website also
+needs a desktop shot and a phone shot, captured at 1440×900 and 390×844.
 
 **What the intro is for.** It says what is on offer, in plain terms, because a
 row of screenshots does not: a visitor who has not met you cannot tell from
@@ -120,52 +155,16 @@ firm's phone number and the coating shop's corrosion class are both quoted from
 the panels, and Leadbot's 405 tests and Time Heist's 41 700 lines are the same
 numbers the cases carry.
 
-**The two rows.** Each is a plain scroll container with `scroll-snap-type: x`,
-not a hijacked wheel: scrolling down the page always scrolls down. Three rules
-hold a row together — `margin-inline: calc(50% - 50vw)` pulls it to the window
-edges (which is why `body` carries `overflow-x: hidden`); `--track-inset` is
-applied as *both* `padding-inline` and `scroll-padding-inline` (drop the second
-and the browser scrolls the inset away on load); and `#sites .pcard` overrides
-the card width, because the client sites are the sales argument and their row
-should visibly run off the edge.
+**Chapters, since v12.** The work pages used to put their projects in a
+sideways row of cards that opened one write-up at a time. It hid most of the
+work behind a scroll few people made, and opening one project closed another.
+The row is now a table of contents made of plain links, and every write-up is
+open beneath it as a numbered chapter (`.details` / `.detail`, numbered by a CSS
+counter). The old row and panel rules are still in `styles.css`, overridden in
+the "chapters" section, with their history in git.
 
-**The counter counts screenfuls, not cards.** Counting cards read "1 / 5" on a
-row that showed all five at once and had nothing to scroll to. `page()` measures
-position against the distance that actually scrolls, because the last page is
-usually a partial one — dividing by `clientWidth` left the counter reading 1
-while sitting at the far end. A row with one screenful hides its controls
-entirely (`.no-scroll`).
-
-**Opening a project.** Without JavaScript every panel is simply open and the row
-is an ordinary scrollable strip — so the enhancement *collapses* the write-ups,
-it does not reveal them, and nothing is unreachable if the script never runs.
-`main.js` stamps `data-enhanced` on the section, and CSS hides the panels from
-there.
-
-**The first project is open on arrival.** A deep link (`#d-leadbot`) opens that
-project; with no hash the first card in the row opens instead. Neither scrolls —
-`open(card, false)` — so the reader still lands at the top of the section, but
-with prose under the row rather than a strip of pictures and an empty page
-beneath it. Reordering the cards therefore changes what greets a visitor: the
-first `.pcard` in the track is the one that opens.
-
-Do not try to animate the panel's height with the `grid-template-rows: 0fr → 1fr`
-trick. It was tried and it resolves to zero here: the free space in an
-auto-height grid is zero, and `overflow: hidden` takes the item's automatic
-minimum down with it, so the panel opened to exactly its own padding — 33px, with
-the content clipped and no error anywhere. The panel shows or it does not, and
-the reveal animates `transform` only — never `opacity`, so an animation that
-stalls at its first frame cannot leave a panel present, at full height, and
-invisible.
-
-**The opening field.** `hero.js` draws seven ridges — Bergen is the city between
-the seven mountains — from seeded value noise, so the skyline is identical on
-every visit. It picks its palette by measuring the ground's brightness (not by
-matching a hex string, which broke silently when the token changed), so it
-follows the theme
-switch; it pauses when the hero scrolls out of view or the tab is hidden, and it
-draws one still frame under `prefers-reduced-motion`. It is decoration: the
-canvas is `aria-hidden` and the page is complete without it.
+**The opening field** was `hero.js`'s seven drawn ridges until v12; it is now
+the live scene described at the top of this file.
 
 **The ridges interfere; they do not scroll.** Each layer is the sum of two
 profiles at different spatial frequencies drifting in opposite directions
@@ -265,32 +264,17 @@ on the site. It was caught by measuring the rendered colour of the name in a
 screenshot (62 where `--ink` is 10) rather than by looking at it, which is worth
 remembering: a fade mid-flight and a contrast bug are indistinguishable by eye.
 
-**Controls that need the script stay hidden until it runs.** `.track-nav` is
-`display: none` by default and only shown under `[data-enhanced]`. Without
-`main.js` the counter would read "1 / 1" (its markup placeholder) beside two
-buttons that do nothing — worse than no controls, since the row still scrolls
-by touch and trackpad. The same rule is why the panels are open by default:
-the enhancement collapses, it never reveals.
+**The home page is five beats.** The opening scene, the three languages, the
+work index, the figures (four measured numbers about the scene, each explained
+in the colophon), and the closing field with the address. The introduction
+comes before the work: a visitor who has just read who this is should find the
+work under that sentence, and the last line of each introduction, "Du kan se
+det jeg har bygget nedenfor", points at it.
 
-**The home page is four beats and nothing else.** The opening field, the three
-languages, two doors, and a closing field with the address on it. The
-introduction comes *before* the doors: a visitor who has just read who this is
-should find the work under that sentence rather than scroll back up for the
-person after seeing the projects, and the last line of each introduction — "Du
-kan se det jeg har bygget nedenfor" — points at them. Both sections carried
-their own vertical air, so `#tongues + .doors` drops the doors' top padding;
-without it the two paddings stack into an empty field. What
-used to sit between them — an about grid, a three-part method essay, a column
-of contact rows — was the same shape repeated six times down the page: mono
-label, hairline, block. That repetition is both what makes a page read as
-generated and what buries the one thing a visitor came to find. It is all in
-git history if any of it is wanted back.
-
-**The page ends where it began.** `.field` is the same ridge canvas as the
-hero, flipped, with the address set larger than anything except the name.
-`hero.js` therefore runs per canvas rather than once — the profiles are shared,
-but the backing store and gradients belong to each field, and a field only
-animates while it is on screen, so the two never both run.
+**The page ends where it began.** The closing field's skyline is the ridge
+line seen from the opening scene's camera, traced through the same terrain by
+the bake (`assets/bergen/skyline.svg`) and used as a CSS mask, so it takes the
+theme's colours.
 
 **Testing caveat, learned four times over.** Headless Chromium with
 `--virtual-time-budget` freezes CSS transitions, CSS animations and

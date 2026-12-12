@@ -1,0 +1,504 @@
+/* Bergen, now. The opening field of alexanderfomin.no.
+
+   start(canvas, options) loads the baked terrain and stars, asks MET Norway
+   and NOAA for the conditions, and draws the city at this instant until the
+   field leaves the screen. Everything it knows it also reports through
+   options.onState, so the page can print what it is showing, and the summit
+   positions through options.onLabels.
+
+   It is decoration with a claim attached: the canvas is aria-hidden, the page
+   reads the same without it, and a browser without WebGL2 or with reduced
+   motion gets a still frame or the poster image. */
+
+import * as A from "./astro.js";
+import * as W from "./weather.js";
+import { Renderer } from "./renderer.js";
+
+const D2R = Math.PI / 180;
+const LAT = 60.3913, LON = 5.3221;
+
+/* Where the camera stands: on Byfjorden, off the end of Nordnes, looking
+   south-east into the bowl between the mountains. Grid metres from the
+   centre of the baked square; heading is grid azimuth. */
+export const CAMERAS = {
+  fjord: { x: -1705, z: -1861, y: 22, heading: 140, pitch: 3.2, fov: 62, mesh: [720, 640] },
+};
+
+/* ------------------------------------------------------------------ data */
+
+async function bytes(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + " " + r.status);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  /* gzip by magic number: if the host already undid our gzip with its own
+     content-encoding, the bytes arrive raw and are used as they are. */
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  return buf;
+}
+
+export async function load(base) {
+  const [scene, terrain, stars, buildings] = await Promise.all([
+    fetch(base + "scene.json").then((r) => r.json()),
+    bytes(base + "terrain.bin"),
+    bytes(base + "stars.bin"),
+    bytes(base + "buildings.bin"),
+  ]);
+  const g = scene.grid, n = g.w * g.h;
+  const vlen = new DataView(terrain.buffer, terrain.byteOffset, 4).getUint32(0, true);
+  const res = new Int32Array(n);
+  for (let i = 0, o = 4; i < n; i++) {
+    let v = 0, shift = 0, b;
+    do { b = terrain[o++]; v |= (b & 127) << shift; shift += 7; } while (b & 128);
+    res[i] = (v >>> 1) ^ -(v & 1);
+  }
+  const lights = terrain.subarray(4 + vlen, 4 + vlen + n);
+  const canopy = terrain.subarray(4 + vlen + n, 4 + vlen + 2 * n);
+  /* Undo the 2D predictor: v = p + left + up - upleft. */
+  const v = new Int32Array(n);
+  for (let r = 0; r < g.h; r++) {
+    const o = r * g.w;
+    for (let c = 0; c < g.w; c++) {
+      const i = o + c;
+      const left = c ? v[i - 1] : 0, up = r ? v[i - g.w] : 0, ul = r && c ? v[i - g.w - 1] : 0;
+      v[i] = res[i] + left + up - ul;
+    }
+  }
+  /* The surface the eye sees is the ground plus whatever stands on it: the
+     laser scan's treetops and roofs. */
+  const heights = new Float32Array(n);
+  for (let i = 0; i < n; i++) heights[i] = v[i] * g.quant + g.offset + canopy[i] * 0.5;
+
+  const count = stars.length / 6;
+  const dv = new DataView(stars.buffer, stars.byteOffset, stars.byteLength);
+  const st = new Float32Array(count * 5);
+  for (let i = 0; i < count; i++) {
+    const ra = dv.getUint16(i * 6, true) / 65535 * 2 * Math.PI;
+    const de = dv.getInt16(i * 6 + 2, true) / 32767 * Math.PI / 2;
+    st[i * 5] = Math.cos(de) * Math.cos(ra);
+    st[i * 5 + 1] = Math.cos(de) * Math.sin(ra);
+    st[i * 5 + 2] = Math.sin(de);
+    st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
+    st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
+  }
+  return { ...scene, heights, lights, canopy, stars: st, buildings: buildingMesh(buildings, scene.camera) };
+}
+
+/* Outlines to triangles: four vertices per wall so each wall keeps its own
+   flat normal, and the roof filled by ear clipping. Interleaved as
+   position, normal, (along the wall, up the wall, building id). */
+function buildingMesh(buf, cam) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const verts = [], idx = [], wins = [];
+  let o = 0, id = 0;
+  while (o < buf.length) {
+    const n = dv.getUint8(o);
+    let x = dv.getInt16(o + 1, true), z = dv.getInt16(o + 3, true);
+    const foot = dv.getInt16(o + 5, true) / 4, height = dv.getUint16(o + 7, true) / 4;
+    o += 9;
+    const ring = [[x, z]];
+    for (let i = 1; i < n; i++) {
+      x += dv.getInt8(o); z += dv.getInt8(o + 1); o += 2;
+      ring.push([x, z]);
+    }
+    id++;
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
+      area += x0 * z1 - x1 * z0;
+    }
+    if (area < 0) ring.reverse();
+    const top = foot + height, bottom = foot - 4;
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
+      const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
+      const nx = dz / len, nz = -dx / len;
+      const b = verts.length / 9;
+      verts.push(x0, bottom, z0, nx, 0, nz, along, -4, id,
+                 x1, bottom, z1, nx, 0, nz, along + len, -4, id,
+                 x1, top, z1, nx, 0, nz, along + len, height, id,
+                 x0, top, z0, nx, 0, nz, along, height, id);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      /* One point per window, on the same 2.7 m by 3 m grid the wall shader
+         draws, so near and far agree on where the windows are. */
+      /* A wall the camera can never see from its spot needs no windows. */
+      const facing = nx * (cam.x - (x0 + x1) / 2) + nz * (cam.z - (z0 + z1) / 2);
+      const per = facing > 0 ? Math.floor(len / 2.7) : 0, floors = Math.floor((height - 0.6) / 3);
+      for (let k = 0; k < floors; k++)
+        for (let j = 0; j < per; j++) {
+          const u = (j + 0.5) * 2.7 / len;
+          const cell = Math.floor((along + (j + 0.5) * 2.7) / 2.7);
+          wins.push(x0 + dx * u + nx * 0.15, foot + k * 3 + 0.6 + 1.6, z0 + dz * u + nz * 0.15, nx, nz, id * 1.37 + cell * 0.013 + k * 0.071);
+        }
+      along += len;
+    }
+    const b = verts.length / 9;
+    for (const [rx, rz] of ring) verts.push(rx, top, rz, 0, 1, 0, 0, height, id);
+    for (const t of earclip(ring)) idx.push(b + t);
+  }
+  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), count: id, windows: new Float32Array(wins) };
+}
+
+/* Ear clipping for a simple counter-clockwise polygon. O(n^2), and the
+   polygons here have a dozen corners. */
+function earclip(ring) {
+  const n = ring.length, out = [];
+  const V = [...Array(n).keys()];
+  const cross = (a, b, c) => (ring[b][0] - ring[a][0]) * (ring[c][1] - ring[a][1]) - (ring[b][1] - ring[a][1]) * (ring[c][0] - ring[a][0]);
+  const inside = (p, a, b, c) => cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
+  let guard = 0;
+  while (V.length > 3 && guard++ < n * n) {
+    let clipped = false;
+    for (let i = 0; i < V.length; i++) {
+      const a = V[(i + V.length - 1) % V.length], b = V[i], c = V[(i + 1) % V.length];
+      if (cross(a, b, c) <= 0) continue;
+      let ear = true;
+      for (const p of V) if (p !== a && p !== b && p !== c && inside(p, a, b, c)) { ear = false; break; }
+      if (!ear) continue;
+      out.push(a, b, c);
+      V.splice(i, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) break;
+  }
+  if (V.length === 3) out.push(V[0], V[1], V[2]);
+  return out;
+}
+
+/* --------------------------------------------------------------- matrices */
+
+function perspective(fovY, aspect, near, far) {
+  const f = 1 / Math.tan(fovY / 2), nf = 1 / (near - far);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+}
+
+function lookDir(eye, d) {
+  const up = [0, 1, 0];
+  const zx = -d[0], zy = -d[1], zz = -d[2];
+  let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+  const xl = Math.hypot(xx, xy, xz); xx /= xl; xy /= xl; xz /= xl;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+    -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+    -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+    -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1];
+}
+
+function mul4(a, b) {
+  const o = new Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++)
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return o;
+}
+
+function invert4(m) {
+  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10;
+  const b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30;
+  const b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06);
+  return [
+    (a11 * b11 - a12 * b10 + a13 * b09) * det, (a02 * b10 - a01 * b11 - a03 * b09) * det,
+    (a31 * b05 - a32 * b04 + a33 * b03) * det, (a22 * b04 - a21 * b05 - a23 * b03) * det,
+    (a12 * b08 - a10 * b11 - a13 * b07) * det, (a00 * b11 - a02 * b08 + a03 * b07) * det,
+    (a32 * b02 - a30 * b05 - a33 * b01) * det, (a20 * b05 - a22 * b02 + a23 * b01) * det,
+    (a10 * b10 - a11 * b08 + a13 * b06) * det, (a01 * b08 - a00 * b10 - a03 * b06) * det,
+    (a30 * b04 - a31 * b02 + a33 * b00) * det, (a21 * b02 - a20 * b04 - a23 * b00) * det,
+    (a11 * b07 - a10 * b09 - a12 * b06) * det, (a00 * b09 - a01 * b07 + a02 * b06) * det,
+    (a31 * b01 - a30 * b03 - a32 * b00) * det, (a20 * b03 - a21 * b01 + a22 * b00) * det,
+  ];
+}
+
+const t3 = A.transpose3;
+
+/* ------------------------------------------------------------------ light */
+
+/* Sunlight that reaches the ground, by integrating the same atmosphere the
+   sky table uses along the sun's ray. */
+function transmittance(altDeg, mie, h0 = 20) {
+  const Re = 6360e3, Ra = 6420e3, a = altDeg * D2R;
+  const dx = Math.cos(a), dy = Math.sin(a);
+  const py = Re + h0;
+  const b = py * dy, cg = py * py - Re * Re, disc = b * b - cg;
+  if (disc > 0 && -b - Math.sqrt(disc) > 0) return [0, 0, 0];
+  const L = -b + Math.sqrt(b * b - (py * py - Ra * Ra));
+  let r = 0, m = 0, o = 0;
+  const N = 48;
+  for (let i = 0; i < N; i++) {
+    const s = L * (i + 0.5) / N;
+    const x = dx * s, y = py + dy * s;
+    const h = Math.hypot(x, y) - Re;
+    r += Math.exp(-h / 8000); m += Math.exp(-h / 1200); o += Math.max(0, 1 - Math.abs(h - 25000) / 15000);
+  }
+  const ds = L / N;
+  r *= ds; m *= ds; o *= ds;
+  const bR = [5.802e-6, 13.558e-6, 33.1e-6], bO = [0.65e-6, 1.881e-6, 0.085e-6];
+  return bR.map((v, i) => Math.exp(-(v * r + mie * 1.11 * m + bO[i] * o)));
+}
+
+/* How bright the scene is, as a function of where the sun is: the eye's
+   adaptation, in log10 units. Tuned by looking, against photographs of
+   Bergen at each light. */
+const EXPOSURE = [[12, 0.0], [4, 0.15], [0, 0.6], [-3, 1.25], [-6, 2.0], [-9, 2.75], [-12, 3.3], [-18, 3.75]];
+function exposureFor(alt) {
+  if (alt >= EXPOSURE[0][0]) return EXPOSURE[0][1];
+  for (let i = 1; i < EXPOSURE.length; i++) {
+    const [a1, v1] = EXPOSURE[i - 1], [a2, v2] = EXPOSURE[i];
+    if (alt >= a2) return v2 + (v1 - v2) * (alt - a2) / (a1 - a2);
+  }
+  return EXPOSURE[EXPOSURE.length - 1][1];
+}
+
+/* How many windows are lit, by the hour in Bergen: most in the evening,
+   few at four in the morning. A curve, not a measurement. */
+function litShare(ms) {
+  const hour = (new Date(ms).getUTCHours() + 1 + new Date(ms).getUTCMinutes() / 60) % 24;
+  const H = [0.32, 0.22, 0.14, 0.1, 0.09, 0.12, 0.24, 0.36, 0.3, 0.2, 0.18, 0.18,
+             0.18, 0.18, 0.2, 0.28, 0.42, 0.52, 0.56, 0.56, 0.54, 0.5, 0.45, 0.38];
+  const i = Math.floor(hour), f = hour - i;
+  return H[i] * (1 - f) + H[(i + 1) % 24] * f;
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/* ------------------------------------------------------------------ start */
+
+export async function start(canvas, opts = {}) {
+  const base = opts.base || "assets/bergen/";
+  const reduced = !!opts.still;
+  const data = await load(base);
+  /* The bake chose the camera (it had to, to know what can be seen); the
+     page may nudge it, never move it far, or it looks past the data. */
+  const cam0 = { ...CAMERAS.fjord, ...data.camera, ...(opts.camera || {}) };
+  data.camera = cam0;
+  const R = new Renderer(canvas, data);
+  const north = data.north;
+
+  /* ENU (true) to world (UTM grid, -z north). */
+  const tn = north * D2R;
+  const WN = [Math.cos(tn), Math.sin(tn), 0, 0, 0, 1, Math.sin(tn), -Math.cos(tn), 0];
+  const toWorld = (alt, az) => {
+    const a = alt * D2R, z = az * D2R;
+    const e = Math.sin(z) * Math.cos(a), n = Math.cos(z) * Math.cos(a), u = Math.sin(a);
+    return [WN[0] * e + WN[1] * n, u, WN[6] * e + WN[7] * n];
+  };
+
+  let wx = null, kpNow = 0;
+  const conditions = { status: "loading", wx: null, kp: null };
+  const refreshWeather = async () => {
+    try {
+      const f = await W.weather();
+      wx = W.conditionsAt(f, now());
+      conditions.wx = wx;
+      conditions.status = wx ? "ok" : "stale";
+    } catch (e) {
+      conditions.status = "failed";
+    }
+    try { const k = await W.kp(); kpNow = k.kp; conditions.kp = k; } catch (e) { /* aurora stays off */ }
+  };
+  const override = opts.weather || null;
+  const now = opts.now || (() => Date.now());
+
+  const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5) };
+  const start0 = performance.now();
+
+  function frameParams(tSec) {
+    const ms = now();
+    const s = A.sun(ms, LAT, LON), m = A.moon(ms, LAT, LON);
+    const c = override || wx || { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
+    const mie = 3.996e-6 * (1 + 2.5 * Math.pow(c.humidity, 6) + 5 * c.fog);
+    const sunT = transmittance(s.apparent, mie);
+    const moonT = transmittance(m.apparent, mie);
+    /* Allen's phase law: a half moon is not half as bright as a full one,
+       it is about a tenth. */
+    const phaseAngle = Math.acos(2 * m.fraction - 1) / D2R;
+    const moonE = 2.5e-6 * Math.pow(10, -0.4 * (0.026 * phaseAngle + 4e-9 * Math.pow(phaseAngle, 4)));
+    const sunDir = toWorld(s.apparent, s.az);
+    const moonDir = toWorld(m.apparent, m.az);
+    const keyMoon = s.apparent < -3 && m.apparent > 0;
+    const night = smooth(-2, -12, s.apparent);
+
+    /* Camera: a slow breathing drift, the pointer, and the scroll. */
+    const drift = reduced ? 0 : tSec;
+    state.pointerS[0] += (state.pointer[0] - state.pointerS[0]) * 0.04;
+    state.pointerS[1] += (state.pointer[1] - state.pointerS[1]) * 0.04;
+    const heading = (cam0.heading + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
+    const pitch = (cam0.pitch + Math.sin(drift * 0.017) * 0.3 - state.pointerS[1] * 0.8 - state.scroll * 2.5) * D2R;
+    const eye = [cam0.x + Math.sin(drift * 0.013) * 40, cam0.y + state.scroll * 60 + Math.sin(drift * 0.03) * 1.5, cam0.z + Math.cos(drift * 0.011) * 30];
+    const dir = [Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), -Math.cos(heading) * Math.cos(pitch)];
+    const [w, h] = R.size;
+    const aspect = w / h;
+    /* Keep the horizontal view at least as wide as the bowl on a desktop, and
+       on a phone let the vertical view widen instead of cropping the peaks. */
+    /* cam0.fov is the horizontal view on a landscape screen. A portrait
+       screen keeps a sane vertical view and loses the edges instead: the
+       middle of the bowl, Ulriken and Fløyen, stays in frame. */
+    const fovY = Math.min(2 * Math.atan(Math.tan(cam0.fov * D2R / 2) / aspect), 64 * D2R);
+    /* The terrain fan only needs to cover what this screen can see, plus
+       the drift and the pointer's reach. */
+    R.setSpan(2 * Math.atan(Math.tan(fovY / 2) * aspect) / D2R + 16);
+    const proj = perspective(fovY, aspect, 4, 60000);
+    const view = lookDir(eye, dir);
+    const vp = mul4(proj, view);
+
+    const M = A.starMatrix(ms, LAT, LON);
+    const starW = A.mul3(WN, M);
+    const gal = A.mul3(A.GALACTIC, A.mul3(t3(M), t3(WN)));
+
+    const windTo = (c.windFrom + 180 + north) * D2R;
+    /* The eye adapts: exposure goes toward what puts the frame's average at a
+       target that is mid-grey by day and much darker by night (a night that
+       is rendered as grey is not a night). The old curve is the prior and the
+       fence: adaptation may move a stop and a half either side of it. */
+    const prior = exposureFor(s.apparent);
+    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent));
+    const fence = 0.8 - 0.45 * night;
+    const rate = state.exT == null ? 1 : Math.min(1, Math.max(0, tSec - state.exT) * 1.5);
+    state.exT = tSec;
+    return {
+      ms, sun: s, moon: m, conditions: c,
+      sunDir, moonDir,
+      sunCol: sunT.map((v) => v * 20),
+      moonCol: moonT.map((v) => v * 20 * moonE),
+      moonTr: moonT,
+      moonE,
+      keyDir: keyMoon ? moonDir : sunDir, keyMoon,
+      cam: eye, vp, invVP: invert4(vp), proj, view,
+      starMat: t3(starW), gal: t3(gal), starsOn: true,
+      wx: [c.cloud, c.cloudLow, c.fog, c.rain],
+      wx2: [c.temperature, windTo, c.wind, c.humidity],
+      mie, kp: opts.kp ?? kpNow, night,
+      /* Snow lies above roughly where it would be falling as snow, and in
+         Bergen almost never down by the water. A guess, and not claimed. */
+      snowLine: Math.max(430, c.temperature / 0.0065 + 160),
+      /* Adapted on the GPU (renderer.measure); this is a manual nudge. */
+      exposure: opts.exposure || 1,
+      exPrior: prior, exKey: key, exFence: fence, exRate: rate,
+      debug: opts.debug || 0,
+      pxAngle: fovY / h,
+      lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
+      winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)),
+      time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
+    };
+  }
+
+  /* ------------------------------------------------------------- labels */
+
+  function labels(f) {
+    if (!opts.onLabels) return;
+    const g = data.grid, H = data.heights;
+    const heightAt = (x, z) => {
+      const c = (x + g.w * g.res / 2) / g.res - 0.5, r = (z + g.h * g.res / 2) / g.res - 0.5;
+      const c0 = Math.max(0, Math.min(g.w - 2, Math.floor(c))), r0 = Math.max(0, Math.min(g.h - 2, Math.floor(r)));
+      const fx = Math.min(1, Math.max(0, c - c0)), fy = Math.min(1, Math.max(0, r - r0));
+      const i = r0 * g.w + c0;
+      return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fy) + (H[i + g.w] * (1 - fx) + H[i + g.w + 1] * fx) * fy;
+    };
+    const out = [];
+    for (const s of data.summits) {
+      const d = Math.hypot(s.x - f.cam[0], s.z - f.cam[2]);
+      const drop = d * d / (2 * 6371e3 / 0.87);
+      const p = [s.x, s.grid - drop, s.z, 1];
+      const v = f.vp;
+      const cx = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12];
+      const cy = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13];
+      const cw = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15];
+      if (cw <= 0) continue;
+      const x = (cx / cw * 0.5 + 0.5), y = (1 - (cy / cw * 0.5 + 0.5));
+      if (x < 0.02 || x > 0.98 || y < 0 || y > 1) continue;
+      /* Is the summit hidden behind a nearer ridge? March the sight line. */
+      let hidden = false;
+      for (let k = 1; k < 120; k++) {
+        const t = k / 120;
+        if (t > 0.97) break;
+        const qx = f.cam[0] + (s.x - f.cam[0]) * t, qz = f.cam[2] + (s.z - f.cam[2]) * t;
+        const qy = f.cam[1] + (p[1] - f.cam[1]) * t;
+        const dd = d * t;
+        if (heightAt(qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
+      }
+      out.push({ name: s.name, ele: s.ele, grid: s.grid, x, y, hidden, dist: d });
+    }
+    opts.onLabels(out);
+  }
+
+  /* --------------------------------------------------------------- loop */
+
+  let raf = 0, lastT = 0, frames = 0, acc = 0, lastScaleChange = 0, lastLabels = 0, first = true;
+  function size() {
+    const w = Math.max(2, Math.round(canvas.clientWidth * state.scale));
+    const h = Math.max(2, Math.round(canvas.clientHeight * state.scale));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    R.resize(w, h);
+  }
+
+  function tick(t) {
+    raf = 0;
+    if (!state.running) return;
+    const dt = lastT ? t - lastT : 16.7;
+    lastT = t;
+    size();
+    const f = frameParams((t - start0) / 1000);
+    f.force = first;
+    R.render(f);
+    if (first) { first = false; opts.onFirstFrame && opts.onFirstFrame(); }
+    if (t - lastLabels > 400) { labels(f); lastLabels = t; opts.onState && opts.onState(stateFor(f)); }
+
+    /* Hold the frame rate by moving the resolution, not by dropping
+       frames: the GPU this lands on is unknown. */
+    if (!opts.scale) {
+      acc += dt; frames++;
+      if (frames >= 30) {
+        const avg = acc / frames; acc = 0; frames = 0;
+        if (t - lastScaleChange > 1200) {
+          const cap = Math.min(window.devicePixelRatio || 1, 2);
+          if (avg > 21 && state.scale > 0.45) { state.scale *= 0.82; lastScaleChange = t; }
+          else if (avg < 17.5 && state.scale < cap) { state.scale = Math.min(cap, state.scale * 1.06); lastScaleChange = t; }
+        }
+      }
+    }
+    if (!reduced) raf = requestAnimationFrame(tick);
+  }
+
+  function stateFor(f) {
+    return { ms: f.ms, sun: f.sun, moon: f.moon, conditions, kp: conditions.kp, scale: state.scale,
+             fps: null, renderer: R };
+  }
+
+  const api = {
+    play() { if (state.running) return; state.running = true; lastT = 0; raf = requestAnimationFrame(tick); },
+    pause() { state.running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
+    redraw() { first = true; if (!raf) { state.running = true; raf = requestAnimationFrame(tick); } },
+    pointer(x, y) { state.pointer = [x, y]; },
+    scroll(p) { state.scroll = p; },
+    get scale() { return state.scale; },
+    /* Render n frames back to back and wait for the GPU each time: the cost
+       of a frame, not the refresh rate. For the colophon's numbers. */
+    bench(n = 60, scale, skip = 0) {
+      if (scale) state.scale = scale;
+      size();
+      const gl = R.gl, px = new Uint8Array(4), times = [];
+      for (let i = 0; i < n; i++) {
+        const t0 = performance.now();
+        const f = frameParams((t0 - start0) / 1000);
+        f.skip = skip;
+        R.render(f);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      return { w: canvas.width, h: canvas.height, median: times[n >> 1], p90: times[Math.floor(n * 0.9)] };
+    },
+    renderer: R, data,
+  };
+
+  await Promise.race([refreshWeather(), new Promise((r) => setTimeout(r, opts.weatherWait ?? 1500))]);
+  setInterval(refreshWeather, 10 * 60000);
+  api.play();
+  return api;
+}
