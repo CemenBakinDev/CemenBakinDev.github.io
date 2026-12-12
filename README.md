@@ -26,7 +26,9 @@ bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   decorations a moment gets, and the firework schedule),
                   shaders.js, renderer.js (WebGL2 passes), scene.js (loads
                   the bake, the camera, the clock, the frame loop, adaptive
-                  resolution)
+                  resolution, and a frame a minute on a device too slow for
+                  it), gl.js (the one context, and whether it is drawn in
+                  software, which keeps the still behind a button)
 assets/           screenshots as webp, the favicon, share.jpg
 assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
                   scene.json, skyline.svg, the two poster stills, and

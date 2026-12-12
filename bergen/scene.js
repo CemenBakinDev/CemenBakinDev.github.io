@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=19";
-import * as W from "./weather.js?v=19";
-import * as C from "./calendar.js?v=19";
-import { Renderer, FW_MAX } from "./renderer.js?v=19";
+import * as A from "./astro.js?v=20";
+import * as W from "./weather.js?v=20";
+import * as C from "./calendar.js?v=20";
+import { Renderer, FW_MAX } from "./renderer.js?v=20";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -84,17 +84,22 @@ export async function load(base) {
     st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
-  return { ...scene, heights, lights, canopy, stars: st, buildings: buildingMesh(buildings, scene.camera) };
+  return { ...scene, heights, lights, canopy, stars: st, buildings: await buildingMesh(buildings, scene.camera) };
 }
+
+/* Long loops at startup stop every 30 ms and let the page answer input. */
+const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 /* Outlines to triangles: four vertices per wall so each wall keeps its own
    flat normal, and the roof filled by ear clipping. Interleaved as
    position, normal, (along the wall, up the wall, building id). */
-function buildingMesh(buf, cam) {
+async function buildingMesh(buf, cam) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const verts = [], idx = [], wins = [], sites = [];
-  let o = 0, id = 0;
+  let o = 0, id = 0, t0 = performance.now();
+  await breathe();
   while (o < buf.length) {
+    if (performance.now() - t0 > 30) { await breathe(); t0 = performance.now(); }
     const n = dv.getUint8(o);
     let x = dv.getInt16(o + 1, true), z = dv.getInt16(o + 3, true);
     const foot = dv.getInt16(o + 5, true) / 4, height = dv.getUint16(o + 7, true) / 4;
@@ -443,7 +448,7 @@ export async function start(canvas, opts = {}) {
      page may nudge it, never move it far, or it looks past the data. */
   const cam0 = { ...CAMERAS.fjord, ...data.camera, ...(opts.camera || {}) };
   data.camera = cam0;
-  const R = new Renderer(canvas, data);
+  const R = await new Renderer(canvas, data).init();
   const north = data.north;
 
   /* The calendar. Its file loads only once a month needs it; the rockets

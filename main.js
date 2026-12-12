@@ -150,14 +150,18 @@
         if (b) b.classList.remove("is-open");
       };
 
-      var openBio = function (btn) {
+      var openBio = function (btn, arriving) {
         var b = document.getElementById(btn.getAttribute("aria-controls"));
         if (!b) return;
         lines.forEach(shutBio);
         btn.setAttribute("aria-expanded", "true");
-        /* restart the stagger even when the same panel is reopened */
-        b.classList.remove("is-open");
-        void b.offsetWidth;
+        /* restart the stagger even when the same panel is reopened (not on
+           arrival, where it would force a layout of the whole page before
+           the browser's own first one) */
+        if (!arriving) {
+          b.classList.remove("is-open");
+          void b.offsetWidth;
+        }
         b.classList.add("is-open");
       };
 
@@ -174,7 +178,7 @@
       var first = lines.filter(function (b) {
         return b.getAttribute("lang") === "nb";
       })[0] || lines[0];
-      if (first) openBio(first);
+      if (first) openBio(first, true);
 
       tongues.addEventListener("keydown", function (e) {
         if (e.key !== "Escape") return;

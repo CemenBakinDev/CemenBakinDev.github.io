@@ -13,6 +13,8 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
+import { context } from "./bergen/gl.js?v=20";
+
 const hero = document.querySelector(".hero");
 const canvas = hero && hero.querySelector("canvas.live");
 const peaksEl = hero && hero.querySelector(".peaks");
@@ -290,32 +292,12 @@ function timeControl(api) {
 
 /* -------------------------------------------------------------- start */
 
-/* Ask a throwaway canvas, so the real one keeps the context attributes the
-   renderer wants, and so a browser without WebGL2 never downloads the
-   megabyte of terrain it cannot draw. */
-function capable() {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const ok = !!(gl && gl.getExtension("EXT_color_buffer_float"));
-    let name = gl ? String(gl.getParameter(gl.RENDERER)) : "";
-    /* Firefox names the real renderer here; Chrome and Safari say "WebKit
-       WebGL" and keep it behind the debug extension (asked only then, as
-       Firefox warns about the extension). */
-    if (/^WebKit/.test(name)) {
-      const d = gl.getExtension("WEBGL_debug_renderer_info");
-      if (d) name = String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL));
-    }
-    gl && gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return { ok, soft: /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i.test(name), name };
-  } catch (e) { return { ok: false }; }
-}
-
 async function go(gl) {
   if (!gl.ok) { hero.classList.add("is-still"); return; }
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=19");
+    const { start } = await import("./bergen/scene.js?v=20");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -387,11 +369,14 @@ if (hero && canvas) {
     }
     hero.classList.add("is-still");
   };
-  if (saveData) offer(capable());
+  if (saveData) {
+    const gl = context(canvas);
+    if (gl.ok) offer(gl); else hero.classList.add("is-still");
+  }
   else {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
     const begin = () => {
-      const gl = capable();
+      const gl = context(canvas);
       if (gl.ok && gl.soft) {
         console.info("Bergen stays a still frame until asked: WebGL is drawn in software here (" + gl.name + ").");
         offer(gl);

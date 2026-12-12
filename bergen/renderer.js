@@ -12,7 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=19";
+import * as S from "./shaders.js?v=20";
+import { ATTRS } from "./gl.js?v=20";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -21,10 +22,7 @@ export const FW_MAX = 128, FW_SPARKS = 160, FW_TRAIL = 4;
 
 export class Renderer {
   constructor(canvas, data) {
-    const gl = canvas.getContext("webgl2", {
-      antialias: false, alpha: false, depth: false, stencil: false,
-      premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: "high-performance",
-    });
+    const gl = canvas.getContext("webgl2", ATTRS);
     if (!gl) throw new Error("no webgl2");
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("no float render targets");
     this.floatLinear = !!gl.getExtension("OES_texture_float_linear");
@@ -59,16 +57,27 @@ export class Renderer {
     };
 
     this.vaoEmpty = gl.createVertexArray();
-    this.textures();
-    this.meshes();
-    this.bakeNormals();
-    this.fireworksBuffer();
-    this.planetBuffer();
     this.decorMesh = null;
     this.flagMesh = null;
     this.size = [0, 0];
     this.lastLUT = null;
     this.lastShadow = null;
+  }
+
+  /* The rest of the setup, in pieces with a breath between them, so a tap
+     or a scroll while the scene loads is answered within a frame or two
+     instead of waiting for all of it. */
+  async init() {
+    const breathe = () => new Promise((r) => setTimeout(r, 0));
+    await breathe();
+    this.textures();
+    await breathe();
+    this.meshes();
+    await breathe();
+    this.bakeNormals();
+    this.fireworksBuffer();
+    this.planetBuffer();
+    return this;
   }
 
   /* ---------------------------------------------------------------- setup */
@@ -198,13 +207,19 @@ export class Renderer {
       const N = 256, hgt = new Float32Array(N * N);
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      /* sin(X + Y) = sin X cos Y + cos X sin Y: one row and one column of
+         sines per wave instead of a sine per texel, 4x faster and the same
+         bytes (checked against the per-texel sum). */
+      const sx = new Float64Array(N), cx = new Float64Array(N);
       for (let k = 0; k < 90; k++) {
         const kx = Math.round((rnd() - 0.5) * 2 * (2 + k * 0.35)), ky = Math.round((rnd() - 0.5) * 2 * (2 + k * 0.35));
         if (!kx && !ky) continue;
         const amp = 1 / Math.pow(Math.hypot(kx, ky), 1.6), ph = rnd() * 6.283;
-        for (let y = 0; y < N; y++)
-          for (let x = 0; x < N; x++)
-            hgt[y * N + x] += amp * Math.sin(6.283 * (kx * x + ky * y) / N + ph);
+        for (let x = 0; x < N; x++) { const a = 6.283 * kx * x / N; sx[x] = Math.sin(a); cx[x] = Math.cos(a); }
+        for (let y = 0; y < N; y++) {
+          const b = 6.283 * ky * y / N + ph, cs = amp * Math.cos(b), sn = amp * Math.sin(b), row = y * N;
+          for (let x = 0; x < N; x++) hgt[row + x] += sx[x] * cs + cx[x] * sn;
+        }
       }
       const px = new Uint8Array(N * N * 4);
       let max = 0;
@@ -307,13 +322,14 @@ export class Renderer {
         }
       }
       const grid = (step) => {
-        const out = [];
+        const out = new Uint32Array(Math.floor((R - 1) / step) * Math.floor((A - 1) / step) * 6);
+        let k = 0;
         for (let j = 0; j + step < R; j += step)
           for (let i = 0; i + step < A; i += step) {
             const a = j * A + i, b = a + step, cc = a + A * step, dd = cc + step;
-            out.push(a, cc, b, b, cc, dd);
+            out[k++] = a; out[k++] = cc; out[k++] = b; out[k++] = b; out[k++] = cc; out[k++] = dd;
           }
-        return new Uint32Array(out);
+        return out;
       };
       const vb = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, vb);
