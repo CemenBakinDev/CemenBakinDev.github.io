@@ -12,7 +12,7 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=13";
+import * as S from "./shaders.js?v=14";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -63,6 +63,7 @@ export class Renderer {
     this.meshes();
     this.bakeNormals();
     this.fireworksBuffer();
+    this.planetBuffer();
     this.decorMesh = null;
     this.flagMesh = null;
     this.size = [0, 0];
@@ -391,6 +392,23 @@ export class Renderer {
 
   /* One instance per rocket, rewritten each frame: burst point and age,
      colour and kind, launch height, speed, seed and rise time. */
+  /* The five planets, in the star field's layout (J2000 direction, V, B-V),
+     rewritten when they have moved. */
+  planetBuffer() {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, 5 * 20, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    this.planetMesh = { vao, vb, data: null };
+  }
+
   fireworksBuffer() {
     const gl = this.gl;
     const vao = gl.createVertexArray();
@@ -476,6 +494,13 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+
+    /* The planets, when they have moved. */
+    if (f.planets && f.planets !== this.planetMesh.data) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.planetMesh.vb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.planets);
+      this.planetMesh.data = f.planets;
+    }
 
     /* This frame's rockets, for both the mirror and the world. */
     if (f.fw && f.fw.count) {
@@ -577,8 +602,15 @@ export class Renderer {
       gl.uniform1f(st.u.uTime, f.time);
       gl.uniform1f(st.u.uPx, f.px * (mirror ? 0.5 : 1));
       gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2]));
+      gl.uniform1f(st.u.uSteady, 0);
       gl.bindVertexArray(this.starMesh.vao);
       gl.drawArrays(gl.POINTS, 0, this.starMesh.count);
+      /* The planets: a disc, not a point, so they hardly twinkle. */
+      if (this.planetMesh.data) {
+        gl.uniform1f(st.u.uSteady, 1);
+        gl.bindVertexArray(this.planetMesh.vao);
+        gl.drawArrays(gl.POINTS, 0, 5);
+      }
       gl.disable(gl.BLEND);
     }
     gl.depthMask(true);

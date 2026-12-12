@@ -364,6 +364,7 @@ uniform float uMirror;
 uniform float uTime;
 uniform float uPx;     /* device pixels per CSS pixel */
 uniform float uCloud;
+uniform float uSteady;   /* 1 for the planets */
 out vec3 vCol;
 out float vI;
 vec3 bvColor(float bv) {
@@ -378,7 +379,11 @@ void main() {
   /* Extinction: a star near the horizon looks through ~38 airmasses. */
   float airmass = 1.0 / (max(alt, 0.0) + 0.025 * exp(-11.0 * max(alt, 0.0)));
   float flux = pow(10.0, -0.4 * (aMag.x + 0.18 * airmass));
-  float tw = 1.0 + 0.35 * sin(uTime * (3.0 + fract(aMag.x * 91.7) * 7.0) + aMag.x * 40.0) * smoothstep(0.6, 0.0, alt);
+  /* Above magnitude -1 (Sirius) a planet is compressed the way the eye
+     compresses it: in linear light Venus would bloom wider than the moon. */
+  const float F0 = 2.5119;
+  if (uSteady > 0.5 && flux > F0) flux = F0 * (1.0 + log(flux / F0));
+  float tw = 1.0 + 0.35 * (1.0 - 0.85 * uSteady) * sin(uTime * (3.0 + fract(aMag.x * 91.7) * 7.0) + aMag.x * 40.0) * smoothstep(0.6, 0.0, alt);
   vI = flux * tw * 3.5e-3 * (1.0 - uCloud) * step(0.0, alt);
   vCol = bvColor(aMag.y);
   gl_Position = uVP * vec4(uCam + d * 1e4, 1.0);

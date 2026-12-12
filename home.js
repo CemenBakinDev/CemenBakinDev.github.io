@@ -95,6 +95,7 @@ function line(s, i) {
 /* ------------------------------------------------------------ summits */
 
 const marks = new Map();
+const PLANET_NB = { Mercury: "Merkur" };
 function placePeaks(list) {
   const w = hero.clientWidth;
   const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
@@ -111,12 +112,27 @@ function placePeaks(list) {
     let el = marks.get(p.name);
     if (!el) {
       el = document.createElement("span");
-      el.className = "peak";
-      el.innerHTML = `<b></b><i></i>`;
-      el.firstChild.textContent = p.name;
-      el.lastChild.textContent = num(p.ele, 0) + " m";
+      el.className = p.kind === "planet" ? "peak planet" : "peak";
+      if (p.kind === "planet") {
+        /* A planet: its name, and how long its light took to get here. */
+        el.innerHTML = `<b><span lang="nb"></span><span lang="en"></span></b><i><span lang="nb"></span><span lang="en"></span></i>`;
+        el.firstChild.firstChild.textContent = PLANET_NB[p.name] || p.name;
+        el.firstChild.lastChild.textContent = p.name;
+      } else {
+        el.innerHTML = `<b></b><i></i>`;
+        el.firstChild.textContent = p.name;
+        el.lastChild.textContent = num(p.ele, 0) + " m";
+      }
       peaksEl.appendChild(el);
       marks.set(p.name, el);
+    }
+    if (p.kind === "planet") {
+      const m = Math.round(p.lightMin);
+      if (el.dataset.lm !== String(m)) {
+        el.dataset.lm = String(m);
+        el.lastChild.firstChild.textContent = m + " lysminutter unna";
+        el.lastChild.lastChild.textContent = m + " light-minutes away";
+      }
     }
     const on = rows.has(p.name);
     el.classList.toggle("on", on);
@@ -246,7 +262,7 @@ async function go() {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=13");
+    const { start } = await import("./bergen/scene.js?v=14");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {

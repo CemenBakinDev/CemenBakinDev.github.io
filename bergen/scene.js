@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=13";
-import * as W from "./weather.js?v=13";
-import * as C from "./calendar.js?v=13";
-import { Renderer, FW_MAX } from "./renderer.js?v=13";
+import * as A from "./astro.js?v=14";
+import * as W from "./weather.js?v=14";
+import * as C from "./calendar.js?v=14";
+import { Renderer, FW_MAX } from "./renderer.js?v=14";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -511,6 +511,7 @@ export async function start(canvas, opts = {}) {
      forecast for a chosen moment within it, or, further off, an ordinary
      day for the month that the readout calls assumed. */
   const fcAt = { key: -1, fc: null, wx: null };
+  const sky = { key: -1, list: null, buf: null };
   const FALLBACK = { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
   function weatherAt(ms) {
     if (override) return [override, "override"];
@@ -574,6 +575,14 @@ export async function start(canvas, opts = {}) {
 
     const M = A.starMatrix(ms, LAT, LON);
     const starW = A.mul3(WN, M);
+    /* The planets move a pixel in hours; recompute every ten seconds. */
+    const pk = Math.floor(ms / 10000);
+    if (pk !== sky.key) {
+      sky.key = pk;
+      sky.list = A.planets(ms);
+      sky.buf = new Float32Array(25);
+      sky.list.forEach((q, i) => sky.buf.set([q.dir[0], q.dir[1], q.dir[2], q.mag, q.bv], i * 5));
+    }
     const gal = A.mul3(A.GALACTIC, A.mul3(t3(M), t3(WN)));
 
     const windTo = (c.windFrom + 180 + north) * D2R;
@@ -595,7 +604,7 @@ export async function start(canvas, opts = {}) {
       moonE,
       keyDir: keyMoon ? moonDir : sunDir, keyMoon,
       cam: eye, vp, invVP: invert4(vp), proj, view,
-      starMat: t3(starW), gal: t3(gal), starsOn: true,
+      starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
       wx: [c.cloud, c.cloudLow, c.fog, c.rain],
       wx2: [c.temperature, windTo, c.wind, c.humidity],
       mie, kp: opts.kp ?? kpNow, night,
@@ -641,6 +650,36 @@ export async function start(canvas, opts = {}) {
         if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
       }
       out.push({ name: s.name, ele: s.ele, grid: s.grid, x, y, hidden, dist: d });
+    }
+    /* A planet gets a label when you could see it there: above the hills,
+       the sky dark enough for its brightness, and not behind cloud. */
+    const sunAlt = f.sun.apparent, cover = Math.min(1, f.wx[0] * 1.1 + f.wx[2]);
+    for (const q of f.planetList || []) {
+      const W = f.starW, v = q.dir;
+      const d = [W[0] * v[0] + W[1] * v[1] + W[2] * v[2], W[3] * v[0] + W[4] * v[1] + W[5] * v[2], W[6] * v[0] + W[7] * v[1] + W[8] * v[2]];
+      const alt = Math.asin(d[1]) / D2R;
+      const airmass = 1 / (Math.max(d[1], 0) + 0.025 * Math.exp(-11 * Math.max(d[1], 0)));
+      const seen = q.mag + 0.18 * airmass;
+      /* Naked-eye limit against the twilight: magnitude 1 at the sun 6
+         degrees down, 6 in full night, -4 just after sunset. */
+      const limit = sunAlt > -2 ? -99 : Math.min(6, -4 + (-2 - sunAlt) * 1.25);
+      if (alt < 0.3 || seen > limit || cover > 0.75) continue;
+      const p = [f.cam[0] + d[0] * 2e4, f.cam[1] + d[1] * 2e4, f.cam[2] + d[2] * 2e4];
+      const vv = f.vp;
+      const cx = vv[0] * p[0] + vv[4] * p[1] + vv[8] * p[2] + vv[12];
+      const cy = vv[1] * p[0] + vv[5] * p[1] + vv[9] * p[2] + vv[13];
+      const cw = vv[3] * p[0] + vv[7] * p[1] + vv[11] * p[2] + vv[15];
+      if (cw <= 0) continue;
+      const x = cx / cw * 0.5 + 0.5, y = 1 - (cy / cw * 0.5 + 0.5);
+      if (x < 0.02 || x > 0.98 || y < 0 || y > 1) continue;
+      let hidden = false;
+      const half = data.grid.w * data.grid.res / 2;
+      for (let k = 1; k <= 160 && !hidden; k++) {
+        const t = 250 * k, qx = f.cam[0] + d[0] * t, qz = f.cam[2] + d[2] * t;
+        if (Math.abs(qx) > half || Math.abs(qz) > half) break;
+        if (heightAt(data, qx, qz) - t * t / (2 * 6371e3 / 0.87) > f.cam[1] + d[1] * t) hidden = true;
+      }
+      out.push({ name: q.name, kind: "planet", x, y, hidden, mag: q.mag, lightMin: q.dist * 8.316746 });
     }
     opts.onLabels(out);
   }

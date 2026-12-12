@@ -19,7 +19,7 @@ main.js           language memory, theme memory, the bar, the introductions
 home.js           starts the opening scene, writes its readout, places the
                   summit labels, the time control (dial, moments, drag), and
                   the screenshot that follows the pointer
-bergen/           the renderer: astro.js (sun, moon, stars), weather.js
+bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   (MET + NOAA, cached by Expires), calendar.js (which
                   decorations a moment gets, and the firework schedule),
                   shaders.js, renderer.js (WebGL2 passes), scene.js (loads
@@ -85,7 +85,9 @@ over it.
 
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
-python3 tools/check_astro.py a.json` compares positions with astropy. Frame
+python3 tools/check_astro.py a.json` compares positions with astropy (the
+planets included); `node tools/check_planet_mags.mjs <dates>` compares the
+planets' brightness with JPL Horizons (needs network). Frame
 times in the colophon were measured with `bench()` on the scene API, which
 renders frames back to back and waits for the GPU after each.
 
