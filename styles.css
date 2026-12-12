@@ -54,7 +54,7 @@
     --raise:  #eaeaec;
     --ink:    #0a0a0b;
     --ink-2:  #55555c;
-    --ink-3:  #6f6f77;   /* 4.7:1 on --ground */
+    --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
     --line:   #0a0a0b20;
     --line-2: #0a0a0b0d;
     --bar:    #f7f7f8d4;
@@ -68,7 +68,7 @@
   --raise:  #eaeaec;
   --ink:    #0a0a0b;
   --ink-2:  #55555c;
-  --ink-3:  #6f6f77;   /* 4.7:1 on --ground */
+  --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
   --line:   #0a0a0b20;
   --line-2: #0a0a0b0d;
   --bar:    #f7f7f8d4;
@@ -318,14 +318,13 @@ img { max-width: 100%; height: auto; display: block; }
 .hero.is-live canvas.live { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .scene canvas.live { transition: none; } }
 
-/* Two scrims: the bar's at the top, the name's at the bottom. Nothing in the
-   middle, which is where the mountains are. */
+/* Two scrims: the name's here at the bottom, the bar's on the bar itself
+   (below). Nothing in the middle, which is where the mountains are. */
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / 0) 52%),
-    linear-gradient(to bottom, rgb(8 8 14 / .5) 0%, rgb(8 8 14 / 0) calc(var(--bar-h) + 4rem));
+    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / 0) 52%);
   pointer-events: none;
 }
 
@@ -465,6 +464,9 @@ h1 {
   text-underline-offset: .25em;
   cursor: pointer;
 }
+/* The switch appears when the live scene does; its place is kept from the
+   start, so the caption and the name above it do not jump when it comes. */
+.time-toggle[hidden] { display: inline-block !important; visibility: hidden; }
 .time-toggle:hover, .time-back:hover { text-decoration-color: var(--ink); }
 .time-toggle[aria-expanded="true"] { text-decoration-color: var(--ink); }
 .time-back { color: #f3cf8f; }
@@ -519,14 +521,21 @@ h1 {
   .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
 }
 
+/* Offered over the sky, out of the text's way, so its arrival moves nothing. */
 .golive {
-  justify-self: start;
-  font: 500 .72rem/1 var(--mono);
+  position: absolute; z-index: 3;
+  top: calc(var(--bar-h) + 1.2rem);
+  left: max(var(--gutter), calc((100% - var(--sheet)) / 2));
+  max-width: calc(100% - 2 * var(--gutter));
+  text-align: left;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font: 500 .72rem/1.35 var(--mono);
   letter-spacing: .06em;
   color: var(--ink);
-  background: rgb(255 255 255 / .08);
+  background: rgb(8 8 14 / .45);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 1.3rem;
   padding: .6rem .9rem;
   cursor: pointer;
 }
@@ -534,11 +543,24 @@ h1 {
 /* Over the scene the bar is light ink whatever the theme, until it has a
    ground of its own to sit on. */
 .home .topbar:not(.is-scrolled) {
-  --ink: #f6f6f8; --ink-2: #dcdce4; --ink-3: #c9c9d4; --line: #ffffff38;
+  --ink: #f6f6f8; --ink-2: #ececf2; --ink-3: #dcdce4; --line: #ffffff4d;
   --ground: #0a0a0b;
 }
 .home .topbar:not(.is-scrolled) .wordmark,
 .home .topbar:not(.is-scrolled) .secnav a { text-shadow: 0 1px 12px rgb(0 0 0 / .35); }
+/* The bar's scrim belongs to the bar, so it is drawn by the bar and goes
+   when the bar gets a ground of its own. It holds the bar's smallest type at
+   4.5:1 over the brightest sky the scene draws (a June noon under broken
+   cloud: 4.95:1, measured on rendered frames). */
+.home .topbar::before {
+  content: "";
+  position: absolute; inset: 0 0 auto; z-index: -1;
+  height: calc(var(--bar-h) + 5rem);
+  background: linear-gradient(to bottom, rgb(8 8 14 / .62) 0%, rgb(8 8 14 / .58) var(--bar-h), rgb(8 8 14 / 0));
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+.home .topbar.is-scrolled::before { opacity: 0; }
 
 /* --- arriving on a page --------------------------------------------------
    Cross-document view transitions where the browser has them (the

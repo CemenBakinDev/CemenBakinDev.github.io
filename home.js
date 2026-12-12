@@ -5,8 +5,11 @@
    says so; this file swaps in the live renderer once the page is idle, and
    only replaces the caption when it has something true to put there.
 
-   It stays on the still frame when the browser has no WebGL2, when the
-   visitor asked for less data (Save-Data), or when anything at all fails.
+   It stays on the still frame when the browser has no WebGL2 or when
+   anything at all fails. When the visitor asked for less data (Save-Data),
+   or the browser draws without a graphics card (in software, where one
+   frame takes the main thread for most of a second), it stays still and
+   offers the live scene behind a button.
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
@@ -294,17 +297,25 @@ function capable() {
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
     const ok = !!(gl && gl.getExtension("EXT_color_buffer_float"));
+    let name = gl ? String(gl.getParameter(gl.RENDERER)) : "";
+    /* Firefox names the real renderer here; Chrome and Safari say "WebKit
+       WebGL" and keep it behind the debug extension (asked only then, as
+       Firefox warns about the extension). */
+    if (/^WebKit/.test(name)) {
+      const d = gl.getExtension("WEBGL_debug_renderer_info");
+      if (d) name = String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL));
+    }
     gl && gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return ok;
-  } catch (e) { return false; }
+    return { ok, soft: /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i.test(name), name };
+  } catch (e) { return { ok: false }; }
 }
 
-async function go() {
-  if (!capable()) { hero.classList.add("is-still"); return; }
+async function go(gl) {
+  if (!gl.ok) { hero.classList.add("is-still"); return; }
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=18");
+    const { start } = await import("./bergen/scene.js?v=19");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -314,6 +325,7 @@ async function go() {
         for (const el of hero.querySelectorAll("[data-live]")) el.textContent = el.dataset.live;
       },
       onLabels: placePeaks,
+      onSlow(ms) { console.info(`Bergen is drawn once a minute: this device took ${Math.round(ms)} ms a frame.`); },
       onState(s) {
         lastSun = s.sun.apparent;
         if (readNb) readNb.textContent = line(s, 0);
@@ -348,19 +360,44 @@ async function go() {
   addEventListener("scroll", () => api.scroll(Math.min(1, scrollY / innerHeight)), { passive: true });
 }
 
+/* The caption under the name changes when the live scene takes over, and
+   often gets shorter; the name above it must not drop when it does. The
+   foot keeps the height it was first laid out with (measured again only
+   when the window changes size). */
+function holdFoot() {
+  const foot = hero.querySelector(".hero-foot");
+  if (!foot) return;
+  const hold = () => { foot.style.minHeight = ""; foot.style.minHeight = foot.getBoundingClientRect().height + "px"; };
+  hold();
+  let w = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; hold(); } }, { passive: true });
+  document.fonts && document.fonts.ready.then(hold);
+}
+
 if (hero && canvas) {
+  holdFoot();
   const saveData = navigator.connection && navigator.connection.saveData;
-  if (saveData) {
-    /* Asked for less data: offer the scene instead of loading it. */
+  /* Offer the scene instead of loading it. */
+  const offer = (gl) => {
     const btn = hero.querySelector("[data-golive]");
     if (btn) {
+      if (gl.soft) for (const el of btn.querySelectorAll("[data-soft]")) el.textContent = el.dataset.soft;
       btn.hidden = false;
-      btn.addEventListener("click", () => { btn.hidden = true; go(); }, { once: true });
+      btn.addEventListener("click", () => { btn.hidden = true; go(gl); }, { once: true });
     }
     hero.classList.add("is-still");
-  } else {
+  };
+  if (saveData) offer(capable());
+  else {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-    const kick = () => idle(go, { timeout: 1200 });
+    const begin = () => {
+      const gl = capable();
+      if (gl.ok && gl.soft) {
+        console.info("Bergen stays a still frame until asked: WebGL is drawn in software here (" + gl.name + ").");
+        offer(gl);
+      } else go(gl);
+    };
+    const kick = () => idle(begin, { timeout: 1200 });
     if (document.readyState === "complete") kick(); else addEventListener("load", kick, { once: true });
   }
 }

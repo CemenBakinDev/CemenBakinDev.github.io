@@ -68,6 +68,9 @@
 
   var labelled = Array.prototype.slice.call(document.querySelectorAll("[data-l10n]"));
   var described = Array.prototype.slice.call(document.querySelectorAll("[data-l10n-alt]"));
+  /* The theme switch is named by the word it shows (Light or Dark), so a
+     voice user can say what they see; what it does goes in its title. */
+  var titled = Array.prototype.slice.call(document.querySelectorAll("[data-l10n-title]"));
 
   function setLabels(lang) {
     var i = lang === "nb" ? 1 : 0;
@@ -78,6 +81,10 @@
     described.forEach(function (el) {
       var pair = ALTS[el.getAttribute("data-l10n-alt")];
       if (pair) el.setAttribute("alt", pair[i]);
+    });
+    titled.forEach(function (el) {
+      var pair = LABELS[el.getAttribute("data-l10n-title")];
+      if (pair) el.setAttribute("title", pair[i]);
     });
   }
 

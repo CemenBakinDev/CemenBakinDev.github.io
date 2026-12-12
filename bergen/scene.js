@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=18";
-import * as W from "./weather.js?v=18";
-import * as C from "./calendar.js?v=18";
-import { Renderer, FW_MAX } from "./renderer.js?v=18";
+import * as A from "./astro.js?v=19";
+import * as W from "./weather.js?v=19";
+import * as C from "./calendar.js?v=19";
+import { Renderer, FW_MAX } from "./renderer.js?v=19";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -702,7 +702,11 @@ export async function start(canvas, opts = {}) {
 
   /* --------------------------------------------------------------- loop */
 
-  let raf = 0, lastT = 0, frames = 0, acc = 0, lastScaleChange = 0, lastLabels = 0, first = true;
+  let raf = 0, lastT = 0, frames = 0, acc = 0, worst = 0, lastScaleChange = 0, lastLabels = 0, first = true;
+  /* A device that cannot draw a frame in 50 ms even at the lowest
+     resolution gets the scene once a minute instead of a page that stutters
+     under every scroll and tap. */
+  let slow = false;
   function size() {
     const w = Math.max(2, Math.round(canvas.clientWidth * state.scale));
     const h = Math.max(2, Math.round(canvas.clientHeight * state.scale));
@@ -725,17 +729,25 @@ export async function start(canvas, opts = {}) {
     /* Hold the frame rate by moving the resolution, not by dropping
        frames: the GPU this lands on is unknown. */
     if (!opts.scale) {
-      acc += dt; frames++;
-      if (frames >= 30) {
-        const avg = acc / frames; acc = 0; frames = 0;
+      acc += dt; frames++; worst = Math.max(worst, dt);
+      /* Judge every 30 frames, or sooner when frames are this slow; and
+         leave the worst frame out, so one shader compile is not a verdict. */
+      if (frames >= 30 || (frames >= 4 && acc > 1500)) {
+        const avg = (acc - worst) / (frames - 1); acc = 0; frames = 0; worst = 0;
         if (t - lastScaleChange > 1200) {
           const cap = Math.min(window.devicePixelRatio || 1, 2);
-          if (avg > 21 && state.scale > 0.45) { state.scale *= 0.82; lastScaleChange = t; }
+          if (avg > 50 && state.scale > 0.45) { state.scale = 0.45; lastScaleChange = t; }
+          else if (avg > 50) {
+            slow = true;
+            setInterval(() => api.redraw(), 60000);
+            opts.onSlow && opts.onSlow(avg);
+          }
+          else if (avg > 21 && state.scale > 0.45) { state.scale *= 0.82; lastScaleChange = t; }
           else if (avg < 17.5 && state.scale < cap) { state.scale = Math.min(cap, state.scale * 1.06); lastScaleChange = t; }
         }
       }
     }
-    if (!reduced) raf = requestAnimationFrame(tick);
+    if (!reduced && !slow) raf = requestAnimationFrame(tick);
   }
 
   function stateFor(f) {

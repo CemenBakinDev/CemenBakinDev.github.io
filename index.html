@@ -23,8 +23,8 @@
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/bergen/poster-wide.webp" as="image" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
 <link rel="preload" href="assets/bergen/poster-tall.webp" as="image" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
-<link rel="stylesheet" href="fonts/fonts.css?v=18">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="fonts/fonts.css?v=19">
+<link rel="stylesheet" href="styles.css?v=19">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="home">
@@ -53,7 +53,7 @@
         <button type="button" data-setlang="en" aria-pressed="false">EN</button>
         <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
       </div>
-      <button type="button" class="ghost" id="theme" aria-label="Bytt fargetema" data-l10n="theme">
+      <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
         <span class="to-dark">Dark</span><span class="to-light">Light</span>
       </button>
     </div>
@@ -75,6 +75,10 @@
     <canvas class="live"></canvas>
     <div class="peaks"></div>
   </div>
+
+  <button type="button" class="golive" data-golive hidden>
+    <span lang="nb" data-soft="Vis Bergen live (tregt uten grafikkort)">Vis Bergen live (1,1 MB)</span><span lang="en" data-soft="Show Bergen live (slow without a GPU)">Show Bergen live (1.1 MB)</span>
+  </button>
 
   <div class="hero-in">
     <p class="kicker"><span lang="en">Websites &amp; software</span><span lang="nb">Nettsider og programvare</span></p>
@@ -111,9 +115,6 @@
       </div>
       <p class="time-note"><span lang="nb">Du kan også dra sidelengs over byen. Lyset regnes ut for øyeblikket du velger. Været er METs varsel når øyeblikket er innenfor det, ellers en vanlig dag for måneden.</span><span lang="en">You can also drag sideways across the city. The light is computed for the moment you choose. The weather is MET’s forecast when the moment falls within it, otherwise an ordinary day for the month.</span></p>
     </div>
-    <button type="button" class="golive" data-golive hidden>
-      <span lang="nb">Vis Bergen live (1,1 MB)</span><span lang="en">Show Bergen live (1.1 MB)</span>
-    </button>
   </div>
 </section>
 
@@ -287,7 +288,7 @@
   </div>
 </section>
 
-<script src="main.js?v=18" defer></script>
-<script type="module" src="home.js?v=18"></script>
+<script src="main.js?v=19" defer></script>
+<script type="module" src="home.js?v=19"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=18";
+import * as S from "./shaders.js?v=19";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
