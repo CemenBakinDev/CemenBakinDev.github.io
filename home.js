@@ -1,8 +1,9 @@
 /* The opening scene: Bergen, now.
 
-   The page is whole before this runs. The hero ships with a still frame
-   rendered by the same code (assets/bergen/poster-*.webp) and a caption that
-   says so; this file swaps in the live renderer once the page is idle, and
+   The page is whole before this runs. The hero ships with four still frames
+   rendered by the same code (assets/bergen/poster-*.webp; light.js picks the
+   one nearest the light outside) and a caption for each that says so; this
+   file swaps in the live renderer once the page is idle, and
    only replaces the caption when it has something true to put there.
 
    It stays on the still frame when the browser has no WebGL2 or when
@@ -13,9 +14,15 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=22";
+import { context } from "./bergen/gl.js?v=23";
 
 const hero = document.querySelector(".hero");
+/* The caption of the still that is not showing goes, so the readout below
+   is the one being read. */
+{
+  const light = document.documentElement.getAttribute("data-light") || "dusk";
+  for (const el of document.querySelectorAll("[data-still]")) if (el.dataset.still !== light) el.remove();
+}
 const canvas = hero && hero.querySelector("canvas.live");
 const peaksEl = hero && hero.querySelector(".peaks");
 const readNb = hero && hero.querySelector('[data-readout] [lang="nb"]');
@@ -57,8 +64,14 @@ const num = (v, i, digits = 0) =>
   new Intl.NumberFormat(i ? "en-GB" : "nb-NO", { maximumFractionDigits: digits, minimumFractionDigits: digits })
     .format(v).replace("-", "−");
 
-const clock = (ms, i) =>
-  new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" }).format(ms);
+/* Norwegian writes the time with a full stop (kl. 20.17), English with a
+   colon; built from parts so every browser writes it the same, whatever its
+   own locale data says. */
+const clock = (ms, i) => {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms)) p[x.type] = x.value;
+  return p.hour + (i ? ":" : ".") + p.minute;
+};
 
 const dateText = (ms, i) =>
   new Intl.DateTimeFormat(i ? "en-GB" : "nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long", year: "numeric" }).format(ms);
@@ -310,7 +323,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=22");
+    const { start } = await import("./bergen/scene.js?v=23");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {

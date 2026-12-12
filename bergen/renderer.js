@@ -12,8 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=22";
-import { ATTRS } from "./gl.js?v=22";
+import * as S from "./shaders.js?v=23";
+import { ATTRS } from "./gl.js?v=23";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -758,6 +758,8 @@ export class Renderer {
     this.bind(wp, "uH", this.tHeight, 0);
     this.bind(wp, "uRefl", this.refl.t, 3);
     this.bind(wp, "uWave", this.tWave, 4);
+    this.bind(wp, "uShadow", this.shadow.t, 5);
+    gl.uniform1f(wp.u.uKeyMoon, f.keyMoon ? 1 : 0);
     gl.uniform2f(wp.u.uView, view.w, view.h);
     gl.bindVertexArray(this.waterMesh.vao);
     if (!(f.skip & 16)) gl.drawElements(gl.TRIANGLES, this.waterMesh.count, gl.UNSIGNED_INT, 0);

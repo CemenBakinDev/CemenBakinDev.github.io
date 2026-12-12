@@ -1165,6 +1165,19 @@ table.data thead th { font: 400 .66rem/1.2 var(--mono); letter-spacing: .12em; t
 table.data thead th:first-child, table.data tbody th { text-align: left; font-weight: 500; }
 table.data tr.off td:last-child { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 [data-lang="en"] table.data [lang="nb"], [data-lang="nb"] table.data [lang="en"] { display: none; }
+/* A group heading over the columns it names, with a rule under it. */
+table.data thead tr.group th { padding-bottom: .3rem; text-align: center; border-bottom: 0; }
+table.data thead tr.group th[lang] {
+  background: linear-gradient(var(--ink-3), var(--ink-3)) left bottom / calc(100% - .6rem) 1px no-repeat;
+}
+table.data.short-rows tbody th { white-space: nowrap; }
+/* On a phone the tables tighten rather than scroll: less air between
+   columns, and headings that break between their words. */
+@media (max-width: 30rem) {
+  table.data th, table.data td { padding-right: .6rem; }
+  table.data thead th { font-size: .6rem; letter-spacing: .05em; }
+  table.data tbody th { font-size: .9rem; }
+}
 
 .steps { display: grid; gap: 2rem 3rem; margin-top: clamp(2rem, 5vh, 3rem); }
 @media (min-width: 52rem) { .steps { grid-template-columns: 1fr 1fr; } }

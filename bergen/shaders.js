@@ -594,6 +594,8 @@ out vec4 o;
 uniform sampler2D uRefl;
 uniform vec2 uView;     /* framebuffer size */
 uniform float uSunE;
+uniform sampler2D uShadow;  /* the key light's shadows, the land's own */
+uniform float uKeyMoon;
 
 /* Slopes of the surface, from a tiling normal map sampled twice at two
    scales drifting with the wind. The map is mipmapped, so distant water
@@ -648,12 +650,15 @@ void main() {
   vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * max(uWx.x, uWx.y)) * 6.0;
   vec3 col = mix(deep, refl, fres);
 
-  /* The sun's path on the water: a glitter that follows the wind. */
+  /* The sun's path on the water: a glitter that follows the wind. Water
+     the mountains shade from the light does not mirror it: with the sun
+     just behind Ulriken there is no path on the fjord below it. */
+  float sh = texture(uShadow, gridUV(vPos.xz)).r;
   vec3 Hs = normalize(uSunDir - V);
-  float spec = pow(max(0.0, dot(N, Hs)), 900.0 / (1.0 + rough * 3.0)) * 220.0;
-  col += uSunCol * spec * fres * (1.0 - 0.9 * max(uWx.x, uWx.y));
+  float spec = pow(max(0.0, dot(N, Hs)), 3000.0 / (1.0 + rough * 3.0)) * 50.0 * smoothstep(0.035, 0.2, rough);
+  col += uSunCol * spec * fres * (1.0 - 0.9 * max(uWx.x, uWx.y)) * mix(sh, 1.0, uKeyMoon);
   vec3 Hm = normalize(uMoonDir - V);
-  col += uMoonCol * pow(max(0.0, dot(N, Hm)), 600.0) * 120.0 * fres;
+  col += uMoonCol * pow(max(0.0, dot(N, Hm)), 600.0) * 120.0 * fres * mix(1.0, sh, uKeyMoon);
 
   /* Aerial perspective, the same as the land's. */
   float haze = 1.0 + uWx2.w * 2.5 + uWx.z * 25.0 + uWx.w * 3.0;
@@ -687,7 +692,10 @@ void main() {
   if (uFirst > 0.5) {
     c *= uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
     float l = max(c.r, max(c.g, c.b));
-    c *= smoothstep(1.4, 6.0, l);
+    /* What bleeds is capped: the sun's disc is ten thousand times brighter
+       than a street lamp, and uncapped it spreads into a white disc a fifth
+       of the frame wide instead of a glow. */
+    c *= smoothstep(1.4, 6.0, l) * min(1.0, 30.0 / max(l, 1e-4));
   }
   o = vec4(c, 1.0);
 }`;

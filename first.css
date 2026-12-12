@@ -314,17 +314,36 @@ a:hover { text-decoration-thickness: 2px; }
 }
 
 .scene { position: absolute; inset: 0; z-index: -1; }
-.poster, .poster img, .scene canvas.live {
+.poster, .scene canvas.live {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   display: block;
 }
-.poster img { object-fit: cover; }
+/* Four stills, one for each kind of light: light.js picks one in the head
+   by the sun over Bergen, and fades it in over its blurred copy once it can
+   be drawn. Without JavaScript the page shows dusk, at once. */
+.poster { background: url("assets/bergen/poster-dusk-wide.webp") center / cover no-repeat; }
+[data-light="day"] .poster { background-image: url("assets/bergen/poster-day-wide.webp"); }
+[data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-wide.webp"); }
+[data-light="night"] .poster { background-image: url("assets/bergen/poster-night-wide.webp"); }
+@media (max-aspect-ratio: 4/5) {
+  .poster { background-image: url("assets/bergen/poster-dusk-tall.webp"); }
+  [data-light="day"] .poster { background-image: url("assets/bergen/poster-day-tall.webp"); }
+  [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-tall.webp"); }
+  [data-light="night"] .poster { background-image: url("assets/bergen/poster-night-tall.webp"); }
+}
+[data-light] .poster { opacity: 0; transition: opacity .7s ease; }
+[data-light].poster-in .poster { opacity: 1; }
+/* The caption under the name says which still it is. */
+[data-light="day"] [data-still]:not([data-still="day"]),
+[data-light="blue"] [data-still]:not([data-still="blue"]),
+[data-light="night"] [data-still]:not([data-still="night"]),
+:root:not([data-light="day"]):not([data-light="blue"]):not([data-light="night"]) [data-still]:not([data-still="dusk"]) { display: none; }
 /* The live frame fades in over the still one; until then (and for anyone it
    cannot run for) the still is simply what is there. */
 .scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
 .hero.is-live canvas.live { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .scene canvas.live { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster { transition: none !important; } }
 
 /* Two scrims: the name's here at the bottom, the bar's on the bar itself
    (below). Nothing in the middle, which is where the mountains are. */
@@ -398,6 +417,17 @@ a:hover { text-decoration-thickness: 2px; }
   letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--ink-2);
+}
+/* The kicker is small and sits where the scrim has nearly faded, often on
+   the city's lights and their broken reflection: a soft dark patch just
+   behind the words keeps it readable without darkening the scene around it. */
+.hero .kicker [lang] { position: relative; }
+.hero .kicker [lang]::before {
+  content: "";
+  position: absolute; inset: -.7em -1.1em; z-index: -1;
+  border-radius: 2em;
+  background: rgb(8 8 14 / .5);
+  filter: blur(12px);
 }
 
 h1 {

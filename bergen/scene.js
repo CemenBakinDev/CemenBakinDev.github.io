@@ -10,10 +10,10 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=22";
-import * as W from "./weather.js?v=22";
-import * as C from "./calendar.js?v=22";
-import { Renderer, FW_MAX } from "./renderer.js?v=22";
+import * as A from "./astro.js?v=23";
+import * as W from "./weather.js?v=23";
+import * as C from "./calendar.js?v=23";
+import { Renderer, FW_MAX } from "./renderer.js?v=23";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -473,7 +473,7 @@ export async function start(canvas, opts = {}) {
       cal.loading = fetch(base + "decor.json").then((r) => r.json()).then((d) => {
         cal.decor = d;
         /* A still frame was drawn without it; draw it again. */
-        if (reduced) api.redraw();
+        if (reduced || slow) api.redraw();
       }).catch(() => {});
     if (cal.decor && cal.set !== want) {
       cal.set = want;
@@ -713,6 +713,13 @@ export async function start(canvas, opts = {}) {
      resolution gets the scene once a minute instead of a page that stutters
      under every scroll and tap. */
   let slow = false;
+  /* A scene that is not looping draws again when the window changes, so a
+     turned phone does not show a stretched frame until the next minute. */
+  let resized = 0;
+  addEventListener("resize", () => {
+    if (!(reduced || slow)) return;
+    clearTimeout(resized); resized = setTimeout(() => api.redraw(), 150);
+  }, { passive: true });
   function size() {
     const w = Math.max(2, Math.round(canvas.clientWidth * state.scale));
     const h = Math.max(2, Math.round(canvas.clientHeight * state.scale));
@@ -773,7 +780,7 @@ export async function start(canvas, opts = {}) {
       pinned = ms == null ? null : { ms, at: performance.now() };
       if (jump) state.exT = null;
       lastLabels = 0;
-      if (reduced) api.redraw();
+      if (reduced || slow) api.redraw();
     },
     get time() { return now(); },
     /* The imagined storm on a clear night, or back to the real sky. */
@@ -786,7 +793,7 @@ export async function start(canvas, opts = {}) {
     auroraProfile(prof) {
       aur.forced = !!prof;
       if (prof) R.setAurora(prof); else { R.setAurora(null); aur.on = false; aur.at = 0; }
-      if (reduced) api.redraw();
+      if (reduced || slow) api.redraw();
     },
     /* A summit's temperature at its own height at the time being shown, or
        null when MET's forecast does not reach that far. */

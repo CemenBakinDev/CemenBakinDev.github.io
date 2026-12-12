@@ -21,9 +21,39 @@
 <meta property="og:image:alt" content="Alexander Fomin over Bergen i skumringen, tegnet av sidens egen renderer.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/bergen/poster-wide.webp" as="image" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
-<link rel="preload" href="assets/bergen/poster-tall.webp" as="image" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
 <!-- first-screen:start -->
+<script>
+/* light.js, copied by tools/first_screen.py */
+(function () {
+  var d = new Date(), r = Math.PI / 180,
+      n = (d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5,
+      g = 2 * Math.PI * n / 365.25,
+      dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
+          - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g),
+      eot = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+          - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g)),
+      hour = ((n % 1) * 1440 + eot + 4 * 5.32) / 4 - 180,
+      sun = Math.asin(Math.sin(60.39 * r) * Math.sin(dec)
+          + Math.cos(60.39 * r) * Math.cos(dec) * Math.cos(hour * r)) / r,
+      light = sun >= 4 ? "day" : sun >= -5 ? "dusk" : sun >= -14 ? "blue" : "night",
+      root = document.documentElement,
+      shape = matchMedia("(max-aspect-ratio: 4/5)").matches ? "tall" : "wide",
+      url = "assets/bergen/poster-" + light + "-" + shape + ".webp",
+      link = document.createElement("link"), done = false;
+  root.setAttribute("data-light", light);
+  var show = function () { if (!done) { done = true; root.classList.add("poster-in"); } };
+  link.rel = "preload"; link.as = "image"; link.href = url;
+  link.setAttribute("fetchpriority", "high");
+  link.onload = function () {
+    var im = new Image();
+    im.src = url;
+    im.decode ? im.decode().then(show, show) : show();
+  };
+  link.onerror = show;
+  setTimeout(show, 4000);
+  document.head.appendChild(link);
+})();
+</script>
 <style>
 /* fonts/fonts.css and first.css, copied without their comments by
    tools/first_screen.py: edit those files, then run it. */
@@ -306,15 +336,30 @@ a:hover { text-decoration-thickness: 2px; }
   overflow: hidden;
 }
 .scene { position: absolute; inset: 0; z-index: -1; }
-.poster, .poster img, .scene canvas.live {
+.poster, .scene canvas.live {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   display: block;
 }
-.poster img { object-fit: cover; }
+.poster { background: url("assets/bergen/poster-dusk-wide.webp") center / cover no-repeat; }
+[data-light="day"] .poster { background-image: url("assets/bergen/poster-day-wide.webp"); }
+[data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-wide.webp"); }
+[data-light="night"] .poster { background-image: url("assets/bergen/poster-night-wide.webp"); }
+@media (max-aspect-ratio: 4/5) {
+  .poster { background-image: url("assets/bergen/poster-dusk-tall.webp"); }
+  [data-light="day"] .poster { background-image: url("assets/bergen/poster-day-tall.webp"); }
+  [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-tall.webp"); }
+  [data-light="night"] .poster { background-image: url("assets/bergen/poster-night-tall.webp"); }
+}
+[data-light] .poster { opacity: 0; transition: opacity .7s ease; }
+[data-light].poster-in .poster { opacity: 1; }
+[data-light="day"] [data-still]:not([data-still="day"]),
+[data-light="blue"] [data-still]:not([data-still="blue"]),
+[data-light="night"] [data-still]:not([data-still="night"]),
+:root:not([data-light="day"]):not([data-light="blue"]):not([data-light="night"]) [data-still]:not([data-still="dusk"]) { display: none; }
 .scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
 .hero.is-live canvas.live { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .scene canvas.live { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster { transition: none !important; } }
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
@@ -378,6 +423,14 @@ a:hover { text-decoration-thickness: 2px; }
   letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--ink-2);
+}
+.hero .kicker [lang] { position: relative; }
+.hero .kicker [lang]::before {
+  content: "";
+  position: absolute; inset: -.7em -1.1em; z-index: -1;
+  border-radius: 2em;
+  background: rgb(8 8 14 / .5);
+  filter: blur(12px);
 }
 h1 {
   margin: 0;
@@ -540,12 +593,20 @@ main, .hero-in, .hero-foot {
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
-/* A 48-pixel copy of the still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAADQBgCdASowABsAPslQokunpKMhtVgIAPAZCWUAwP2VCf4CiOOJM3BBYPs9X7mtSHlGcmW/zpY4OLmEjd7PRIgA/Ew/k0fmhgVpK9b8JaHeMO2GSKqc3n1TpOvuK93B0/j1M38iH3YagBcSFvG44eOnz/bUHSk0tkFMTRudcS3QTc2xAJUG8LMu/NLTCkTxlTj3eKD1IGxsgGYr7gOlZXlRsPqWykt2HB6VtatWggP2tYdr7tp7VHFeuMK6eGNTAeuimdyKKgAAAA==") center / cover no-repeat; }
-@media (max-aspect-ratio: 4/5) { .scene { background-image: url("data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAABwBQCdASoWADAAPslQoUunv6MhurM4A/AZCWUAygA1XF7nVdPW+G0hpdb3U5/yEklTuwLQAKjvYGUTsrRWUgJYUDmskl/1OO5ZrijAn7Ez1NFcMjP36ls0YW0U2ZBagbjhGmzwVkQ2joA5iA41KptiC0FsxFzxONEGRblxPNQXwAAA"); } }
+/* A 32-pixel copy of each still, until the still itself arrives. */
+.scene { background: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAABwBACdASogABIAPslUn0unpSKhsAwA8BkJZwC7AB6F6uGykx1bWB0Qldk2BAD8Wp1Hoy9xWPRDTaao+ceOpqpjK6g0QgKe4jM20wSbr+l2X5EnPRHBScp2oehQ+GOBpWaAT+hOOla7Pk+h+f768e1i1ZYkgq7AAAA=") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAADQAwCdASogABIAPtFWpE0oJCMiMBgIAQAaCWUAygAPNY1gb1KhuFgA+mDPYsBWZUgzfFtWoZidrI0CiLCZZKtooeJY0VAl7WSOZuag9vmtbBWFsqkC6h+0zKK/SsJPM91ZXtz3oX2op4fsir1wDcqed4W1uVCmiT8AAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAABQBACdASogABIAPtFYpE0oJSOiMBgIAQAaCWMAtsgQ7N8qM+ma42GOh+0gAP65XBfPNr0B1B3876vNsxxr1oZN8jImNBT+cyk1FpcrXOxIpXUtFb/RiuACPdtXvXHzmJ4koAAA"); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAAAQBACdASogABIAPtFcpUyoJSOiMBgIAQAaCWkAygAQ76GnlJZFokQr4AD+9WoZgpFFH90QYMFexbQi/KTxTvx2xlvlByE6XJcLJsnAAAA="); }
+@media (max-aspect-ratio: 4/5) {
+.scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADQAwCdASoQACIAPsFQn0unpSKhtUgA8BgJYwCw7BqBG5sZxVWfkYAA1oWog56JlYDisqa7oJchVY6a8DIGuaTjeQLc/adTXI8Zh4mKHXh3WhFFhqmAAA=="); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPr1MnkunJCKhtUgA4BeJYwCdMoAClarz/eJqUdZoAAD5lWe5vw3+IWuvvAdpRA1muCNXrvH9HrfvMWwvlDcyVe9l5v49sehrNZi6sIyH090gAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQBACdASoQACIAPsFMnkunpCKhtUgA8BgJQBdl7/BNIhs/M98Wn+y4AAD+2KibKNT8gDWsieA9D2HLiltX1pkzQUhkvbSib3Fh0QMyi+qOqNOJuEOgAAAA"); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADwAgCdASoQACIAPsFOn0unpCKhtUgA8BgJZwDMHD8V4AD+83HX2UK9D7FMfy3vF9DEn6v8eeIMXYn04SmjiYD8wAA="); }
+}
 </style>
-<link rel="stylesheet" href="styles.css?v=22" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=22"></noscript>
+<link rel="stylesheet" href="styles.css?v=23" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=23"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -590,10 +651,7 @@ main, .hero-in, .hero-foot {
      looking at. -->
 <section class="hero" id="top">
   <div class="scene" aria-hidden="true">
-    <picture class="poster">
-      <source media="(max-aspect-ratio: 4/5)" srcset="assets/bergen/poster-tall.webp" width="860" height="1864">
-      <img src="assets/bergen/poster-wide.webp" width="1920" height="1080" alt="" decoding="async" fetchpriority="high">
-    </picture>
+    <div class="poster"></div>
     <canvas class="live"></canvas>
     <div class="peaks"></div>
   </div>
@@ -612,8 +670,14 @@ main, .hero-in, .hero-foot {
   <div class="hero-foot">
     <p class="readout" data-readout>
       <span class="dot" aria-hidden="true"></span>
-      <span lang="nb">Bergen 12. desember 2026 kl. 15.45, et stillbilde fra koden som ellers tegner byen live.</span>
-      <span lang="en">Bergen on 12 December 2026 at 15:45, a still from the code that otherwise draws the city live.</span>
+      <span lang="nb" data-still="dusk">Bergen 12. desember 2026 kl. 15.45, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en" data-still="dusk">Bergen on 12 December 2026 at 15:45, a still from the code that otherwise draws the city live.</span>
+      <span lang="nb" data-still="blue">Bergen 12. desember 2026 kl. 16.50, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en" data-still="blue">Bergen on 12 December 2026 at 16:50, a still from the code that otherwise draws the city live.</span>
+      <span lang="nb" data-still="night">Bergen 12. desember 2026 kl. 21.30, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en" data-still="night">Bergen on 12 December 2026 at 21:30, a still from the code that otherwise draws the city live.</span>
+      <span lang="nb" data-still="day">Bergen 20. august 2026 kl. 14.00, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en" data-still="day">Bergen on 20 August 2026 at 14:00, a still from the code that otherwise draws the city live.</span>
     </p>
     <p class="whatis">
       <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din." data-storm="Et tenkt nordlys. Skriv nordlys igjen eller trykk Esc for å gå tilbake.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
@@ -810,7 +874,7 @@ main, .hero-in, .hero-foot {
   </div>
 </section>
 
-<script src="main.js?v=22" defer></script>
-<script type="module" src="home.js?v=22"></script>
+<script src="main.js?v=23" defer></script>
+<script type="module" src="home.js?v=23"></script>
 </body>
 </html>
