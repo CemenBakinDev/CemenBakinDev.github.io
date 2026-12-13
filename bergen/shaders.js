@@ -1152,6 +1152,71 @@ void main() {
   o = vec4(vCol * exp(-dot(q, q) * 2.5) * 1.8, 1.0);
 }`;
 
+/* Fløibanen's two cars (bergen/floibanen.js says where): boxes the length
+   of the real ones, their floors stepped up the slope so the ends stand
+   upright, as a funicular car's do. Lit and fogged like the walls, drawn a
+   little nearer than they run along the line of sight, like the street
+   lights, and cut off where the rails go into a tunnel. */
+export const CAR_VS = COMMON + /* glsl */ `
+in vec3 aPos;
+in vec3 aNrm;
+in vec3 aUV;      /* along the car from its middle (m), up it (m), which car */
+uniform mat4 uVP;
+uniform float uMirror;
+out vec3 vPos;
+out vec3 vN;
+out vec3 vUV;
+void main() {
+  float r = length(aPos.xz - uCam.xz);
+  vec3 p = aPos;
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  vPos = p; vN = aNrm; vUV = aUV;
+  vec3 v = p - uCam;
+  float d = max(length(v), 1.0);
+  p = uCam + v * (1.0 - min(0.5, (10.0 + d * 0.004) / d));
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const CAR_FS = COMMON + LIGHT + /* glsl */ `
+in vec3 vPos;
+in vec3 vN;
+in vec3 vUV;
+out vec4 o;
+uniform sampler2D uShadow;
+uniform float uMirror;
+uniform vec4 uTun[2];     /* each car's two tunnels, from-to along its rails (m) */
+uniform vec2 uCarS;       /* where each car's middle is along its rails (m) */
+uniform float uCarLit;    /* the lights inside, on or off */
+uniform float uWinGain;
+void main() {
+  if (uMirror > 0.5 && vPos.y < 0.0) discard;
+  bool red = vUV.z < 0.5;
+  float s = (red ? uCarS.x : uCarS.y) + vUV.x;
+  vec4 t = red ? uTun[0] : uTun[1];
+  if ((s > t.x && s < t.y) || (s > t.z && s < t.w)) discard;
+  vec3 n = normalize(vN);
+  bool roof = n.y > 0.6;
+  float c = vUV.y;
+  /* Rødhette red, Blåmann blue; windows from the waist to the roof, with a
+     pillar every two metres along the sides. Under a pixel, their average. */
+  vec3 body = red ? vec3(0.40, 0.035, 0.03) : vec3(0.03, 0.09, 0.40);
+  float pillar = step(0.85, fract(vUV.x / 2.0));
+  float glass = step(1.1, c) * step(c, 2.8) * (1.0 - pillar);
+  float fw = max(fwidth(c), fwidth(vUV.x) * 0.25);
+  glass = mix(glass, 0.42, smoothstep(0.35, 1.2, fw));
+  /* The roof is grey glass in a frame of the car's colour: from below, at
+     two kilometres, that colour is what carries. */
+  vec3 alb = roof ? mix(body, vec3(0.14, 0.15, 0.16), 0.45) : mix(body, vec3(0.025, 0.03, 0.035), glass);
+  if (!roof && c < 0.4) alb = vec3(0.04);
+  float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  vec3 col = shade(alb, n, 1.0, sh);
+  vec3 view = normalize(vPos - uCam);
+  col += glass * skyLUT(reflect(view, n)) * 0.05;
+  col += vec3(1.0, 0.93, 0.82) * glass * uCarLit * 5.0e-4 * uWinGain;
+  o = vec4(fogged(col, vPos), 1.0);
+}`;
+
 /* May's flags: real cloth, lit and fogged like the walls they hang by, not
    points of light. Each is a small grid that streams downwind and waves,
    and hangs limp when the air is still. */

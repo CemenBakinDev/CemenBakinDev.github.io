@@ -12,13 +12,16 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=24";
-import { ATTRS } from "./gl.js?v=24";
+import * as S from "./shaders.js?v=25";
+import { ATTRS } from "./gl.js?v=25";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
+const NO_CARS = new Float32Array(18);
 /* Rockets in the air at once, and sparks per rocket. */
 export const FW_MAX = 128, FW_SPARKS = 160, FW_TRAIL = 4;
+/* Fløibanen: two cars, five faces each (no floor), two triangles a face. */
+export const CAR_VERTS = 2 * 5 * 6;
 
 export class Renderer {
   constructor(canvas, data) {
@@ -52,6 +55,7 @@ export class Renderer {
       street: this.program(S.STREET_VS, S.GLOW_FS),
       fw: this.program(S.FW_VS, S.GLOW_FS),
       flag: this.program(S.FLAG_VS, S.FLAG_FS),
+      car: this.program(S.CAR_VS, S.CAR_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
@@ -79,6 +83,7 @@ export class Renderer {
     this.bakeNormals();
     this.fireworksBuffer();
     this.planetBuffer();
+    this.carBuffer();
     return this;
   }
 
@@ -371,23 +376,28 @@ export class Renderer {
     this.decorMesh = this.points(points);
   }
 
-  /* The street lights: position, colour, switch-on height, flux. */
+  /* The street lights: position, colour, switch-on height, flux. Two more
+     points at the end are Fløibanen's cars, rewritten each frame, so their
+     light costs no draw of its own. */
   setStreets(points) {
     if (this.streetMesh) this.freePoints(this.streetMesh);
-    this.streetMesh = this.points(points);
+    const n = points ? points.length / 9 : 0, all = new Float32Array((n + 2) * 9);
+    if (points) all.set(points);
+    this.streetMesh = this.points(all, this.gl.DYNAMIC_DRAW);
+    this.streetMesh.lamps = n;
   }
 
   freePoints(m) { this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.vb); }
 
   /* Nine floats a point: three, four and two, as attributes 0, 1 and 2. */
-  points(points) {
+  points(points, usage) {
     const gl = this.gl;
     if (!points || !points.length) return null;
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, points, usage || gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
     gl.enableVertexAttribArray(1);
@@ -455,6 +465,24 @@ export class Renderer {
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
     gl.bindVertexArray(null);
     this.planetMesh = { vao, vb, data: null };
+  }
+
+  /* Fløibanen: the two cars' faces, rewritten each frame, nine floats a
+     vertex: position, normal, (along, up, which car). Their lights ride at
+     the end of the street lights (setStreets). */
+  carBuffer() {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, CAR_VERTS * 36, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12);
+    }
+    gl.bindVertexArray(null);
+    this.carMesh = { vao, vb };
   }
 
   fireworksBuffer() {
@@ -548,6 +576,18 @@ export class Renderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.planetMesh.vb);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.planets);
       this.planetMesh.data = f.planets;
+    }
+
+    /* Fløibanen's cars where the timetable has them, for both passes. */
+    const fb = f.funicular;
+    if (fb) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.carMesh.vb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, fb.verts);
+    }
+    if (this.streetMesh && (fb || this.streetMesh.carsLit)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.streetMesh.vb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, this.streetMesh.lamps * 36, fb ? fb.glow : NO_CARS);
+      this.streetMesh.carsLit = !!fb;
     }
 
     /* This frame's rockets, for both the mirror and the world. */
@@ -698,6 +738,23 @@ export class Renderer {
     this.bind(bp, "uShadow", this.shadow.t, 4);
     gl.bindVertexArray(this.buildMesh.vao);
     if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.count, gl.UNSIGNED_INT, 0);
+
+    /* Fløibanen. */
+    if (f.funicular) {
+      const cp = this.progs.car, fb = f.funicular;
+      gl.useProgram(cp.p);
+      this.common(cp, f);
+      gl.uniformMatrix4fv(cp.u.uVP, false, f.vp);
+      gl.uniform1f(cp.u.uMirror, m);
+      gl.uniform1f(cp.u.uKeyMoon, f.keyMoon ? 1 : 0);
+      gl.uniform1f(cp.u.uWinGain, f.winGain);
+      gl.uniform4fv(cp.u.uTun, fb.tunnels);
+      gl.uniform2fv(cp.u.uCarS, fb.s);
+      gl.uniform1f(cp.u.uCarLit, fb.lit);
+      this.bind(cp, "uShadow", this.shadow.t, 4);
+      gl.bindVertexArray(this.carMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, CAR_VERTS);
+    }
 
     /* Flags, in May. */
     if (this.flagMesh && f.flags) {

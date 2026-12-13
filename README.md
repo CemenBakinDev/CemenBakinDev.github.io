@@ -36,7 +36,8 @@ home.js           starts the opening scene, writes its readout, places the
 bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   (MET + NOAA, cached by Expires), calendar.js (which
                   decorations a moment gets, and the firework schedule),
-                  shaders.js, renderer.js (WebGL2 passes), scene.js (loads
+                  floibanen.js (the funicular's two cars on Fløyen's
+                  timetable), shaders.js, renderer.js (WebGL2 passes), scene.js (loads
                   the bake, the camera, the clock, the frame loop, adaptive
                   resolution, and a frame a minute on a device too slow for
                   it), gl.js (the one context, and whether it is drawn in
@@ -44,12 +45,17 @@ bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
 assets/           screenshots as webp, the favicon, share.jpg
 assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
                   scene.json, skyline.svg, the eight poster stills (four
-                  lights, wide and tall), roads.bin (the street lights), and
-                  decor.json (where the lights and flags go)
+                  lights, wide and tall), roads.bin (the street lights),
+                  floibanen.json (the funicular's line, tunnels and stops),
+                  and decor.json (where the lights and flags go)
 tools/            bake_bergen.py (the data bake), bake_roads.py (roads.bin,
-                  from OpenStreetMap's roads), bake_decor.py (decor.json,
-                  from buildings.bin and OpenStreetMap), check_astro.mjs and
-                  check_astro.py (the accuracy checks the colophon quotes)
+                  from OpenStreetMap's roads), bake_floibanen.py
+                  (floibanen.json, from OpenStreetMap's line and the terrain
+                  bake's cached tiles), bake_decor.py (decor.json, from
+                  buildings.bin and OpenStreetMap), check_astro.mjs and
+                  check_astro.py (the accuracy checks the colophon quotes),
+                  check_floibanen.mjs (a year of the funicular against
+                  Fløyen's rules)
 ```
 
 ## The opening scene
@@ -123,6 +129,19 @@ night at 20:30 UTC, all with `wx=0.15,0.05,0,0,-1,0.7,120,1`; day at
 index.html give those moments in Norwegian time. The share image is the dusk
 frame at 1200 x 630 with the name set over it. Run `tools/first_screen.py`
 after a re-render (it makes the 32-pixel copies).
+
+**Fløibanen.** `bergen/floibanen.js` holds the timetable as rules, read off
+floyen.no/floibanen/apningstider on 2026-12-13 (opening hours, the :00/:30
+rhythm outside 10-19, the summer stops) plus the departure board's 10:00,
+10:15 direct, 10:30 for the quarter hours. When Fløyen changes its timetable,
+change the rules there and in `tools/check_floibanen.mjs`, which writes them
+out independently, then run it (about 1.5 min a year). The line is baked by
+`tools/bake_floibanen.py` from OpenStreetMap and the terrain bake's cached
+tiles; its heights must come from the same terrain the page draws, or a car
+floats over the hillside or sinks into it. The cars are drawn a little nearer
+than they run, like the street lights, because the far terrain mesh is coarser
+than the rails' heights; their lights ride at the end of the street lights'
+buffer (`Renderer.setStreets`), so they cost no draw call of their own.
 
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&

@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=24";
+import { context } from "./bergen/gl.js?v=25";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -153,22 +153,17 @@ const marks = new Map();
 const PLANET_NB = { Mercury: "Merkur" };
 function placePeaks(list) {
   const w = hero.clientWidth;
-  const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
-  /* Two labels closer than a label's width stagger onto a second row. */
-  let lastX = -1e9, row = 0;
-  const rows = new Map();
-  for (const p of shown) {
-    const px = p.x * w;
-    row = px - lastX < 120 ? 1 - row : 0;
-    rows.set(p.name, row);
-    lastX = px;
-  }
   for (const p of list) {
     let el = marks.get(p.name);
     if (!el) {
       el = document.createElement("span");
       el.className = p.kind === "planet" ? "peak planet" : "peak";
-      if (p.kind === "planet") {
+      if (p.kind === "funicular") {
+        /* Fløibanen: what the cars are doing, by Fløyen's timetable. */
+        el.className = "peak funicular";
+        el.innerHTML = `<b></b><i><span lang="nb"></span><span lang="en"></span></i>`;
+        el.firstChild.textContent = p.name;
+      } else if (p.kind === "planet") {
         /* A planet: its name, and how long its light took to get here. */
         el.innerHTML = `<b><span lang="nb"></span><span lang="en"></span></b><i><span lang="nb"></span><span lang="en"></span></i>`;
         el.firstChild.firstChild.textContent = PLANET_NB[p.name] || p.name;
@@ -182,7 +177,19 @@ function placePeaks(list) {
       peaksEl.appendChild(el);
       marks.set(p.name, el);
     }
-    if (p.kind === "planet") {
+    if (p.kind === "funicular") {
+      const t = p.trip, hm = (h, i) => {
+        const m = Math.round(h * 60) % 1440;
+        return String(Math.floor(m / 60)).padStart(2, "0") + (i ? ":" : ".") + String(m % 60).padStart(2, "0");
+      };
+      const nb = t.active ? `${t.up} på vei opp` : `${t.next.first ? "første" : "neste"} avgang ${hm(t.next.hour, 0)}`;
+      const en = t.active ? `${t.up} on the way up` : `${t.next.first ? "first" : "next"} departure ${hm(t.next.hour, 1)}`;
+      if (el.dataset.say !== nb) {
+        el.dataset.say = nb;
+        el.lastChild.firstChild.textContent = nb;
+        el.lastChild.lastChild.textContent = en;
+      }
+    } else if (p.kind === "planet") {
       const m = Math.round(p.lightMin);
       if (el.dataset.lm !== String(m)) {
         el.dataset.lm = String(m);
@@ -190,11 +197,58 @@ function placePeaks(list) {
         el.lastChild.lastChild.textContent = m + " light-minutes away";
       }
     }
+  }
+
+  /* Where each shown plaque's text runs. Near an edge of a narrow screen a
+     plaque slides in to stay whole, and its hairline stays on the spot it
+     names. */
+  const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
+  const span = new Map();
+  for (const p of shown) {
+    const px = p.x * w, half = marks.get(p.name).offsetWidth / 2;
+    const nudge = Math.max(0, 6 + half - px) + Math.min(0, w - 6 - half - px);
+    span.set(p.name, { px, nudge, l: px + nudge - half, r: px + nudge + half });
+  }
+  /* Two plaques closer than a plaque's width stagger onto two rows. The one
+     lifted is the one whose hairline then runs clear of the other's text. */
+  let lastX = -1e9, row = 0, prev = null;
+  const rows = new Map();
+  for (const p of shown) {
+    const px = p.x * w;
+    row = px - lastX < 120 ? 1 - row : 0;
+    rows.set(p.name, row);
+    if (row && prev && rows.get(prev.name) === 0) {
+      const a = span.get(prev.name), b = span.get(p.name);
+      if (b.px > a.l && b.px < a.r && !(a.px > b.l && a.px < b.r)) { rows.set(prev.name, 1); rows.set(p.name, 0); row = 0; }
+    }
+    lastX = px; prev = p;
+  }
+  /* A lifted plaque whose text runs over the one below it rises clear of
+     that one's text, not just a row. */
+  const lift = new Map(), h = peaksEl.clientHeight;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const textH = (el) => [...el.children].reduce((sum, c) => sum + c.offsetHeight, 0);
+  shown.forEach((p, i) => {
+    if (!rows.get(p.name)) return;
+    const a = span.get(p.name);
+    let px = 3.4 * rem;
+    for (const q of [shown[i - 1], shown[i + 1]]) {
+      if (!q || rows.get(q.name)) continue;
+      const b = span.get(q.name);
+      if (a.l < b.r + 8 && b.l < a.r + 8)
+        px = Math.max(px, (p.y - q.y) * h + 1.6 * rem + textH(marks.get(q.name)) + 6);
+    }
+    lift.set(p.name, px.toFixed(1) + "px");
+  });
+  for (const p of list) {
+    const el = marks.get(p.name);
     const on = rows.has(p.name);
     el.classList.toggle("on", on);
     if (on) {
-      el.style.transform = `translate3d(${(p.x * 100).toFixed(2)}cqw, ${(p.y * 100).toFixed(2)}cqh, 0) translate(-50%, -100%)`;
-      el.style.setProperty("--lift", rows.get(p.name) ? "3.4rem" : "1.6rem");
+      const { nudge } = span.get(p.name);
+      el.style.transform = `translate3d(${(p.x * 100).toFixed(2)}cqw, ${(p.y * 100).toFixed(2)}cqh, 0) translate(calc(-50% + ${nudge.toFixed(1)}px), -100%)`;
+      el.style.setProperty("--nudge", nudge.toFixed(1) + "px");
+      el.style.setProperty("--lift", lift.get(p.name) || "1.6rem");
     }
   }
   for (const [name, el] of marks) if (!list.some((p) => p.name === name)) el.classList.remove("on");
@@ -325,7 +379,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=24");
+    const { start } = await import("./bergen/scene.js?v=25");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {

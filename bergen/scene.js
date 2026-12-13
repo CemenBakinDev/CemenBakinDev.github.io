@@ -10,10 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=24";
-import * as W from "./weather.js?v=24";
-import * as C from "./calendar.js?v=24";
-import { Renderer, FW_MAX } from "./renderer.js?v=24";
+import * as A from "./astro.js?v=25";
+import * as W from "./weather.js?v=25";
+import * as C from "./calendar.js?v=25";
+import * as FB from "./floibanen.js?v=25";
+import { Renderer, FW_MAX } from "./renderer.js?v=25";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -41,13 +42,15 @@ async function bytes(url) {
 }
 
 export async function load(base) {
-  const [scene, terrain, stars, buildings, roads] = await Promise.all([
+  const [scene, terrain, stars, buildings, roads, floibanen] = await Promise.all([
     fetch(base + "scene.json").then((r) => r.json()),
     bytes(base + "terrain.bin"),
     bytes(base + "stars.bin"),
     bytes(base + "buildings.bin"),
     /* Street lights are a layer, not the scene: without them it still draws. */
     bytes(base + "roads.bin").catch(() => null),
+    /* So is Fløibanen. */
+    fetch(base + "floibanen.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
   const g = scene.grid, n = g.w * g.h;
   const vlen = new DataView(terrain.buffer, terrain.byteOffset, 4).getUint32(0, true);
@@ -86,7 +89,7 @@ export async function load(base) {
     st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
-  return { ...scene, heights, lights, canopy, stars: st, roads, buildings: await buildingMesh(buildings, scene.camera) };
+  return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera) };
 }
 
 /* Long loops at startup stop every 30 ms and let the page answer input. */
@@ -489,6 +492,8 @@ export async function start(canvas, opts = {}) {
   const R = await new Renderer(canvas, data).init();
   R.setStreets(streetLamps(data));
   data.roads = null;
+  const funicular = data.floibanen ? FB.line(data.floibanen) : null;
+  const funOut = {};
   const north = data.north;
 
   /* The calendar. Its file loads only once a month needs it; the rockets
@@ -684,36 +689,56 @@ export async function start(canvas, opts = {}) {
       /* The street lights' sensors see less light under cloud. */
       streetSun: s.apparent - 1.5 * Math.max(c.cloud, c.cloudLow),
       decor, fw, flash: fw ? cal.flash : null, flags: occ.may && !!cal.decor, occasions: occ, wxSource,
+      funicular: funicular ? FB.frame(funicular, ms, funOut, smooth(1, -5, s.apparent)) : null,
     };
   }
 
   /* ------------------------------------------------------------- labels */
+
+  /* Where world point p lands on screen (0..1 across and down), bent by
+     the earth like the terrain; null when it is behind the camera or off
+     the edges. */
+  function onScreen(f, p) {
+    const v = f.vp;
+    const cx = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12];
+    const cy = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13];
+    const cw = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15];
+    if (cw <= 0) return null;
+    const x = (cx / cw * 0.5 + 0.5), y = (1 - (cy / cw * 0.5 + 0.5));
+    if (x < 0.02 || x > 0.98 || y < 0 || y > 1) return null;
+    return { x, y };
+  }
+  /* Is a point d metres off hidden behind a nearer ridge? March the sight line. */
+  function behind(f, p, d) {
+    for (let k = 1; k < 120; k++) {
+      const t = k / 120;
+      if (t > 0.97) break;
+      const qx = f.cam[0] + (p[0] - f.cam[0]) * t, qz = f.cam[2] + (p[2] - f.cam[2]) * t;
+      const qy = f.cam[1] + (p[1] - f.cam[1]) * t;
+      const dd = d * t;
+      if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) return true;
+    }
+    return false;
+  }
 
   function labels(f) {
     if (!opts.onLabels) return;
     const out = [];
     for (const s of data.summits) {
       const d = Math.hypot(s.x - f.cam[0], s.z - f.cam[2]);
-      const drop = d * d / (2 * 6371e3 / 0.87);
-      const p = [s.x, s.grid - drop, s.z, 1];
-      const v = f.vp;
-      const cx = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12];
-      const cy = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13];
-      const cw = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15];
-      if (cw <= 0) continue;
-      const x = (cx / cw * 0.5 + 0.5), y = (1 - (cy / cw * 0.5 + 0.5));
-      if (x < 0.02 || x > 0.98 || y < 0 || y > 1) continue;
-      /* Is the summit hidden behind a nearer ridge? March the sight line. */
-      let hidden = false;
-      for (let k = 1; k < 120; k++) {
-        const t = k / 120;
-        if (t > 0.97) break;
-        const qx = f.cam[0] + (s.x - f.cam[0]) * t, qz = f.cam[2] + (s.z - f.cam[2]) * t;
-        const qy = f.cam[1] + (p[1] - f.cam[1]) * t;
-        const dd = d * t;
-        if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) { hidden = true; break; }
-      }
-      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x, y, hidden, dist: d });
+      const p = [s.x, s.grid - d * d / (2 * 6371e3 / 0.87), s.z, 1];
+      const at = onScreen(f, p);
+      if (!at) continue;
+      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d), dist: d });
+    }
+    /* Fløibanen: a plaque over its upper station, saying what the cars are
+       doing. */
+    if (f.funicular) {
+      const P = funicular.json.cars[0].path, top = P[P.length - 1];
+      const d = Math.hypot(top[0] - f.cam[0], top[2] - f.cam[2]);
+      const p = [top[0], top[1] + 6 - d * d / (2 * 6371e3 / 0.87), top[2], 1];
+      const at = onScreen(f, p);
+      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d), dist: d, trip: f.funicular.state });
     }
     /* A planet gets a label when you could see it there: above the hills,
        the sky dark enough for its brightness, and not behind cloud. */
@@ -729,13 +754,9 @@ export async function start(canvas, opts = {}) {
       const limit = sunAlt > -2 ? -99 : Math.min(6, -4 + (-2 - sunAlt) * 1.25);
       if (alt < 0.3 || seen > limit || cover > 0.75) continue;
       const p = [f.cam[0] + d[0] * 2e4, f.cam[1] + d[1] * 2e4, f.cam[2] + d[2] * 2e4];
-      const vv = f.vp;
-      const cx = vv[0] * p[0] + vv[4] * p[1] + vv[8] * p[2] + vv[12];
-      const cy = vv[1] * p[0] + vv[5] * p[1] + vv[9] * p[2] + vv[13];
-      const cw = vv[3] * p[0] + vv[7] * p[1] + vv[11] * p[2] + vv[15];
-      if (cw <= 0) continue;
-      const x = cx / cw * 0.5 + 0.5, y = 1 - (cy / cw * 0.5 + 0.5);
-      if (x < 0.02 || x > 0.98 || y < 0 || y > 1) continue;
+      const at = onScreen(f, p);
+      if (!at) continue;
+      const { x, y } = at;
       let hidden = false;
       const half = data.grid.w * data.grid.res / 2;
       for (let k = 1; k <= 160 && !hidden; k++) {

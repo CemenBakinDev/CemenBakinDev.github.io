@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=24">
-<link rel="stylesheet" href="first.css?v=24">
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="fonts/fonts.css?v=25">
+<link rel="stylesheet" href="first.css?v=25">
+<link rel="stylesheet" href="styles.css?v=25">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -159,6 +159,17 @@
     </li>
 
     <li class="goal">
+      <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
+      <h3 lang="en">Fløibanen on its timetable</h3>
+      <h3 lang="nb">Fløibanen etter rutetabellen</h3>
+      <p lang="en">The funicular up Fløyen runs in the scene as it runs in Bergen: both cars, on Fløyen’s published timetable, through its tunnels and past each other in the passing loop, lit inside after dark. The line is OpenStreetMap’s, with its tunnels and stops, 840 m along the rails where Fløyen gives 848 m. The rails’ height is Kartverket’s terrain model along it, and the lower station’s 18 m is Fløyen’s 320 m at the top less its 302 m climb. The timetable: from 07:30 on weekdays and 08:00 at weekends and on public holidays, the last car at midnight, on the hour and the half hour before 10:00 and after 19:00. Between them Fløyen says every 10 to 15 minutes, and its departure board read 10:00, 10:15 direct, 10:30, so here it is every quarter hour, the ones on the hour and the half hour stopping on the way. In summer, between 09:00 and 15:00, only those on the hour stop.</p>
+      <p lang="nb">Fløibanen går i scenen slik den går i Bergen: begge vognene, etter Fløyens publiserte rutetabell, gjennom tunnelene og forbi hverandre i møtesporet, med lys inne når det er mørkt. Traséen er OpenStreetMaps, med tunneler og stopp, 840 m langs skinnene der Fløyen oppgir 848 m. Skinnenes høyde er Kartverkets terrengmodell langs traséen, og nedre stasjons 18 m er Fløyens 320 m på toppen minus stigningen på 302 m. Rutetabellen: fra 07.30 på hverdager og 08.00 i helger og på helligdager, siste avgang ved midnatt, hver hele og halve time før 10.00 og etter 19.00. Mellom dem sier Fløyen hvert 10. til 15. minutt, og avgangstavla deres viste 10.00, 10.15 direkte, 10.30, så her går den hvert kvarter, og avgangene hver hele og halve time stopper underveis. Om sommeren, mellom 09.00 og 15.00, stopper bare de hver hele time.</p>
+      <p lang="en">The two cars hang on one cable, so when one stops at a station the other stops too, wherever it is: a trip that stops does so four times. Fløyen gives 4 m/s and six minutes for such a trip. Starting and stopping at 0.5 m/s² is assumed, which leaves 27.5 s at each stop and makes a direct trip 3 min 38 s; Wikipedia’s table gives the new cars 4 to 7 m/s, so the direct trips may well be quicker than drawn. Rødhette is red and Blåmann blue, 16.49 m long as Fløyen gives them; their width and height are not published and are guesses. Which of the two goes up is not published either: here they take turns. The extra trips run when the queue is long are in no timetable, and not here. From the fjord a car is two or three pixels, so a plaque over the upper station says which one is on its way up, or when the next leaves. <code>node tools/check_floibanen.mjs</code> runs a year of it against those rules, every departure and every 15 s: 18 870 trips in 2027, none wrong, the cars always at opposite ends of the cable and never moving between trips. The cars and their lights add about 0.2 ms to a frame at 1440 × 900 (13.9 against 13.7 ms, the median frame averaged over four runs of 250 frames each).</p>
+      <p lang="nb">De to vognene henger i samme kabel, så når den ene stopper ved en stasjon, stopper den andre også, hvor den enn er: en tur som stopper, gjør det fire ganger. Fløyen oppgir 4 m/s og seks minutter for en slik tur. Start og stopp med 0,5 m/s² er antatt, og det gir 27,5 s ved hvert stopp og 3 min 38 s for en direktetur; Wikipedias tabell gir de nye vognene 4 til 7 m/s, så direkteturene går nok fortere enn tegnet. Rødhette er rød og Blåmann blå, 16,49 m lange slik Fløyen oppgir; bredde og høyde er ikke publisert og er gjetninger. Hvilken av dem som går opp, er heller ikke publisert: her bytter de på. Ekstraturene når køen er lang, står ikke i noen rutetabell, og ikke her. Fra fjorden er en vogn to-tre piksler, så et skilt over øvre stasjon sier hvilken som er på vei opp, eller når neste går. <code>node tools/check_floibanen.mjs</code> kjører et helt år mot de reglene, hver avgang og hvert 15. sekund: 18 870 turer i 2027, ingen feil, vognene alltid i hver sin ende av kabelen og aldri i bevegelse mellom turene. Vognene og lyset deres legger rundt 0,2 ms til et bilde i 1440 × 900 (13,9 mot 13,7 ms, medianbildet i snitt over fire runder på 250 bilder hver).</p>
+      <p class="how"><code>tools/bake_floibanen.py</code> · <code>bergen/floibanen.js</code> · <code>tools/check_floibanen.mjs</code></p>
+    </li>
+
+    <li class="goal">
       <p class="verdict failed"><span lang="en">Not done</span><span lang="nb">Ikke gjort</span></p>
       <h3 lang="en">The clouds where they really are</h3>
       <h3 lang="nb">Skyene der de faktisk er</h3>
@@ -179,6 +190,7 @@
             <tr><th lang="en">Buildings</th><th lang="nb">Bygninger</th><td>176 KB</td></tr>
             <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
             <tr><th lang="en">Street lights</th><th lang="nb">Gatelys</th><td>17 KB</td></tr>
+            <tr><th lang="en">Fløibanen’s line</th><th lang="nb">Fløibanens trasé</th><td>3 KB</td></tr>
             <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>52 KB</td></tr>
             <tr><th lang="en">December, May and the New Year only: where the decorations go</th><th lang="nb">Bare desember, mai og nyttår: hvor pynten skal</th><td>17 KB</td></tr>
           </tbody>
@@ -254,8 +266,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 3 998 lines of plain JavaScript and GLSL in eight files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 3 998 linjer ren JavaScript og GLSL i åtte filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 4 454 lines of plain JavaScript and GLSL in nine files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 4 454 linjer ren JavaScript og GLSL i ni filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
     </li>
   </ol>
 </section>
@@ -305,7 +317,8 @@
     <li><b lang="en">Terrain and surface models</b><b lang="nb">Terreng- og overflatemodell</b> © Kartverket, <a href="https://hoydedata.no" rel="noopener">hoydedata.no</a>, CC BY 4.0</li>
     <li><b lang="en">Weather</b><b lang="nb">Vær</b> MET Norway, Locationforecast, CC BY 4.0</li>
     <li><b lang="en">Geomagnetic Kp index and the aurora oval (OVATION Prime)</b><b lang="nb">Geomagnetisk Kp-indeks og nordlysovalen (OVATION Prime)</b> NOAA Space Weather Prediction Center</li>
-    <li><b lang="en">Buildings, roads, street lights and summits</b><b lang="nb">Bygninger, veier, gatelys og fjelltopper</b> © OpenStreetMap contributors, ODbL</li>
+    <li><b lang="en">Buildings, roads, street lights, summits and Fløibanen’s line</b><b lang="nb">Bygninger, veier, gatelys, fjelltopper og Fløibanens trasé</b> © OpenStreetMap contributors, ODbL</li>
+    <li><b lang="en">Fløibanen’s timetable, speed, trip time, height and car length</b><b lang="nb">Fløibanens rutetabell, fart, reisetid, høyder og vognlengde</b> Fløyen, <a href="https://www.floyen.no/floibanen/apningstider" rel="noopener">floyen.no/floibanen/apningstider</a> · <a href="https://www.floyen.no/floibanen/historie" rel="noopener">floyen.no/floibanen/historie</a> (2026-12-13)</li>
     <li><b lang="en">Stars</b><b lang="nb">Stjerner</b> Yale Bright Star Catalogue, 5th revised edition (Hoffleit &amp; Warren)</li>
     <li><b lang="en">Planets</b><b lang="nb">Planeter</b> E. M. Standish, Keplerian Elements for Approximate Positions of the Major Planets (JPL); A. Mallama &amp; J. L. Hilton, Computing apparent planetary magnitudes (2018)</li>
     <li><b lang="en">Type</b><b lang="nb">Skrift</b> Instrument Serif, Schibsted Grotesk, IBM Plex Mono, all SIL Open Font License</li>
@@ -329,7 +342,7 @@
   </div>
 </section>
 
-<script src="main.js?v=24" defer></script>
-<script type="module" src="kolofon.js?v=24"></script>
+<script src="main.js?v=25" defer></script>
+<script type="module" src="kolofon.js?v=25"></script>
 </body>
 </html>

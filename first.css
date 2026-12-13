@@ -372,7 +372,7 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .peak.on { opacity: 1; }
 /* A summit answers a pointer: its temperature on top, from MET. */
-.peak.on:not(.planet) { pointer-events: auto; cursor: help; }
+.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
 .peak em {
   font: 500 .62rem/1.25 var(--mono);
   font-style: normal;
@@ -400,6 +400,7 @@ a:hover { text-decoration-thickness: 2px; }
   width: 1px; height: var(--lift, 1.6rem);
   margin-top: .3rem;
   background: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .1));
+  translate: calc(-1 * var(--nudge, 0px)) 0;
 }
 @media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .55rem; } }
 

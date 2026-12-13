@@ -380,7 +380,7 @@ a:hover { text-decoration-thickness: 2px; }
   will-change: transform;
 }
 .peak.on { opacity: 1; }
-.peak.on:not(.planet) { pointer-events: auto; cursor: help; }
+.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
 .peak em {
   font: 500 .62rem/1.25 var(--mono);
   font-style: normal;
@@ -408,6 +408,7 @@ a:hover { text-decoration-thickness: 2px; }
   width: 1px; height: var(--lift, 1.6rem);
   margin-top: .3rem;
   background: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .1));
+  translate: calc(-1 * var(--nudge, 0px)) 0;
 }
 @media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .55rem; } }
 .hero-in {
@@ -595,19 +596,19 @@ main, .hero-in, .hero-foot {
   ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAACQBACdASogABIAPs1aoEunpaMhsBgMAPAZiWcAwoARUiiRc/RD3XBHuQBgEoAA/FLrbcvk+bOd/PYuxvnhjiOOZWhEkvlAL3kWfen38r07IUeEAEs19KUSwFUS5sllAdVJ7ifgtkqC1XVvhKhMuFOO/EwUkZx/dXWEHUAs2ZNjAAAA") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAADQAwCdASogABIAPtFWpE0oJCMiMBgIAQAaCWUAygAPNY1gb1KhuFgA+mDPYsBWZUgzfFtWoZidrI0CiLCZZKtooeJY0VAl7WSOZuag9vmtbBWFsqkC6h+0zKK/SsJPM91ZXtz3oX2op4fsir1wDcqed4W1uVCmiT8AAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAABQBACdASogABIAPtFYpE0oJSOiMBgIAQAaCWMAtsgQ7N8qM+ma42GOh+0gAP65XBfPNr0B1B3876vNsxxr1oZN8jImNBT+cyk1FpcrXOxIpUbsKv9GK4AI921e9cfOYniSgAAA"); }
+.scene { background: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAACQBACdASogABIAPtFaoEuoJaMhsBgMAQAaCWcAwoAPQvyW+LgzF4A61RODTwAA/FqdR6MvcVj0Q02mqQnRQooHMPHI7VwrV2jLu57AdY98akCIhezrRujqfSWAa6D9WONcIyLEgEaHsZx/Zk4djhPWsvnqAJaBSUIbbipGZNjAAA==") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAAAQBACdASogABIAPtFYpE0oJKMosBgIARAaCWUAygAPNY1gb1rwW2bjAAD6YM9iwFZlSDN8W1ahmJ2sjQKIsJlkq2ih4ljRUCXtZI5m5qD2+a1sFYWyqQLBF74bphJ/pySLBE9IfW0HhHvW2naTWXPZYN2Yt+YJfAA="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAABQBACdASogABIAPtFYpE0oJSOiMBgIAQAaCWMAtsgQ7N8qM+ma42GOh+0gAP65XBfPNr0B1B3876vNsxxr1oZN8jImNBT+cyk1FpcrXOxIpXUtFb/RiuACPdtXvXHzmJ4koAAA"); }
 [data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAABwAwCdASogABIAPtFYpEuoJSOhsAgBABoJaQDPZCHezkHXl+gA/vVqGWxoGeCddFl94SygXj++uKiWchjLdGWCV/uOPQsDiTfmAAAA"); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAACwAwCdASoQACIAPr1Qn0unJSKhtUgA4BeJYwC7AB1cRkjq4aIuoADWheDvv0VX7gwpJ6EWqv+FsOl/fZkYNzGDmZy9Q4OkKiME0E5SUxnz5/4mFeHl3MAA"); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPr1MnkunJCKhtUgA4BeJYwCdMoAClarz/eJqUdZoAAD5lWe5vw3+IWuvvAdpRA1muCNXrvH9HrfvMWwvlDcyVe9l5v49sehrNZi6sIyH090gAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAAAwBACdASoQACIAPsFMnkunpCKhtUgA8BgJQBOmUJBTBvuyEoHIf1HpnAAA/uMIkUuvgUsKP8vnRo+o6s+/3qRnvB0GhjadE525uBZRPueTybSqgAA="); }
+.scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAwCdASoQACIAPr1Qn0unJSMhtUgA4BeJYwCw7B1cbuGVvcs5LAAA1oXg76Sd+TirD8FCv6q/236lNcOBvttqmw0WZS5r7Hea6H85yFFvNAzeblAn330ngAA="); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPr1MnkunJCKhtUgA4BeJYwCdMoAClarz/eJqUdZoAAD5lWe5vw3+IWuvvAdpRA1muCNXrvH9HrfyXNGI16BhiE5JKTi5ksHwHg7bYSag8l3wAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJQBOmUJBTCLdrjx490AD+6hQ/DyojTH19r7SF1VVsNIDdRcZo04id0WqjyiEGYgHI/gJZEUtK3AAA"); }
 [data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAAAwAwCdASoQACIAPsFOn0unpKKhtUgA8BgJZwDM0D6jk8d4AP7zcdlA0WMNV1i+iZvsOJunody82ObaNgA="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=24" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=24"></noscript>
+<link rel="stylesheet" href="styles.css?v=25" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=25"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -875,7 +876,7 @@ main, .hero-in, .hero-foot {
   </div>
 </section>
 
-<script src="main.js?v=24" defer></script>
-<script type="module" src="home.js?v=24"></script>
+<script src="main.js?v=25" defer></script>
+<script type="module" src="home.js?v=25"></script>
 </body>
 </html>
