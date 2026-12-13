@@ -143,6 +143,17 @@ than they run, like the street lights, because the far terrain mesh is coarser
 than the rails' heights; their lights ride at the end of the street lights'
 buffer (`Renderer.setStreets`), so they cost no draw call of their own.
 
+**The name in the fjord.** `home.js` (nameSheet) draws the h1's words into a
+canvas where the h1 sets them and hands it to `api.setName`; `bergen/scene.js`
+(nameAt) stands that sheet on the water each frame so it covers the type, and
+the renderer draws it only into the mirror pass. It redraws the sheet whenever
+the h1 moves against the canvas, so a change to the hero's type or layout needs
+nothing else. To check the alignment, draw the sheet in the main pass with
+depth writes on and outline the h1 in red (`-webkit-text-stroke`): the sheet's
+glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
+`wind_speed` in the browser (Playwright `page.route`); today's wind breaks it up
+too much to judge.
+
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
 python3 tools/check_astro.py a.json` compares positions with astropy (the

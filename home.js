@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=25";
+import { context } from "./bergen/gl.js?v=26";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -372,14 +372,68 @@ function timeControl(api) {
   return sync;
 }
 
+/* ------------------------------------------------------- the reflection */
+
+/* The fjord mirrors the name. bergen/scene.js stands a sheet of light on the
+   water exactly behind the h1; this draws that sheet: the same words in the
+   same type, white on clear, placed where the h1 sets them, and says where
+   that is on the canvas. It is drawn again whenever the type moves against
+   the canvas (a new window size, a caption that changed its height). */
+function nameSheet(api) {
+  const h1 = hero.querySelector("h1"), node = h1 && h1.firstChild;
+  let last = "", ready = false;
+  const draw = () => {
+    if (!ready) return;
+    const cv = canvas.getBoundingClientRect(), hr = h1.getBoundingClientRect();
+    const key = [hr.left - cv.left, hr.top - cv.top, hr.width, hr.height, cv.width, cv.height].map(Math.round).join();
+    if (key === last || !cv.width || !cv.height) return;
+    last = key;
+    const cs = getComputedStyle(h1), size = parseFloat(cs.fontSize);
+    const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    const type = () => { g.font = font; if ("letterSpacing" in g) g.letterSpacing = cs.letterSpacing; };
+    type();
+    const asc = g.measureText(node.data).fontBoundingBoxAscent;
+    const words = [...node.data.matchAll(/\S+/g)].map((m) => {
+      const r = document.createRange();
+      r.setStart(node, m.index);
+      r.setEnd(node, m.index + m[0].length);
+      return [m[0], r.getBoundingClientRect()];
+    });
+    if (!words.length) return;
+    const left = Math.min(...words.map(([, r]) => r.left)) - 2;
+    const right = Math.max(...words.map(([, r]) => r.right)) + 2;
+    const top = Math.min(...words.map(([, r]) => r.top));
+    const base = Math.max(...words.map(([, r]) => r.top + asc));
+    c.width = Math.ceil(right - left);
+    c.height = Math.ceil(base + size * 0.04 - top);
+    type();
+    g.fillStyle = "#fff";
+    for (const [w, r] of words) {
+      g.save();
+      g.translate(r.left - left, r.top + asc - top);
+      g.scale(r.width / g.measureText(w).width, 1);
+      g.fillText(w, 0, 0);
+      g.restore();
+    }
+    const X = (x) => (x - cv.left) / cv.width, Y = (y) => (y - cv.top) / cv.height;
+    api.setName(c, [X(left), Y(top), X(left + c.width), Y(top + c.height)], Y(base));
+  };
+  if (!node || node.nodeType !== 3) return () => {};
+  /* After the type has arrived (its font, and its slide in). */
+  const anims = hero.querySelector(".hero-in").getAnimations().map((a) => a.finished.catch(() => {}));
+  Promise.all([document.fonts ? document.fonts.ready : null, ...anims]).then(() => { ready = true; draw(); });
+  return draw;
+}
+
 /* -------------------------------------------------------------- start */
 
 async function go(gl) {
   if (!gl.ok) { hero.classList.add("is-still"); return; }
   hero.classList.add("is-loading");
-  let api, syncClock = () => {};
+  let api, syncClock = () => {}, syncName = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=25");
+    const { start } = await import("./bergen/scene.js?v=26");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -391,6 +445,7 @@ async function go(gl) {
       onLabels: placePeaks,
       onSlow(ms) { console.info(`Bergen is drawn once a minute: this device took ${Math.round(ms)} ms a frame.`); },
       onState(s) {
+        syncName();
         lastSun = s.sun.apparent;
         if (readNb) readNb.textContent = line(s, 0);
         if (readEn) readEn.textContent = line(s, 1);
@@ -406,6 +461,7 @@ async function go(gl) {
   window.__bergen = api;
   bergenApi = api;
   syncClock = timeControl(api);
+  syncName = nameSheet(api);
 
   if (reduced) { setInterval(() => api.redraw(), 60000); return; }
 

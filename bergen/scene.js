@@ -10,11 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=25";
-import * as W from "./weather.js?v=25";
-import * as C from "./calendar.js?v=25";
-import * as FB from "./floibanen.js?v=25";
-import { Renderer, FW_MAX } from "./renderer.js?v=25";
+import * as A from "./astro.js?v=26";
+import * as W from "./weather.js?v=26";
+import * as C from "./calendar.js?v=26";
+import * as FB from "./floibanen.js?v=26";
+import { Renderer, FW_MAX } from "./renderer.js?v=26";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -477,6 +477,11 @@ function litShare(ms) {
   return H[i] * (1 - f) + H[(i + 1) % 24] * f;
 }
 
+/* How bright the name's sheet is against the white type it stands behind.
+   Full brightness made the reflection compete with the line under the name;
+   this was chosen by eye at noon, dusk and night on calm water. */
+const NAME_GAIN = 0.45;
+
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /* ------------------------------------------------------------------ start */
@@ -590,7 +595,7 @@ export async function start(canvas, opts = {}) {
     return [{ temperature: t, cloud: 0.3, cloudLow: 0.05, fog: 0, humidity: 0.75, windFrom: 160, wind: 3, rain: 0, symbol: null }, "assumed"];
   }
 
-  const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5) };
+  const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5), name: null };
   const start0 = performance.now();
 
   function frameParams(tSec) {
@@ -637,6 +642,7 @@ export async function start(canvas, opts = {}) {
     R.setSpan(2 * Math.atan(Math.tan(fovY / 2) * aspect) / D2R + 16);
     const proj = perspective(fovY, aspect, 4, 60000);
     const view = lookDir(eye, dir);
+    const name = nameAt(eye, dir, fovY, aspect, tSec);
     const vp = mul4(proj, view);
 
     const M = A.starMatrix(ms, LAT, LON);
@@ -690,7 +696,43 @@ export async function start(canvas, opts = {}) {
       streetSun: s.apparent - 1.5 * Math.max(c.cloud, c.cloudLow),
       decor, fw, flash: fw ? cal.flash : null, flags: occ.may && !!cal.decor, occasions: occ, wxSource,
       funicular: funicular ? FB.frame(funicular, ms, funOut, smooth(1, -5, s.apparent)) : null,
+      name,
     };
+  }
+
+  /* Where the name stands for its reflection: a sheet upright on the water,
+     square to the camera's heading, its foot where the ray through the
+     foot of the type meets the fjord, and its corners where the rays through
+     the type's corners meet that sheet. Seen from the camera it then covers
+     exactly what the type covers, so the water mirrors it just under the
+     type, wherever the camera drifts. None when the type's foot is not over
+     the water. */
+  function nameAt(eye, d, fovY, aspect, tSec) {
+    const nm = state.name;
+    if (!nm) return null;
+    const ty = Math.tan(fovY / 2), tx = ty * aspect;
+    let rx = -d[2], rz = d[0];
+    const rl = Math.hypot(rx, rz); rx /= rl; rz /= rl;
+    const ux = -d[1] * rz, uy = d[0] * rz - d[2] * rx, uz = d[1] * rx;
+    const ray = (u, v) => {
+      const a = (2 * u - 1) * tx, b = (1 - 2 * v) * ty;
+      return [d[0] + a * rx + b * ux, d[1] + b * uy, d[2] + a * rz + b * uz];
+    };
+    const [x0, y0, x1, y1] = nm.box;
+    const foot = ray((x0 + x1) / 2, nm.base);
+    if (foot[1] > -0.005) return null;
+    const t = -eye[1] / foot[1];
+    const fl = Math.hypot(d[0], d[2]), nx = d[0] / fl, nz = d[2] / fl;
+    const k = (nx * foot[0] + nz * foot[2]) * t;
+    [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(([u, v], i) => {
+      const r = ray(u, v), s = k / (nx * r[0] + nz * r[2]);
+      nm.corners[i * 3] = eye[0] + r[0] * s;
+      nm.corners[i * 3 + 1] = eye[1] + r[1] * s;
+      nm.corners[i * 3 + 2] = eye[2] + r[2] * s;
+    });
+    if (nm.t0 == null) nm.t0 = tSec;
+    const fade = reduced || slow ? 1 : smooth(0, 2.5, tSec - nm.t0);
+    return { corners: nm.corners, gain: NAME_GAIN * fade };
   }
 
   /* ------------------------------------------------------------- labels */
@@ -866,6 +908,14 @@ export async function start(canvas, opts = {}) {
       return c ? c.temperature : null;
     },
     get pinned() { return !!pinned; },
+    /* The name's type (a canvas, white on clear) and where it lies on the
+       canvas, as fractions: box [left, top, right, bottom], and its foot
+       (the baseline). It is reflected in the fjord. null takes it away. */
+    setName(img, box, base) {
+      R.setName(img);
+      state.name = img ? { box, base, corners: new Float32Array(12), t0: state.name ? state.name.t0 : null } : null;
+      if (reduced || slow) api.redraw();
+    },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },
     /* Render n frames back to back and wait for the GPU each time: the cost

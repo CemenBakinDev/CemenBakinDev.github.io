@@ -1217,6 +1217,43 @@ void main() {
   o = vec4(fogged(col, vPos), 1.0);
 }`;
 
+/* The name, standing on the water. The page sets the name in type over the
+   scene; this is the same name as a sheet of light placed in the world so
+   that, seen from the camera, it lies exactly behind the type, its foot on
+   the fjord (scene.js finds where). It is drawn only into the mirrored pass,
+   so what the page shows is its reflection: under the type, upside down,
+   and broken by the same waves that break the mountains'. */
+export const NAME_VS = /* glsl */ `#version 300 es
+uniform mat4 uVP;
+uniform vec3 uCorner[4];   /* top left, top right, foot left, foot right */
+out vec2 vUV;
+out float vY;
+void main() {
+  vec3 p = uCorner[gl_VertexID];
+  vUV = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vY = p.y;
+  p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const NAME_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+in float vY;
+out vec4 o;
+uniform sampler2D uName;   /* the type, white on clear */
+uniform sampler2D uExp;
+uniform float uExposure;
+uniform float uGain;
+void main() {
+  if (vY < 0.0) discard;
+  float a = texture(uName, vUV).a;
+  /* As bright, after the eye has adapted, as the type over it: whatever the
+     hour, the reflection is of the white name the page shows. */
+  float ex = uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
+  o = vec4(vec3(1.0, 0.98, 0.95) * a * uGain / ex, 0.0);
+}`;
+
 /* May's flags: real cloth, lit and fogged like the walls they hang by, not
    points of light. Each is a small grid that streams downwind and waves,
    and hangs limp when the air is still. */

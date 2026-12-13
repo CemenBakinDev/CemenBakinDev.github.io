@@ -12,8 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=25";
-import { ATTRS } from "./gl.js?v=25";
+import * as S from "./shaders.js?v=26";
+import { ATTRS } from "./gl.js?v=26";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -56,6 +56,7 @@ export class Renderer {
       fw: this.program(S.FW_VS, S.GLOW_FS),
       flag: this.program(S.FLAG_VS, S.FLAG_FS),
       car: this.program(S.CAR_VS, S.CAR_FS),
+      name: this.program(S.NAME_VS, S.NAME_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
@@ -467,6 +468,20 @@ export class Renderer {
     this.planetMesh = { vao, vb, data: null };
   }
 
+  /* The name's type, white on clear (a canvas), for its reflection. */
+  setName(img) {
+    const gl = this.gl;
+    if (!img) { if (this.nameTex) gl.deleteTexture(this.nameTex); this.nameTex = null; return; }
+    if (!this.nameTex) this.nameTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.nameTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
   /* Fløibanen: the two cars' faces, rewritten each frame, nine floats a
      vertex: position, normal, (along, up, which car). Their lights ride at
      the end of the street lights (setStreets). */
@@ -813,6 +828,22 @@ export class Renderer {
       gl.uniform1f(dp.u.uDecor, f.decor);
       gl.bindVertexArray(this.decorMesh.vao);
       gl.drawArrays(gl.POINTS, 0, this.decorMesh.count);
+    }
+    /* The name, in the mirror only: the water shows its reflection. */
+    if (mirror && this.nameTex && f.name) {
+      const np = this.progs.name;
+      gl.useProgram(np.p);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.depthMask(false);
+      gl.uniformMatrix4fv(np.u.uVP, false, f.vp);
+      gl.uniform3fv(np.u.uCorner, f.name.corners);
+      gl.uniform1f(np.u.uGain, f.name.gain);
+      gl.uniform1f(np.u.uExposure, f.exposure);
+      this.bind(np, "uName", this.nameTex, 3);
+      this.bind(np, "uExp", this.exp[this.expCur].t, 6);
+      gl.bindVertexArray(this.emptyVAO || (this.emptyVAO = gl.createVertexArray()));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     if (f.fw && f.fw.count) {
       const fp = this.progs.fw;
