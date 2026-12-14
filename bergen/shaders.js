@@ -79,7 +79,81 @@ float fbm(vec2 p) {
    term saturates. */
 float hazeK() {
   float hum = clamp(uWx2.w, 0.0, 1.0);
-  return 1.0 + hum * 2.5 + pow(hum, 8.0) * 14.0 + uWx.z * 25.0 + 22.0 * (1.0 - exp(-max(uWx.w, 0.0) / 1.5));
+  return 1.0 + hum * 2.5 + pow(hum, 8.0) * 14.0 + uWx.z * 4.0 + 22.0 * (1.0 - exp(-max(uWx.w, 0.0) / 1.5));
+}
+
+/* Fog that lies in the valleys. MET gives the share of the area under fog;
+   here it is a layer on the water and in the bowl, its top uneven, from a
+   few tens of metres to about a hundred and thirty, under the hillside
+   houses, drifting with the wind, so the town goes into it in banks and
+   the mountains stand up out of it. From inside a layer you would see
+   nothing, so the camera's own stretch of water is left clear and the fog
+   starts a few hundred metres out: the point is to see it lie. Only the
+   part of a ray below the highest top can be in fog (fogWalk). Without fog
+   in the forecast none of it runs. */
+const float FOG_NEAR = 420.0;
+float fogMax() { return 30.0 + 100.0 * clamp(uWx.z, 0.0, 1.0); }
+float fogTopAt(vec2 xz, vec2 drift) {
+  float a = clamp(uWx.z, 0.0, 1.0);
+  vec2 q = (xz + drift) / 1100.0;
+  float n = vnoise(q) * 0.6 + vnoise(q * 2.9 + 5.3) * 0.4;
+  float cover = smoothstep(0.78 - 0.55 * a, 0.98 - 0.45 * a, n);
+  return fogMax() * cover * (0.6 + 0.4 * n);
+}
+/* Optical depth from the camera along d for len metres (len < 0: to the
+   end of the layer); then, for its light, how high up the fog it was met,
+   0 at the water to 1 at its top, and how far off. The ray is cut at fixed
+   distances, each stretch twice the last, and in each the fog's top is
+   taken where the whole stretch's middle is, so neighbouring pixels share
+   their samples and a bank's edge stays soft wherever a ray happens to
+   end. Through each stretch the integral is exact: density 1 up to the
+   lower part of the top, falling linearly to 0 at the top. With steps 1
+   the whole ray is one stretch: enough for a point of light. */
+float fogG(float h, float lo, float w) {
+  float u = clamp(h, lo, lo + w) - lo;
+  return min(h, lo) + u - u * u / (2.0 * w);
+}
+vec3 fogWalk(vec3 d, float len, int steps) {
+  float top = fogMax();
+  float t1 = len < 0.0 ? 30000.0 : len;
+  if (d.y > 1e-4) t1 = min(t1, (top - uCam.y) / d.y);
+  if (t1 <= FOG_NEAR) return vec3(0.0);
+  vec2 drift = vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * 0.35 * uTime;
+  float ta = FOG_NEAR, tau = 0.0, hw = 0.0, tw = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float full = steps == 1 ? t1 : i == 5 ? 30000.0 : ta * 2.0;
+    float tb = min(full, t1), tm = 0.5 * (ta + full);
+    /* The clear stretch around the camera ends gradually, taken where this
+       ray's own stretch is, so the fog on the water has no seam. */
+    float tp = fogTopAt(uCam.xz + d.xz * tm, drift) * smoothstep(FOG_NEAR, FOG_NEAR + 800.0, 0.5 * (ta + tb));
+    float w = tp * 0.45 + 6.0, lo = tp - w;
+    float ha = uCam.y + d.y * ta, hb = uCam.y + d.y * tb, dh = hb - ha;
+    float g = abs(dh) > 0.05 ? (fogG(hb, lo, w) - fogG(ha, lo, w)) / dh
+                             : clamp((tp - ha) / w, 0.0, 1.0);
+    float sl = g * (tb - ta);
+    tau += sl;
+    hw += sl * clamp((uCam.y + d.y * 0.5 * (ta + tb)) / max(tp, 1.0), 0.0, 1.0);
+    tw += sl * 0.5 * (ta + tb);
+    if (full >= t1) break;
+    ta = full;
+  }
+  float k = 2.0e-3 + 3.0e-3 * clamp(uWx.z, 0.0, 1.0);
+  return tau > 0.0 ? vec3(tau * k, hw / tau, tw / tau) : vec3(0.0);
+}
+
+/* The fog's own light. Lit like the underside of a deck, brighter toward
+   its top where the sky reaches it, glowing toward a low sun the way a
+   cloud of droplets scatters forward, and at night lit from inside by the
+   town's lamps. hor is the sky low down that way and deck the light under
+   a deck (deckDay), both of which the callers have at hand already. */
+vec3 fogLight(vec3 d, vec3 fw, vec3 hor, vec3 deck) {
+  float up = fw.y;
+  vec3 c = mix(deck, hor, 0.5) * (0.72 + 0.45 * up);
+  float mu = max(dot(d, uSunDir), 0.0);
+  c += uSunCol * (0.012 + 0.07 * pow(mu, 8.0)) * smoothstep(-0.02, 0.06, uSunDir.y);
+  /* The town lies one to four kilometres off; the fjord beyond is dark. */
+  c += vec3(0.95, 0.8, 0.64) * 1.6e-5 * uNight * (1.1 - 0.6 * up) * exp(-fw.z / 2600.0) + uFlash * 1.5;
+  return c;
 }
 
 /* ACES, Narkowicz fit. */
@@ -383,8 +457,12 @@ void main() {
   col = mix(col, cHigh, high * fade2);
   col = mix(col, cLow, low * fade1);
 
-  /* Fog: the forecast's fog fraction pulls the whole sky toward one grey. */
-  col = mix(col, deckLight() * 0.9, uWx.z * 0.9);
+  /* Fog: the layer's own band along the horizon, uneven like its top, with
+     the sky clear above it unless the forecast has cloud too. */
+  if (uWx.z > 0.0) {
+    vec3 fw = d.y > -0.01 ? fogWalk(normalize(vec3(d.x, max(d.y, 0.0005), d.z)), -1.0, 0) : vec3(0.0);
+    if (fw.x > 1e-3) col = mix(fogLight(d, fw, skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay()), col, exp(-fw.x));
+  }
   o = vec4(col, 1.0);
 }`;
 
@@ -486,7 +564,8 @@ vec3 fogged(vec3 col, vec3 p) {
   vec3 dd = normalize(vec3(d.x, max(d.y, 0.0) + 0.02, d.z));
   /* Under a full deck the air is lit by the deck alone, so overcast haze
      is the deck's cool grey, not the low sun's warmth behind it. */
-  vec3 inscat = mix(skyLUT(dd), deckLight() * 0.85, min(1.0, max(uWx.x, uWx.y) * 1.05));
+  vec3 hor = skyLUT(dd), deck = deckDay();
+  vec3 inscat = mix(hor, deckLight() * 0.85, min(1.0, max(uWx.x, uWx.y) * 1.05));
   /* Low cloud: if the forecast has it, the upper slopes vanish into it. */
   float base = 520.0 - 260.0 * uWx.y;
   float inCloud = smoothstep(base, base + 180.0, p.y) * uWx.y;
@@ -497,12 +576,13 @@ vec3 fogged(vec3 col, vec3 p) {
      thicker when the air is wet. */
   inscat += vec3(1.0, 0.8, 0.62) * 3.5e-7 * uNight * (0.6 + uWx2.w + 3.0 * uWx.z) * exp(-max(p.y, 0.0) / 400.0);
   col = col * tr + inscat * (1.0 - tr);
-  /* Fog proper: a layer a few hundred metres thick, thick enough at full
-     cover to leave about a kilometre of visibility. */
-  float fogD = uWx.z * 3.0e-3 * exp(-hAvg / 260.0);
-  float fogT = exp(-fogD * dist);
-  col = mix(cloudCol * 0.9, col, fogT);
-  return mix(col, cloudCol, inCloud * 0.92);
+  col = mix(col, cloudCol, inCloud * 0.92);
+  /* Fog proper: the layer in the valleys (fogWalk). */
+  if (uWx.z > 0.0) {
+    vec3 fw = fogWalk(d, dist, 0);
+    if (fw.x > 1e-3) col = mix(fogLight(d, fw, hor, deck), col, exp(-fw.x));
+  }
+  return col;
 }
 
 `;
@@ -704,9 +784,13 @@ void main() {
   float haze = hazeK();
   vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) + vec3(4.4e-6 * haze);
   vec3 tr = exp(-ext * dist);
-  vec3 inscat = mix(skyLUT(normalize(vec3(V.x, 0.02, V.z))), deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
+  vec3 hor = skyLUT(normalize(vec3(V.x, 0.02, V.z)));
+  vec3 inscat = mix(hor, deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
   col = col * tr + inscat * (1.0 - tr);
-  col = mix(deckLight() * 0.9, col, exp(-uWx.z * 3.0e-3 * dist));
+  if (uWx.z > 0.0) {
+    vec3 fw = fogWalk(V, dist, 0);
+    if (fw.x > 1e-3) col = mix(fogLight(V, fw, hor, deckDay()), col, exp(-fw.x));
+  }
   o = vec4(col, 1.0);
 }`;
 
@@ -1086,6 +1170,7 @@ void main() {
   float hand = 1.0 - smoothstep(2.0, 4.0, wpx);
   vI = on * hand * min(1.0, wpx * wpx / (s * s) * 2.2) * 3.6e-4 * uWinGain * (0.6 + 0.8 * fract(seed * 7.3));
   vCol = mix(vec3(1.0, 0.66, 0.34), vec3(1.0, 0.86, 0.7), fract(seed * 3.1));
+  if (uWx.z > 0.0 && on > 0.5) vI *= exp(-fogWalk(-toCam / d, d, 1).x);
   if (on < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -1118,10 +1203,10 @@ vec3 air(vec3 p) {
   float hAvg = max(0.0, (uCam.y + p.y) * 0.5);
   float haze = hazeK();
   vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) * exp(-hAvg / 8000.0) + vec3(4.4e-6 * haze) * exp(-hAvg / 1200.0);
-  float fogD = uWx.z * 3.0e-3 * exp(-hAvg / 260.0);
+  float fogD = uWx.z > 0.0 ? fogWalk(v / dist, dist, 0).x : 0.0;
   float base = 520.0 - 260.0 * uWx.y;
   float inCloud = smoothstep(base, base + 180.0, p.y) * uWx.y;
-  return exp(-ext * dist) * exp(-fogD * dist) * (1.0 - 0.92 * inCloud);
+  return exp(-ext * dist) * exp(-fogD) * (1.0 - 0.92 * inCloud);
 }
 
 /* Places p on screen, bent by the earth like the terrain, and returns the

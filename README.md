@@ -161,6 +161,21 @@ glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
 `wind_speed` in the browser (Playwright `page.route`); today's wind breaks it up
 too much to judge.
 
+**Valley fog.** MET's `fog_area_fraction` (`c.fog`, 0-1) drives a layer, not a
+global grey: `fogTopAt` gives the fog's top at a point from two noise octaves
+drifting with the wind, up to `fogMax()` (30-130 m, under the hillside houses),
+and `fogWalk` integrates the optical depth along a ray exactly through that
+layer in stretches at fixed distances (420 m, then doubling), so neighbouring
+pixels share their samples and a bank's edge stays soft. The first 420-1220 m
+from the camera are clear on purpose. Every caller tests `uWx.z > 0.0`, and
+`fogAt` in scene.js zeroes MET's traces under 3 % and eases changes over a few
+seconds, so a day without fog pays nothing. Cost with fog at 70 %: about
+1.4 ms at 1440 x 900 (lab `wx=...,0.7,...`). Two traps found while tuning: a
+stretch boundary chosen per ray (instead of fixed) gave every building a hard
+cut-out edge, and the clear zone taken per stretch drew a straight seam across
+the water; `fogLight` takes the sky colour and the deck from its caller because
+fetching them again cost 0.5 ms.
+
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
 python3 tools/check_astro.py a.json` compares positions with astropy (the

@@ -10,11 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=27";
-import * as W from "./weather.js?v=27";
-import * as C from "./calendar.js?v=27";
-import * as FB from "./floibanen.js?v=27";
-import { Renderer, FW_MAX } from "./renderer.js?v=27";
+import * as A from "./astro.js?v=28";
+import * as W from "./weather.js?v=28";
+import * as C from "./calendar.js?v=28";
+import * as FB from "./floibanen.js?v=28";
+import { Renderer, FW_MAX } from "./renderer.js?v=28";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -599,11 +599,25 @@ export async function start(canvas, opts = {}) {
   const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5), name: null };
   const start0 = performance.now();
 
+  /* Fog follows the forecast's nearest hour, which can go from most of
+     the area to none at once: drawn, it rolls in and lifts over some
+     seconds instead. MET's traces of a per cent or two are no fog to see. */
+  const fogEase = { v: null, t: 0 };
+  function fogAt(target, tSec) {
+    const want = target < 0.03 ? 0 : target;
+    if (fogEase.v === null || reduced) fogEase.v = want;
+    else fogEase.v += (want - fogEase.v) * (1 - Math.exp(-Math.max(0, tSec - fogEase.t) / 4));
+    fogEase.t = tSec;
+    if (Math.abs(fogEase.v - want) < 0.002) fogEase.v = want;
+    return fogEase.v;
+  }
+
   function frameParams(tSec) {
     const ms = now();
     const s = A.sun(ms, LAT, LON), m = A.moon(ms, LAT, LON);
     const [c, wxSource] = weatherAt(ms);
-    const mie = 3.996e-6 * (1 + 2.5 * Math.pow(c.humidity, 6) + 5 * c.fog);
+    const fog = fogAt(c.fog, tSec);
+    const mie = 3.996e-6 * (1 + 2.5 * Math.pow(c.humidity, 6) + fog);
     const sunT = transmittance(s.apparent, mie);
     const moonT = transmittance(m.apparent, mie);
     /* Allen's phase law: a half moon is not half as bright as a full one,
@@ -684,7 +698,7 @@ export async function start(canvas, opts = {}) {
       keyDir: keyMoon ? moonDir : sunDir, keyMoon,
       cam: eye, vp, invVP: invert4(vp), proj, view,
       starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
-      wx: [c.cloud, c.cloudLow, c.fog, c.rain],
+      wx: [c.cloud, c.cloudLow, fog, c.rain],
       wx2: [c.temperature, windTo, c.wind, c.humidity],
       mie, kp: opts.kp ?? kpNow, night,
       /* Snow lies above roughly where it would be falling as snow, and in
