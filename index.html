@@ -114,15 +114,37 @@
   src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
   size-adjust: 103.54%; ascent-override: 94.36%; descent-override: 24.92%; line-gap-override: 0%;
 }
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/noto-serif-display-cyrillic.woff2") format("woff2");
+  unicode-range: U+0400-045F;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/noto-serif-display-one.woff2") format("woff2");
+  unicode-range: U+0031;
+}
 :root {
   --ground:   #0a0a0b;
   --raise:    #141416;
+  --field:    #121213;
+  --ridge:    #f5f5f61c;
+  --card:     #141416;
+  --card-line: transparent;
+  --shot-filter: brightness(.88);
+  --card-shadow: none;
   --ink:      #f5f5f6;
-  --ink-2:    #a2a2a8;
-  --ink-3:    #84848c;
+  --ink-2:    #b0b0b6;
+  --ink-3:    #8e8e96;
   --line:     #f5f5f61f;
   --line-2:   #f5f5f610;
-  --bar:      #0a0a0bd4;
+  --bar:      #0a0a0bf2;
   --lift:     0 2px 8px #00000066, 0 28px 60px -24px #000000cc;
   --sheen:    radial-gradient(120% 80% at 50% -10%, #ffffff12, transparent 60%);
   --serif: "Instrument Serif", "Instrument Serif Fallback", "Iowan Old Style", Palatino, Georgia, serif;
@@ -139,12 +161,18 @@
   :root:not([data-theme="dark"]) {
     --ground: #f7f7f8;
     --raise:  #eaeaec;
+    --field:  var(--raise);
+    --ridge:  #0000001f;
+    --card:   #ffffff;
+    --card-line: transparent;
+    --shot-filter: none;
+    --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
     --ink:    #0a0a0b;
-    --ink-2:  #55555c;
+    --ink-2:  #4a4a50;
     --ink-3:  #66666d;
     --line:   #0a0a0b20;
     --line-2: #0a0a0b0d;
-    --bar:    #f7f7f8d4;
+    --bar:    #f7f7f8f2;
     --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
     --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
   }
@@ -152,12 +180,18 @@
 :root[data-theme="light"] {
   --ground: #f7f7f8;
   --raise:  #eaeaec;
+  --field:  var(--raise);
+  --ridge:  #0000001f;
+  --card:   #ffffff;
+  --card-line: transparent;
+  --shot-filter: none;
+  --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
   --ink:    #0a0a0b;
-  --ink-2:  #55555c;
+  --ink-2:  #4a4a50;
   --ink-3:  #66666d;
   --line:   #0a0a0b20;
   --line-2: #0a0a0b0d;
-  --bar:    #f7f7f8d4;
+  --bar:    #f7f7f8f2;
   --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
   --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
 }
@@ -222,8 +256,8 @@ a:hover { text-decoration-thickness: 2px; }
 .topbar.is-scrolled {
   background: var(--bar);
   border-bottom-color: var(--line);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
 }
 @media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
 .bar {
@@ -283,35 +317,39 @@ a:hover { text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { .secnav a::after { transition: none; } }
 @media (max-width: 53.999rem) { .secnav { display: none; } }
 .controls {
-  display: flex; gap: .4rem; align-items: center;
-  margin-left: clamp(.9rem, 2.5vw, 2rem);
+  display: flex; gap: .35rem; align-items: center;
+  margin-left: clamp(.75rem, 2.2vw, 1.75rem);
 }
 .controls button {
-  font: 500 .7rem/1 var(--mono);
-  letter-spacing: .05em;
+  font: 500 .85rem/1 var(--sans);
   color: var(--ink-3);
   background: transparent;
-  border: 1px solid var(--line);
-  padding: .42rem .55rem;
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
-  transition: color .15s, border-color .15s, background-color .15s;
+  transition: color .15s, background-color .15s;
 }
-.controls button:hover { color: var(--ink); border-color: var(--ink-3); }
-@media (max-width: 22rem) {
-  .controls { margin-left: .5rem; gap: .25rem; }
-  .controls button { padding-inline: .4rem; }
-}
+.controls button:hover { color: var(--ink); }
 .seg { display: flex; }
-.seg button:first-child { border-radius: 5px 0 0 5px; }
-.seg button:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
-.seg button[aria-pressed="true"] {
-  color: var(--ground);
-  background: var(--ink);
-  border-color: var(--ink);
-  position: relative; z-index: 1;
+.seg button { padding: .5rem .3rem; }
+@media (min-width: 54rem) { .secnav > a { top: .12em; } .seg button { position: relative; top: .09em; } }
+.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.ghost {
+  display: grid; place-items: center;
+  width: 2rem; height: 2rem;
+  padding: 0;
+  margin-right: -.47rem;
 }
-.ghost { border-radius: 5px; }
+@media (hover: hover) { .ghost:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } }
+.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
+.vh {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}
 .to-dark { display: none; }
+.to-dark, .to-light { line-height: 0; }
 :root[data-theme="light"] .to-dark  { display: inline; }
 :root[data-theme="light"] .to-light { display: none; }
 @media (prefers-color-scheme: light) {
@@ -326,10 +364,10 @@ a:hover { text-decoration-thickness: 2px; }
   position: relative;
   min-height: 100vh;
   min-height: 100svh;
-  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(1.1rem, env(safe-area-inset-bottom));
+  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(2.25rem, 6vh, 3.5rem), env(safe-area-inset-bottom));
   display: grid;
   grid-template-rows: 1fr auto;
-  gap: clamp(1.25rem, 3vh, 2rem);
+  gap: clamp(2rem, 7vh, 4.5rem);
   color: var(--ink);
   background: #2a2838;
   isolation: isolate;
@@ -364,7 +402,7 @@ a:hover { text-decoration-thickness: 2px; }
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / 0) 52%);
+    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .62) 24%, rgb(8 8 14 / .48) 40%, rgb(8 8 14 / .22) 54%, rgb(8 8 14 / .06) 64%, rgb(8 8 14 / 0) 70%);
   pointer-events: none;
 }
 .peaks {
@@ -372,48 +410,9 @@ a:hover { text-decoration-thickness: 2px; }
   container-type: size;
   pointer-events: none;
 }
-.peak {
-  position: absolute; left: 0; top: 0;
-  display: grid; justify-items: center;
-  opacity: 0;
-  transition: opacity .8s ease;
-  will-change: transform;
-}
-.peak.on { opacity: 1; }
-.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
-.peak em {
-  font: 500 .62rem/1.25 var(--mono);
-  font-style: normal;
-  letter-spacing: .08em;
-  white-space: nowrap;
-  color: #f3cf8f;
-  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
-  display: none;
-  order: -1;
-  margin-bottom: .15rem;
-}
-.peak.open em { display: block; }
-.peak b, .peak i {
-  font: 500 .62rem/1.25 var(--mono);
-  font-style: normal;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #fff;
-  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
-}
-.peak i { color: rgb(255 255 255 / .72); letter-spacing: .08em; }
-.peak::after {
-  content: "";
-  width: 1px; height: var(--lift, 1.6rem);
-  margin-top: .3rem;
-  background: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .1));
-  translate: calc(-1 * var(--nudge, 0px)) 0;
-}
-@media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .55rem; } }
 .hero-in {
   align-self: end;
-  max-width: var(--sheet);
+  max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
   text-shadow: 0 1px 24px rgb(0 0 0 / .28);
@@ -421,32 +420,38 @@ a:hover { text-decoration-thickness: 2px; }
 .kicker {
   margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
   font: 400 .72rem/1 var(--mono);
-  letter-spacing: .22em;
+  letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--ink-2);
-}
-.hero .kicker [lang] { position: relative; }
-.hero .kicker [lang]::before {
-  content: "";
-  position: absolute; inset: -.7em -1.1em; z-index: -1;
-  border-radius: 2em;
-  background: rgb(8 8 14 / .5);
-  filter: blur(12px);
 }
 h1 {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(3.5rem, 12.5vw, 11rem);
+  font-size: clamp(3.5rem, 12.5vw, 10.25rem);
   line-height: .9;
   letter-spacing: -.025em;
   text-wrap: balance;
 }
+@media (max-width: 40rem) { .hero h1 { font-size: calc((100vw - 2 * var(--gutter)) / 5.75); } }
 .affil {
   margin: clamp(.8rem, 2vh, 1.2rem) 0 0;
   font-size: clamp(1rem, 1.6vw, 1.15rem);
   color: var(--ink-2);
 }
+.hero-in > .affil:not(.plain) {
+  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
+  text-shadow: 0 0 .7em rgb(0 0 0 / .6), 0 0 .15em rgb(0 0 0 / .5);
+}
+.hero-in > h1:not(.missing) { margin-bottom: .42em; }
+.hero-in { position: relative; }
+.hero-in::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: -40% -12% -20% -12%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .38), rgb(0 0 0 / .16) 60%, transparent);
+  opacity: 0; transition: opacity 1.2s ease;
+}
+.hero[data-ink="light"] .hero-in::before { opacity: 1; }
 .affil a {
   color: var(--ink);
   text-decoration: none;
@@ -455,23 +460,47 @@ h1 {
   transition: border-color .2s ease;
 }
 .affil a:hover { border-bottom-color: var(--ink); }
+.affil .nw { white-space: nowrap; }
 .affil.plain { font-size: .98rem; line-height: 1.55; }
 .hero-foot {
-  max-width: var(--sheet);
+  max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
-  padding-top: .9rem;
-  border-top: 1px solid var(--line);
   display: grid;
-  gap: .45rem 2rem;
-  font: 400 .74rem/1.55 var(--mono);
+  grid-template-areas: "read" "links";
+  gap: .3rem 2.5rem;
+  font: 400 .82rem/1.5 var(--sans);
   color: var(--ink-2);
 }
 @media (min-width: 60rem) {
-  .hero-foot { grid-template-columns: minmax(24rem, 1fr) minmax(0, auto); align-items: baseline; }
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read links"; align-items: baseline; }
 }
 .hero-foot p { margin: 0; text-wrap: pretty; }
-.readout { display: flex; gap: .6rem; align-items: baseline; }
+.whatis { display: none; }
+.readout {
+  grid-area: read;
+  display: flex; gap: .55rem; align-items: baseline;
+  font-size: .82rem;
+  color: rgb(246 246 248 / .72);
+}
+@media (max-width: 40rem) { .readout .minor { display: none; } }
+.readout > span { text-wrap: balance; }
+.rd-lead, .rd-clip { display: block; }
+.rd-clip { overflow: hidden; }
+.rd-facts { display: flex; flex-wrap: wrap; margin-left: -1.1em; }
+.rd-facts > span { position: relative; padding-left: 1.1em; }
+.rd-facts > span.nw { white-space: nowrap; }
+.rd-facts > span::before { content: "\00b7"; position: absolute; left: .45em; }
+.hero-links {
+  grid-area: links;
+  align-self: end;
+  display: flex; flex-wrap: wrap; gap: .4rem 1.5rem;
+  margin-top: .45rem !important;
+}
+@media (min-width: 60rem) { .hero-links { margin-top: 0 !important; } }
+.hero-links a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: .3em; white-space: nowrap; }
+.hero-links a:hover { text-decoration-color: var(--ink); }
+.hero-foot .field-meta { justify-content: flex-start; }
 .readout .dot {
   flex: none;
   width: .45rem; height: .45rem;
@@ -479,14 +508,11 @@ h1 {
   background: var(--ink-3);
   transform: translateY(-.05rem);
 }
-.hero.is-live .readout .dot { background: #7ee2a8; box-shadow: 0 0 0 0 rgb(126 226 168 / .6); animation: live 2.4s ease-out infinite; }
-@keyframes live { 70% { box-shadow: 0 0 0 .45rem rgb(126 226 168 / 0); } 100% { box-shadow: 0 0 0 0 rgb(126 226 168 / 0); } }
+.hero.is-live .readout .dot { background: #7ee2a8; animation: live 2.8s ease-in-out infinite; }
+@keyframes live { 50% { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
-.whatis { color: var(--ink-3); }
-.whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; white-space: nowrap; }
 .time-toggle, .time-back { white-space: nowrap; }
 .time-toggle, .time-back {
-  margin-left: .9rem;
   padding: 0;
   font: inherit;
   color: var(--ink);
@@ -494,7 +520,7 @@ h1 {
   border: 0;
   text-decoration: underline;
   text-decoration-color: var(--line);
-  text-underline-offset: .25em;
+  text-underline-offset: .3em;
   cursor: pointer;
 }
 .time-toggle[hidden] { display: inline-block !important; visibility: hidden; }
@@ -518,13 +544,13 @@ h1 {
   backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line);
   border-radius: 14px;
-  font: 400 .74rem/1.5 var(--mono);
+  font: 400 .82rem/1.5 var(--sans);
   color: var(--ink-2);
 }
 .time-panel[hidden] { display: none; }
 .hero-foot { position: relative; }
 .dial { display: grid; gap: .55rem; }
-.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); letter-spacing: .04em; }
+.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); }
 .dial-head output { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial input {
   width: 100%;
@@ -534,8 +560,8 @@ h1 {
 }
 .moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .95rem; }
 .moments button {
-  font: 500 .7rem/1 var(--mono);
-  letter-spacing: .03em;
+  font: 500 .78rem/1 var(--sans);
+  letter-spacing: 0;
   color: var(--ink);
   background: rgb(255 255 255 / .07);
   border: 1px solid var(--line);
@@ -545,22 +571,19 @@ h1 {
   transition: background-color .15s, border-color .15s;
 }
 .moments button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .5); }
-.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .68rem; line-height: 1.55; }
+.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .76rem; line-height: 1.55; }
 @media (max-width: 40rem) {
-  .time-toggle, .time-back { margin-left: 0; margin-right: .9rem; display: inline-block; margin-top: .35rem; }
-  .whatis a { margin-left: 0; }
   .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
 }
 .golive {
   position: absolute; z-index: 3;
   top: calc(var(--bar-h) + 1.2rem);
-  left: max(var(--gutter), calc((100% - var(--sheet)) / 2));
+  left: max(var(--gutter), calc((100% - var(--sheet)) / 2 + var(--gutter)));
   max-width: calc(100% - 2 * var(--gutter));
   text-align: left;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  font: 500 .72rem/1.35 var(--mono);
-  letter-spacing: .06em;
+  font: 500 .82rem/1.35 var(--sans);
   color: var(--ink);
   background: rgb(8 8 14 / .45);
   border: 1px solid var(--line);
@@ -572,17 +595,21 @@ h1 {
   --ink: #f6f6f8; --ink-2: #ececf2; --ink-3: #dcdce4; --line: #ffffff4d;
   --ground: #0a0a0b;
 }
-.home .topbar:not(.is-scrolled) .wordmark,
-.home .topbar:not(.is-scrolled) .secnav a { text-shadow: 0 1px 12px rgb(0 0 0 / .35); }
 .home .topbar::before {
   content: "";
-  position: absolute; inset: 0 0 auto; z-index: -1;
-  height: calc(var(--bar-h) + 5rem);
-  background: linear-gradient(to bottom, rgb(8 8 14 / .62) 0%, rgb(8 8 14 / .58) var(--bar-h), rgb(8 8 14 / 0));
+  position: absolute; inset: 0 0 -8rem;
+  z-index: -1;
   pointer-events: none;
-  transition: opacity .35s ease;
+  background: linear-gradient(rgb(var(--veil) / calc(.4 * var(--va))), rgb(var(--veil) / calc(.37 * var(--va))) 22%, rgb(var(--veil) / calc(.26 * var(--va))) 42%, rgb(var(--veil) / calc(.13 * var(--va))) 62%, rgb(var(--veil) / calc(.045 * var(--va))) 81%, transparent);
+  transition: opacity .4s ease;
 }
-.home .topbar.is-scrolled::before { opacity: 0; }
+.home .topbar { --veil: 0 0 0; --va: 1; }
+.home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
+:root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
+.home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
+  --veil: 255 255 255; --va: .7;
+  --ink: #111113; --ink-2: #1d1d20; --ink-3: #2a2a2e; --line: #0000002e;
+}
 @keyframes page-in {
   from { transform: translateY(10px); }
 }
@@ -595,20 +622,28 @@ main, .hero-in, .hero-foot {
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
+.menu-btn, .secnav .sheet-lang { display: none !important; }
+@media (max-width: 53.999rem) {
+  .menu-btn { display: inline-grid !important; }
+  .controls > .seg { display: none; }
+  .wordmark { font-weight: 500; }
+  .controls #theme { margin-right: 0; }
+  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+}
 /* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAACQBACdASogABIAPtFaoEuoJaMhsBgMAQAaCWcAwoAPQvyW+LgzF4A61RODTwAA/FqdR6MvcVj0Q02mqQnRQooHMPHI7VwrV2jLu57AdY98akCIhezrRujqfSWAa6D9WONcIyLEgEaHsZx/Zk4djhPWsvnqAJaBSUIbbipGZNjAAA==") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAAAQBACdASogABIAPtFYpE0oJKMosBgIARAaCWUAygAPNY1gb1rwW2bjAAD6YM9iwFZlSDN8W1ahmJ2sjQKIsJlkq2ih4ljRUCXtZI5m5qD2+a1sFYWyqQLBF74bphJ/pySLBE9IfW0HhHvW2naTWXPZYN2Yt+YJfAA="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAABQBACdASogABIAPtFYpE0oJSOiMBgIAQAaCWMAtsgQ7N8qM+ma42GOh+0gAP65XBfPNr0B1B3876vNsxxr1oZN8jImNBT+cyk1FpcrXOxIpXUtFb/RiuACPdtXvXHzmJ4koAAA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAABwAwCdASogABIAPtFYpEuoJSOhsAgBABoJaQDPZCHezkHXl+gA/vVqGWxoGeCddFl94SygXj++uKiWchjLdGWCV/uOPQsDiTfmAAAA"); }
+.scene { background: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAADwBACdASogABIAPtFapE0oJSOiMBgIAQAaCWcAxNgRD+OEySzqXBUEkPuzLr+I64AA/dz5ummaSbnZ7cjuFnLu0QYGo23v94+Zx+qsSMnUayb9+hT/MVVUKM+l69msAsV+Iysvn21DT+p6eg3JMOwisAp6Y5xBzPTheIlGddAAAA==") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAACwBACdASogABIAPtFYpE0oJKOiMBgIAQAaCWUAwoAQ7DhmyStqljJyG7omorIAAMpyccrZ0ZHoIk+ma6mCwXL1Fyn2JO49mZxLGipNJ1kNv7n0ijXGQKsLOIbiUf4VfDij+awnj9nOJbJoe1qbEfwgxLJeF5HAAAA="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACQBACdASogABIAPtFaqU4oJSQiKAqpABoJYwAAKds3EnOqXNpglGCZjKAHeAAA/qJT1GZaWMHj5EpY65xznhki0yNy+p1/hrl6L2fg9X5rVRe1dhTKunNZABStR2uzxVSbgAFtMhso8cAA"); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAAAQBACdASogABIAPtFWpEuoJKOhsAgBABoJZwDJECHez/C7RtVlxbBlgAD+9WmkCsGPCTw2/aJUUoOb1v+C422GbbpROwJEHGlJwB3NZpgAAA=="); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAwCdASoQACIAPr1Qn0unJSMhtUgA4BeJYwCw7B1cbuGVvcs5LAAA1oXg76Sd+TirD8FCv6q/236lNcOBvttqmw0WZS5r7Hea6H85yFFvNAzeblAn330ngAA="); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPr1MnkunJCKhtUgA4BeJYwCdMoAClarz/eJqUdZoAAD5lWe5vw3+IWuvvAdpRA1muCNXrvH9HrfyXNGI16BhiE5JKTi5ksHwHg7bYSag8l3wAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJQBOmUJBTCLdrjx490AD+6hQ/DyojTH19r7SF1VVsNIDdRcZo04id0WqjyiEGYgHI/gJZEUtK3AAA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAAAwAwCdASoQACIAPsFOn0unpKKhtUgA8BgJZwDM0D6jk8d4AP7zcdlA0WMNV1i+iZvsOJunody82ObaNgA="); }
+.scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAwBACdASoQACIAPsFMnkunpCKhtUgA8BgJZQDE2CznzEYmv0BoiJd8xYAA/owhaUcYoG8BLjMy33aCx5orvxbmvUk2sjVdoePL7U1byMkKJqPt0EKKewAA"); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACwAwCdASoQACIAPr1MnkunJCKhtUgA4BeJQBOmUACLvqPGPsaJaAD8f4D+x9a1yZwYcHMjCWCrdGTFKsGh6oP/Q7C5zY8mfpJCzQ8N92bKNz/XGCAAAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAABwAwCdASoQACIAPslWoUunpSMhtVgIAPAZCUAToALMqpEGCIAA/m5JCH0rzDtK8Ha9mriKWFKgTuztFRK1Ue5Y2l89z3/6DKPf/9BnI1YH1XOBl45qQ8fNQ34AAA=="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACQAwCdASoQACIAPsFMn0unpCKhtUgA8BgJZwDKtCzavIiozJgAAP73ciIODa98KzLZccavuN+hBLA/F+/cvRTXbBA2IAAA"); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=26" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=26"></noscript>
+<link rel="stylesheet" href="styles.css?v=27" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=27"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -627,19 +662,27 @@ main, .hero-in, .hero-foot {
       <span>Alexander&nbsp;Fomin</span>
     </a>
 
-    <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
-      <a href="#work"><span lang="en">Work</span><span lang="nb">Arbeid</span></a>
+    <nav class="secnav" id="secnav" aria-label="Seksjoner" data-l10n="sections">
+      <a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
+      <a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
       <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
       <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+      <div class="seg sheet-lang" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
     </nav>
 
     <div class="controls">
       <div class="seg" role="group" aria-label="Språk" data-l10n="language">
-        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
         <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
       </div>
       <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
-        <span class="to-dark">Dark</span><span class="to-light">Light</span>
+        <span class="to-dark"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.2 12.6A6.6 6.6 0 0 1 7.4 3.8a6.6 6.6 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="vh">Dark</span></span><span class="to-light"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="vh">Light</span></span>
+      </button>
+      <button type="button" class="ghost menu-btn" id="menu" aria-expanded="false" aria-controls="secnav" title="Meny" data-l10n-title="menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="m1" d="M3.5 7.25h13"/><path class="m2" d="M3.5 12.75h13"/></svg><span class="vh">Menu</span>
       </button>
     </div>
   </div>
@@ -663,13 +706,16 @@ main, .hero-in, .hero-foot {
   </button>
 
   <div class="hero-in">
-    <p class="kicker"><span lang="en">Websites &amp; software</span><span lang="nb">Nettsider og programvare</span></p>
+    <p class="affil" lang="en">Software engineer at <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. <span class="nw">Oslo and Bergen.</span></p>
+    <p class="affil" lang="nb">Programvareingeniør i <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. <span class="nw">Oslo og Bergen.</span></p>
     <h1>Alexander Fomin</h1>
-    <p class="affil" lang="en">Software engineer at <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. Oslo and Bergen.</p>
-    <p class="affil" lang="nb">Programvareingeniør i <a href="https://soulscaler.no" rel="noopener">SoulScaler</a>. Oslo og Bergen.</p>
   </div>
 
   <div class="hero-foot">
+    <p class="whatis">
+      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din." data-storm="Et tenkt nordlys. Skriv nordlys igjen eller trykk Esc for å gå tilbake.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
+      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser." data-pinned="A moment other than now, computed in your browser." data-storm="An imagined aurora. Type aurora again or press Esc to go back.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
+    </p>
     <p class="readout" data-readout>
       <span class="dot" aria-hidden="true"></span>
       <span lang="nb" data-still="dusk">Bergen 12. desember 2026 kl. 15.45, et stillbilde fra koden som ellers tegner byen live.</span>
@@ -681,9 +727,7 @@ main, .hero-in, .hero-foot {
       <span lang="nb" data-still="day">Bergen 20. august 2026 kl. 14.00, et stillbilde fra koden som ellers tegner byen live.</span>
       <span lang="en" data-still="day">Bergen on 20 August 2026 at 14:00, a still from the code that otherwise draws the city live.</span>
     </p>
-    <p class="whatis">
-      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din." data-storm="Et tenkt nordlys. Skriv nordlys igjen eller trykk Esc for å gå tilbake.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
-      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser." data-pinned="A moment other than now, computed in your browser." data-storm="An imagined aurora. Type aurora again or press Esc to go back.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
+    <p class="hero-links">
       <a href="#made"><span lang="nb">Slik er det gjort</span><span lang="en">How it is made</span></a>
       <button type="button" class="time-toggle" data-time-toggle aria-expanded="false" aria-controls="time-panel" hidden><span lang="nb">Spol i tid</span><span lang="en">Move through time</span></button>
       <button type="button" class="time-back" data-time-back hidden><span lang="nb">Tilbake til nå</span><span lang="en">Back to now</span></button>
@@ -709,11 +753,10 @@ main, .hero-in, .hero-foot {
 <main id="content">
 
 <!-- The three languages are demonstrated rather than asserted: the same
-     person introducing himself in each, behind the sentence that opens it. -->
+     person introducing himself in each. With main.js, one at a time under a
+     NO EN RU switch; without it, all three, open. -->
 <section id="tongues" class="wrap" aria-label="Språk" data-l10n="tongues">
-  <button class="tongue" type="button" lang="nb" aria-expanded="false" aria-controls="bio-nb">
-    <span class="tongue-tag" aria-hidden="true">NO</span>Jeg bygger nettsider som gjør jobben.
-  </button>
+  <p class="tongue" lang="nb">Jeg bygger nettsider som gjør jobben.</p>
   <div class="bio" id="bio-nb" lang="nb" role="region">
     <p><span>Jeg heter Alexander Fomin.</span></p>
     <p><span>Jeg studerer medisinsk vitenskap ved OsloMet og bor mellom Oslo og Bergen.</span></p>
@@ -721,9 +764,7 @@ main, .hero-in, .hero-foot {
     <p><span>Du kan se det jeg har bygget nedenfor.</span></p>
   </div>
 
-  <button class="tongue" type="button" lang="en" aria-expanded="false" aria-controls="bio-en">
-    <span class="tongue-tag" aria-hidden="true">EN</span>I build websites that do the job.
-  </button>
+  <p class="tongue" lang="en">I build websites that do the job.</p>
   <div class="bio" id="bio-en" lang="en" role="region">
     <p><span>My name is Alexander Fomin.</span></p>
     <p><span>I study medical science at OsloMet and live between Oslo and Bergen.</span></p>
@@ -731,9 +772,7 @@ main, .hero-in, .hero-foot {
     <p><span>You can see what I have built below.</span></p>
   </div>
 
-  <button class="tongue" type="button" lang="ru" aria-expanded="false" aria-controls="bio-ru">
-    <span class="tongue-tag" aria-hidden="true">RU</span>Я делаю сайты, которые работают.
-  </button>
+  <p class="tongue" lang="ru">Я делаю сайты, которые работают.</p>
   <div class="bio" id="bio-ru" lang="ru" role="region">
     <p><span>Меня зовут Александр Фомин.</span></p>
     <p><span>Я изучаю медицинские науки в OsloMet и живу между Осло и Бергеном.</span></p>
@@ -741,10 +780,6 @@ main, .hero-in, .hero-foot {
     <p><span>Ниже можно посмотреть, что я сделал.</span></p>
   </div>
 
-  <p class="tongue-note">
-    <span lang="en">Three working languages. Tap one to read it.</span>
-    <span lang="nb">Tre arbeidsspråk. Trykk på ett for å lese det.</span>
-  </p>
 </section>
 
 <!-- The work as an index, not a gallery: eight rows, each a link to the
@@ -765,19 +800,19 @@ main, .hero-in, .hero-foot {
         <span class="ix-name">SoulScaler</span>
         <span class="ix-line" lang="en">The studio’s own site, with its product running in the corner.</span>
         <span class="ix-line" lang="nb">Byråets egen side, med produktet kjørende i hjørnet.</span>
-        <span class="ix-meta"><span lang="en">Web studio · Bergen</span><span lang="nb">Webdesignbyrå · Bergen</span></span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Web studio</span><span class="tag">Bergen</span></span><span lang="nb"><span class="tag">Webdesignbyrå</span><span class="tag">Bergen</span></span></span>
       </a></li>
       <li><a href="nettsider.html#d-eltervaag" data-shot="assets/eltervaag.webp">
         <span class="ix-name">Eltervåg Gruppen</span>
         <span class="ix-line" lang="en">A haulage firm whose phone number is a button on every screen width.</span>
         <span class="ix-line" lang="nb">Et transportfirma der telefonnummeret er en knapp på hver skjermbredde.</span>
-        <span class="ix-meta"><span lang="en">Transport &amp; staffing · Sandnes</span><span lang="nb">Transport og bemanning · Sandnes</span></span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Transport &amp; staffing</span><span class="tag">Sandnes</span></span><span lang="nb"><span class="tag">Transport og bemanning</span><span class="tag">Sandnes</span></span></span>
       </a></li>
       <li><a href="nettsider.html#d-lcpulverlakk" data-shot="assets/lcpulverlakk.webp">
         <span class="ix-name">LC Pulverlakk</span>
         <span class="ix-line" lang="en">A coating shop with the corrosion class in the first paragraph.</span>
         <span class="ix-line" lang="nb">Et lakkeringsverksted med korrosjonsklassen i første avsnitt.</span>
-        <span class="ix-meta"><span lang="en">Surface treatment · Tjelta</span><span lang="nb">Overflatebehandling · Tjelta</span></span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Surface treatment</span><span class="tag">Tjelta</span></span><span lang="nb"><span class="tag">Overflatebehandling</span><span class="tag">Tjelta</span></span></span>
       </a></li>
     </ol>
   </div>
@@ -789,13 +824,13 @@ main, .hero-in, .hero-foot {
         <span class="ix-name">Leadbot</span>
         <span class="ix-line" lang="en">Finds businesses that need a website and rules out the ones that do not. 405 tests.</span>
         <span class="ix-line" lang="nb">Finner bedrifter som trenger nettside og utelukker dem som ikke gjør det. 405 tester.</span>
-        <span class="ix-meta"><span lang="en">Sales tooling · Python</span><span lang="nb">Salgsverktøy · Python</span></span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Sales tooling</span><span class="tag">Python</span></span><span lang="nb"><span class="tag">Salgsverktøy</span><span class="tag">Python</span></span></span>
       </a></li>
       <li><a href="programvare.html#d-timeheist" data-shot="assets/timeheist.webp">
         <span class="ix-name">Time Heist</span>
-        <span class="ix-line" lang="en">A Roblox world built entirely from source: 28 islands, 41 700 lines of Luau.</span>
-        <span class="ix-line" lang="nb">En Roblox-verden bygget helt fra kildekode: 28 øyer, 41 700 linjer Luau.</span>
-        <span class="ix-meta"><span lang="en">Roblox world · Luau</span><span lang="nb">Roblox-verden · Luau</span></span>
+        <span class="ix-line" lang="en">A Roblox world built entirely from source: 28 islands, 41 700 lines of Luau.</span>
+        <span class="ix-line" lang="nb">En Roblox-verden bygget helt fra kildekode: 28 øyer, 41 700 linjer Luau.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Roblox world</span><span class="tag">Luau</span></span><span lang="nb"><span class="tag">Roblox-verden</span><span class="tag">Luau</span></span></span>
       </a></li>
       <li><a href="programvare.html#d-blurt" data-shot="assets/blurt.webp">
         <span class="ix-name">Blurt</span>
@@ -807,7 +842,7 @@ main, .hero-in, .hero-foot {
         <span class="ix-name">Daedalus</span>
         <span class="ix-line" lang="en">A desktop written from the ground up, coloured by the picture on the wall.</span>
         <span class="ix-line" lang="nb">Et skrivebord skrevet fra grunnen av, farget av bildet på veggen.</span>
-        <span class="ix-meta"><span lang="en">Arch Linux desktop · QML</span><span lang="nb">Skrivebord på Arch Linux · QML</span></span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Arch Linux desktop</span><span class="tag">QML</span></span><span lang="nb"><span class="tag">Skrivebord på Arch Linux</span><span class="tag">QML</span></span></span>
       </a></li>
       <li><a href="programvare.html#d-papercut" data-shot="assets/papercut.webp">
         <span class="ix-name">Papercut Labs</span>
@@ -832,23 +867,23 @@ main, .hero-in, .hero-foot {
   <dl class="figures">
     <div>
       <dt><span lang="en">0.3′</span><span lang="nb">0,3′</span></dt>
-      <dd lang="en">Median error in the sun’s position against the astropy library, over 400 random moments in 2026 and 2027. A hundredth of the sun’s own width.</dd>
-      <dd lang="nb">Medianavvik i solas posisjon mot astropy-biblioteket, over 400 tilfeldige tidspunkt i 2026 og 2027. En hundredel av solas egen bredde.</dd>
+      <dd lang="en">Median error in the sun’s position against astropy: a hundredth of its width.</dd>
+      <dd lang="nb">Medianavvik i solas posisjon mot astropy: en hundredel av solas bredde.</dd>
     </div>
     <div>
       <dt>11&#8239;491</dt>
-      <dd lang="en">Buildings in view, extruded from OpenStreetMap outlines. 11 179 of them stand at the height Kartverket’s laser survey measured.</dd>
-      <dd lang="nb">Bygninger i bildet, reist fra OpenStreetMap-omrissene. 11 179 av dem står i høyden Kartverkets laserskanning målte.</dd>
+      <dd lang="en">Buildings from OpenStreetMap, nearly all at the height Kartverket’s laser measured.</dd>
+      <dd lang="nb">Bygninger fra OpenStreetMap, nesten alle i høyden Kartverkets laser målte.</dd>
     </div>
     <div>
       <dt>5&#8239;080</dt>
-      <dd lang="en">Stars from the Yale Bright Star Catalogue, each where it is tonight: precession, the Earth’s turn and Bergen’s latitude applied.</dd>
-      <dd lang="nb">Stjerner fra Yale Bright Star Catalogue, hver der den står i natt: presesjon, jordas rotasjon og Bergens breddegrad regnet inn.</dd>
+      <dd lang="en">Stars from the Yale Bright Star Catalogue, each where it stands tonight.</dd>
+      <dd lang="nb">Stjerner fra Yale Bright Star Catalogue, hver der den står i natt.</dd>
     </div>
     <div>
-      <dt data-fig="ms"><span lang="en">13 ms</span><span lang="nb">13 ms</span></dt>
-      <dd lang="en">Per frame at 1440 × 900 on a laptop’s integrated graphics (Intel UHD Graphics, Alder Lake). The resolution adapts to hold the frame rate on slower hardware.</dd>
-      <dd lang="nb">Per bilde i 1440 × 900 på en bærbar PCs innebygde grafikk (Intel UHD Graphics, Alder Lake). Oppløsningen tilpasser seg for å holde bildefrekvensen på tregere maskiner.</dd>
+      <dt data-fig="ms"><span lang="en">14 ms</span><span lang="nb">14 ms</span></dt>
+      <dd lang="en">Per frame at 1440 × 900 on an ordinary laptop’s built-in graphics.</dd>
+      <dd lang="nb">Per bilde i 1440 × 900 på en vanlig bærbar PCs innebygde grafikk.</dd>
     </div>
   </dl>
 
@@ -871,12 +906,12 @@ main, .hero-in, .hero-foot {
       <span aria-hidden="true">·</span>
       <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
     </p>
-    <p class="credits" lang="en">The skyline above is the ridge line seen from the opening’s camera, traced through the same terrain. Terrain © Kartverket, CC BY 4.0. Weather from MET Norway, CC BY 4.0. Buildings and summits © OpenStreetMap contributors, ODbL. Stars from the Yale Bright Star Catalogue.</p>
-    <p class="credits" lang="nb">Silhuetten over er fjellranden sett fra kameraet i åpningen, sporet gjennom det samme terrenget. Høydedata © Kartverket, CC BY 4.0. Vær fra Meteorologisk institutt, CC BY 4.0. Bygninger og fjelltopper © OpenStreetMap-bidragsytere, ODbL. Stjerner fra Yale Bright Star Catalogue.</p>
+    <p class="credits" lang="en">Terrain © Kartverket and weather from MET Norway, CC BY 4.0. Buildings and summits © OpenStreetMap contributors, ODbL. Stars from the Yale Bright Star Catalogue.</p>
+    <p class="credits" lang="nb">Høydedata © Kartverket og vær fra Meteorologisk institutt, CC BY 4.0. Bygninger og fjelltopper © OpenStreetMap-bidragsytere, ODbL. Stjerner fra Yale Bright Star Catalogue.</p>
   </div>
 </section>
 
-<script src="main.js?v=26" defer></script>
-<script type="module" src="home.js?v=26"></script>
+<script src="main.js?v=27" defer></script>
+<script type="module" src="home.js?v=27"></script>
 </body>
 </html>

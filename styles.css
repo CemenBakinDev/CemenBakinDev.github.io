@@ -11,12 +11,16 @@
   padding-inline: var(--gutter);
 }
 
+#work > .sec-head { padding-top: clamp(3rem, 8vh, 5rem); }
 .sec-head {
   display: grid;
   gap: 1rem 3rem;
   padding: clamp(4.5rem, 12vh, 7.5rem) 0 clamp(2rem, 5vh, 3rem);
 }
-@media (min-width: 52rem) { .sec-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; } }
+/* Top-aligned, as the intro above them is: the title's first line beside the
+   text's first line. Two halves with the numbers' gap, so the text starts on
+   the line of the third number, the one every page shares. */
+@media (min-width: 52rem) { .sec-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(1.5rem, 3vw, 3rem); align-items: start; } }
 .sec-head h2 {
   margin: 0;
   font-family: var(--serif);
@@ -24,6 +28,7 @@
   font-size: clamp(2.6rem, 6.5vw, 4.75rem);
   line-height: .95;
   letter-spacing: -.02em;
+  text-wrap: balance;
 }
 .sec-head p {
   margin: 0;
@@ -45,7 +50,7 @@
   padding-bottom: .8rem;
   border-bottom: 1px solid var(--line);
   font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -78,17 +83,28 @@
   letter-spacing: -.015em;
   transition: transform .45s cubic-bezier(.22, .61, .36, 1);
 }
-.ix-line { color: var(--ink-2); max-width: 40rem; text-wrap: pretty; }
+.ix-line { color: var(--ink-2); max-width: 40rem; text-wrap: balance; }
 .ix-meta { font: 400 .7rem/1.6 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+/* Each tag whole: run together with a dot on a narrow screen, one to a line
+   in the right-hand column of a wide one, never broken in the middle. */
+.ix-meta .tag { white-space: nowrap; }
+.ix-meta .tag + .tag::before { content: " · "; }
 
 @media (min-width: 60rem) {
   .index a {
-    grid-template-columns: 3rem minmax(0, 1.1fr) minmax(0, 1fr) 12rem;
-    align-items: baseline;
+    /* The description starts where the paragraph of the section head above
+       starts: half the measure plus half the numbers' gap. */
+    grid-template-columns: 2.5rem minmax(0, calc((100% + clamp(1.5rem, 3vw, 3rem)) / 2 - 6.5rem)) minmax(0, 1fr) 10rem;
+    align-items: first baseline;
     gap: 2rem;
   }
   .index a::before { grid-row: auto; padding-top: 0; }
-  .ix-meta { text-align: right; }
+  .ix-name { font-size: clamp(1.9rem, 3.4vw, 2.85rem); white-space: nowrap; }
+  /* Right-aligned tracked caps end in a letter space; the negative margin
+     puts the last letter, not the space after it, on the column's edge. */
+  .ix-meta { text-align: right; margin-right: -.1em; }
+  .ix-meta .tag { display: block; white-space: normal; }
+  .ix-meta .tag + .tag::before { content: none; }
 }
 @media (hover: hover) {
   .index:hover a { color: var(--ink-3); }
@@ -120,38 +136,113 @@
 .peek.on { opacity: 1; }
 @media not ((hover: hover) and (pointer: fine)) { .peek { display: none; } }
 
-/* --- the figures ----------------------------------------------------------
-   Four measured numbers about the scene at the top. Big because they are the
-   argument; each one's method is in the colophon. */
+/* The numbers. The four about the scene (.figures, a dl) and each project's
+   (.count, a list) are one component: one rule above, the numbers on a fixed
+   track of four columns, so every strip on the site keeps the same rhythm
+   and a row of three leaves the last column empty. No rules between cells.
+   On a narrow screen two to a row, each number over what it counts. */
 
-.figures {
-  margin: 0;
+.figures, .count {
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(1.5rem, 3vw, 3rem);
+  margin: 0; padding: 0; list-style: none;
   border-top: 1px solid var(--line);
 }
-@media (min-width: 44rem) { .figures { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 72rem) { .figures { grid-template-columns: repeat(4, 1fr); } }
-.figures > div {
-  padding: clamp(1.4rem, 3vh, 2rem) clamp(0rem, 2vw, 1.5rem) clamp(1.4rem, 3vh, 2rem) 0;
-  border-bottom: 1px solid var(--line-2);
-}
-@media (min-width: 44rem) {
-  .figures > div:nth-child(2n) { padding-left: clamp(1rem, 2vw, 1.5rem); border-left: 1px solid var(--line-2); }
-}
-@media (min-width: 72rem) {
-  .figures > div + div { padding-left: clamp(1rem, 2vw, 1.5rem); border-left: 1px solid var(--line-2); }
-}
-.figures dt {
-  font-family: var(--serif);
-  font-size: clamp(3rem, 6vw, 4.5rem);
-  line-height: 1;
+.figures > div, .count li { display: block; padding: clamp(1.4rem, 3vh, 2rem) 0 0; }
+.figures dt, .count b {
+  display: block;
+  font: 400 clamp(2.75rem, 5vw, 4rem)/1 var(--serif);
   letter-spacing: -.02em;
+  color: var(--ink);
   font-variant-numeric: lining-nums;
+  white-space: nowrap;
 }
-.figures dd { margin: .9rem 0 0; font-size: .95rem; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+/* A project's numbers are a line of data, not a headline: smaller than the
+   front page's four. */
+.count b { font-size: clamp(2.4rem, 3.4vw, 3rem); }
+.figures dd, .count span { display: block; max-width: 24ch; margin: .7rem 0 0; font-size: .95rem; line-height: 1.55; color: var(--ink-2); text-wrap: balance; }
+@media (max-width: 51.999rem) {
+  .figures, .count { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .figures > div, .count li { padding-top: 1.3rem; }
+  .figures dt, .count b { font-size: 2.25rem; }
+  .figures dd, .count span { margin-top: .45rem; font-size: .88rem; line-height: 1.45; }
+}
+.count { margin-top: 3rem; }
+/* Every row keeps the four-column track, however many numbers it has, so
+   the strips on a page line up with each other. On a phone three stand in
+   one row rather than two and a stray. */
+@media (max-width: 51.999rem) {
+  .count:has(> li:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .8rem; }
+  .count:has(> li:nth-child(3):last-child) b { font-size: 2rem; }
+  .count:has(> li:nth-child(3):last-child) span { font-size: .82rem; }
+}
+
 .made .more { margin: clamp(2rem, 5vh, 3rem) 0 0; font-size: 1.05rem; }
-.made .more a { text-underline-offset: .3em; }
+/* A sentence with an arrow, not a sentence underlined: the arrow says it
+   goes somewhere, and moves when it is about to. */
+.made .more a { color: var(--ink); text-decoration: none; }
+.made .more a > [aria-hidden] { display: inline-block; transition: transform .3s cubic-bezier(.22, .61, .36, 1); }
+.made .more a:hover > [aria-hidden], .made .more a:focus-visible > [aria-hidden] { transform: translateX(.3rem); }
+@media (prefers-reduced-motion: reduce) { .made .more a > [aria-hidden] { transition: none; } }
+
+/* --- the scene's labels ---------------------------------------------------
+   Here rather than in first.css: they appear only once the scene is live,
+   long after this file has arrived, and the first screen has no room. */
+
+/* Summit plaques, as on a panorama board: name, height, a hairline down to
+   the top itself. Placed by the renderer's own projection, and dropped when
+   a nearer ridge hides the summit. */
+.peak {
+  position: absolute; left: 0; top: 0;
+  display: grid; justify-items: center;
+  opacity: 0;
+  transition: opacity .8s ease;
+  will-change: transform;
+}
+.peak.on { opacity: 1; }
+/* A summit answers a pointer: its temperature on top, from MET. */
+.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
+.peak em {
+  font: 500 .62rem/1.25 var(--mono);
+  font-style: normal;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  color: #f3cf8f;
+  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
+  display: none;
+  order: -1;
+  margin-bottom: .15rem;
+}
+.peak.open em { display: block; }
+.peak b, .peak i {
+  font: 500 .75rem/1.25 var(--mono);
+  font-style: normal;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(255 255 255 / .94);
+  /* A soft shadow, enough to lift the letters off a bright sky without an
+     embossed edge. */
+  text-shadow: 0 1px 2px rgb(0 0 0 / .38), 0 0 6px rgb(0 0 0 / .3);
+}
+.peak i { color: rgb(255 255 255 / .85); letter-spacing: .1em; }
+.peak::after {
+  content: "";
+  width: 1px; height: var(--lift, 1.6rem);
+  margin-top: .3rem;
+  background: linear-gradient(rgb(255 255 255 / .8), rgb(255 255 255 / .15));
+  box-shadow: 0 0 3px rgb(0 0 0 / .35);
+}
+/* A flag at the screen's edge: text from the hairline inward. */
+.peak[data-flag="l"] { justify-items: start; text-align: left; }
+.peak[data-flag="r"] { justify-items: end; text-align: right; }
+/* Over a bright sky the plaques are printed dark, as the bar is. */
+.peaks[data-ink="dark"] .peak b { color: rgb(17 17 19 / .88); text-shadow: 0 0 10px rgb(255 255 255 / .22); }
+.peaks[data-ink="dark"] .peak i { color: rgb(17 17 19 / .74); text-shadow: 0 0 10px rgb(255 255 255 / .22); }
+.peaks[data-ink="dark"] .peak em { color: #7a4f0e; text-shadow: none; }
+.peaks[data-ink="dark"] .peak::after { background: linear-gradient(rgb(17 17 19 / .7), rgb(17 17 19 / .12)); box-shadow: none; }
+@media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .64rem; } }
 
 /* --- the closing field -----------------------------------------------------
    The page ends under the same mountains it opened on: the skyline is the
@@ -166,10 +257,26 @@
   isolation: isolate;
   overflow: hidden;
 }
+/* Its run-up and its height are kept short: the page should end on the
+   mountains, not wait for them. */
+.field { --sky-m: clamp(2.5rem, 6vh, 4rem); --sky-h: clamp(4.5rem, 12vw, 10rem); }
+/* The ridge is the skyline in --ridge; over it, one pixel lower, the same
+   shape filled down to the band it stands on, so only its edge stays: a
+   line where the band is the page's own ground, the top of a gradient where
+   it is not. It ends on exactly the colour of the band, or the foot of the
+   mountains shows as a line. */
 .skyline {
-  height: clamp(5rem, 14vw, 12rem);
-  margin-top: clamp(4rem, 10vh, 7rem);
-  background: linear-gradient(to bottom, var(--raise), var(--ground) 140%);
+  position: relative;
+  height: var(--sky-h);
+  margin-top: var(--sky-m);
+  background: var(--ridge);
+  -webkit-mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
+  mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
+}
+.skyline::after {
+  content: "";
+  position: absolute; inset: 1px 0 -1px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--field) 55%, var(--ground)), var(--field));
   -webkit-mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
   mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
 }
@@ -178,17 +285,17 @@
   display: grid;
   justify-items: center;
   gap: clamp(1rem, 3vh, 1.6rem);
-  padding-top: clamp(3rem, 8vh, 5rem);
-  background: var(--raise);
+  padding-top: clamp(2.25rem, 6vh, 4rem);
+  background: var(--field);
   margin-top: -1px;
   max-width: none;
 }
-.field { background: linear-gradient(to bottom, transparent clamp(9rem, calc(14vw + 7rem), 19rem), var(--raise) 0); }
+.field { background: linear-gradient(to bottom, transparent calc(var(--sky-m) + var(--sky-h)), var(--field) 0); }
 
 .field-status {
   margin: 0;
   font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
@@ -216,82 +323,83 @@
   color: var(--ink-3);
 }
 .field-meta a { color: var(--ink-2); }
+/* On a phone the place gets its own line and the links sit under it,
+   spaced by the gap instead of dots. */
+@media (max-width: 30rem) {
+  .field-meta { column-gap: 1.5rem; }
+  .field-meta > span:first-child { flex-basis: 100%; }
+  .field-meta > span[aria-hidden] { display: none; }
+  .credits { max-width: none; font-size: .7rem; }
+}
 .field-meta a:hover { color: var(--ink); }
 
 .credits {
   max-width: 44rem;
   margin: clamp(1.5rem, 4vh, 2.5rem) 0 0;
-  font-size: .76rem;
+  font-size: .72rem;
   line-height: 1.6;
   color: var(--ink-3);
   text-wrap: pretty;
 }
 
 /* --- the three languages -------------------------------------------------
-   Shown, not claimed. This is the one block on the page that ignores the
-   EN/NO switch on purpose: all three lines are always visible, because the
-   point is that all three exist. */
+   Shown, not claimed: the same sentence and introduction in Norwegian,
+   English and Russian. main.js shows one at a time under a switch of three
+   codes, set as the bar's EN/NO is; with the script blocked all three stand
+   open, one after the other. */
 
 #tongues {
-  padding-block: clamp(4rem, 11vh, 6.5rem);
+  padding-block: clamp(4rem, 11vh, 6.5rem) clamp(.5rem, 2vh, 1.5rem);
   display: grid;
   gap: .1rem;
 }
-[data-lang] #tongues .tongue { display: block; }
+/* On a wide screen the block takes the same two columns as the section
+   heads below it: the sentence and the switch on the left, the
+   introduction on the right, from the same top line. */
+@media (min-width: 52rem) {
+  #tongues[data-enhanced] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* a third row takes whatever height the introduction adds, so the
+       switch stays right under the sentence */
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(1.5rem, 3vw, 3rem);
+    align-content: start;
+  }
+  #tongues[data-enhanced] .tongue { grid-column: 1; grid-row: 1; }
+  #tongues[data-enhanced] .tongue-switch { grid-column: 1; grid-row: 2; align-self: start; }
+  #tongues[data-enhanced] .bio { grid-column: 2; grid-row: 1 / span 3; padding-top: .55rem; }
+}
 .tongue {
-  display: block;
-  width: 100%;
   margin: 0;
   padding: .1rem 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(1.5rem, 4vw, 2.6rem);
-  line-height: 1.22;
+  font-size: clamp(1.5rem, 3.6vw, 2.4rem);
+  line-height: 1.15;
   letter-spacing: -.015em;
-  color: var(--ink-3);
-  transition: color .3s ease;
+  color: var(--ink);
+  text-wrap: balance;
 }
-.tongue:hover { color: var(--ink); }
+#tongues[data-enhanced] .tongue { display: none; }
+#tongues[data-enhanced] .tongue.is-shown { display: block; animation: line-in .5s cubic-bezier(.22, .61, .36, 1); }
+@media (prefers-reduced-motion: reduce) { #tongues[data-enhanced] .tongue.is-shown { animation: none; } }
 
-.tongue-note {
-  margin: clamp(1.25rem, 3vh, 2rem) 0 0;
-  font-size: .92rem;
+.tongue-switch { display: flex; gap: .9rem; margin: clamp(1.1rem, 2.6vh, 1.5rem) 0 0; }
+.tongue-switch button {
+  margin: 0; padding: .55rem 0;
+  border: 0; background: none;
+  font: 500 .85rem/1 var(--sans);
   color: var(--ink-3);
+  cursor: pointer;
+  transition: color .15s;
 }
-
-/* The tag says these are three languages and not three sentences: NO, EN, RU,
-   set in the mono the rest of the site labels things with. */
-.tongue-tag {
-  display: inline-block;
-  width: 2.6rem;          /* rem, not em: the column cannot scale with the line
-                             it labels, or the open sentence starts further in
-                             than the two closed ones */
-  font: 400 .7rem/1 var(--mono);
-  letter-spacing: .12em;
-  color: var(--ink-3);
-  transition: color .3s ease;
+.tongue-switch button:hover { color: var(--ink); }
+.tongue-switch button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+/* In one column: the sentence, the switch, then what it opened. */
+@media (max-width: 51.999rem) {
+  #tongues[data-enhanced] .tongue-switch { order: 1; }
+  #tongues[data-enhanced] .bio { order: 2; }
 }
-@media (max-width: 32rem) { .tongue-tag { width: 2rem; } }
-
-/* The line you have opened leads; the other two step back. Colour alone was
-   doing this job and it was too quiet to read as a choice — the open line is
-   now the full size and the closed ones are visibly smaller, so the block
-   looks like one thing selected out of three rather than three headings. */
-#tongues[data-enhanced] .tongue[aria-expanded="true"] { color: var(--ink); }
-#tongues[data-enhanced] .tongue[aria-expanded="true"] .tongue-tag { color: var(--ink-2); }
-
-#tongues[data-enhanced] .tongue[aria-expanded="false"] {
-  font-size: clamp(1.1rem, 2.9vw, 1.75rem);
-  color: var(--ink-3);
-}
-#tongues[data-enhanced] .tongue[aria-expanded="false"]:hover { color: var(--ink-2); }
-
-.tongue { transition: color .3s ease, font-size .3s cubic-bezier(.22, .61, .36, 1); }
-@media (prefers-reduced-motion: reduce) { .tongue { transition: color .3s ease; } }
 
 /* --- what is behind a sentence ------------------------------------------
    Open by default, so with the script blocked all three introductions are
@@ -333,9 +441,6 @@
 @media (prefers-reduced-motion: reduce) {
   #tongues[data-enhanced] .bio.is-open p span { animation: none; }
 }
-/* the line matching the language you are reading the site in leads */
-[data-lang="en"] .tongue[lang="en"],
-[data-lang="nb"] .tongue[lang="nb"] { color: var(--ink); }
 
 /* --- page frame ---------------------------------------------------------- */
 
@@ -355,7 +460,7 @@
   margin: 0 0 clamp(1.5rem, 4vh, 2.25rem);
   padding-top: clamp(4rem, 11vh, 7rem);
   font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em; text-transform: uppercase;
+  letter-spacing: .12em; text-transform: uppercase;
   color: var(--ink-3);
 }
 .sec::after {
@@ -373,6 +478,8 @@
   color: var(--ink-2);
   text-wrap: pretty;
 }
+.track-head .sec-lede { max-width: 38rem; font-size: clamp(1.12rem, 1.9vw, 1.32rem); line-height: 1.45; }
+.track-head .lede-more { grid-column: 1 / -1; margin: calc(1.5rem - var(--head-gap)) 0 0; }
 
 
 /* --- the websites track --------------------------------------------------
@@ -381,9 +488,12 @@
    all drive it, and with JavaScript blocked it is still a scrollable row.
    The wheel is never hijacked — scrolling down the page always scrolls down. */
 
+/* A page's title, its lede and the paragraph after: the step under a
+   title of 6.5rem is wider than the one between two paragraphs. */
+:root { --head-gap: clamp(1.5rem, 3.2vw, 2.5rem); }
 .track-head {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--head-gap) 1.5rem;
   align-items: end;
 }
 /* One column on a phone, and the DOM order is the reading order there:
@@ -395,137 +505,16 @@
 @media (min-width: 48rem) {
   .track-head { grid-template-columns: minmax(0, 1fr) auto; }
   .track-head > :first-child { grid-column: 1; grid-row: 1; }
-  .track-head .track-nav     { grid-column: 2; grid-row: 1; }
   .track-head .sec-lede      { grid-column: 1 / -1; grid-row: 2; }
 }
 .track-head .sec { padding-top: clamp(3rem, 8vh, 4.5rem); }
 .track-head .sec-lede { margin-bottom: 0; }   /* the grid gap spaces it */
-
-/* The counter and the arrows are driven entirely by main.js, so they stay
-   hidden until it has stamped the section. Without the script the row is
-   still scrollable by touch and trackpad — but a counter reading "1 / 1" and
-   two buttons that do nothing would be worse than no controls at all. */
-.track-nav { display: none; }
-[data-enhanced] .track-nav {
-  display: flex; align-items: center; gap: 1rem;
-  padding-bottom: .2rem;
-}
-.track-count {
-  margin: 0;
-  font: 400 .72rem/1 var(--mono);
-  letter-spacing: .12em;
-  color: var(--ink-3);
-}
-.track-count .num:first-child { color: var(--ink); }
-
-.track-btns { display: flex; gap: .4rem; }
-.tbtn {
-  display: grid; place-items: center;
-  width: 2.4rem; height: 2.4rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: .95rem;
-  cursor: pointer;
-  transition: color .2s ease, border-color .2s ease, opacity .2s ease;
-}
-.tbtn:hover:not([aria-disabled="true"]) { color: var(--ink); border-color: var(--ink-3); }
-.tbtn[aria-disabled="true"] { opacity: .3; cursor: default; }
-
-.track {
-  /* The inset lines the first card up with the section heading above it, and
-     scroll-padding repeats it — without that, the snap point is the card's own
-     edge and the browser scrolls the inset away on load. */
-  --track-inset: max(var(--gutter), calc(50vw - var(--sheet) / 2 + var(--gutter)));
-
-  margin-inline: calc(50% - 50vw);
-  margin-top: clamp(2rem, 5vh, 3rem);
-  padding-inline: var(--track-inset);
-  scroll-padding-inline: var(--track-inset);
-  display: flex;
-  gap: clamp(.75rem, 1.6vw, 1.25rem);
-  padding-block: .5rem;   /* room for the hover lift */
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  /* proximity, not mandatory: the buttons page by a screenful, and hard
-     snapping would drag every page back onto a card boundary. */
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-.track:focus-visible { outline-offset: -2px; }
-.track::-webkit-scrollbar { height: 6px; }
-.track::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
-
-/* --- a card in the row ---------------------------------------------------
-   Small on purpose: the row is an index, not the work. Everything a card
-   claims is a fact you can check without opening it — who it was for, what
-   trade, what it runs on. */
-
-.pcard {
-  flex: 0 0 min(78vw, 19rem);
-  /* no "read more" line: the whole card is the link, and the arrow was
-     furniture. The open state is carried by the border instead. */
-  /* #sites overrides this below: the two client sites are the sales argument,
-     so they get the bigger card and the row that visibly runs off the edge. */
-  scroll-snap-align: start;
-  display: grid;
-  gap: .85rem;
-  padding: .75rem .75rem 1.1rem;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--raise);
-  color: inherit;
-  text-decoration: none;
-  transition: border-color .2s ease, transform .3s cubic-bezier(.22,.61,.36,1);
-}
-.pcard:hover { border-color: var(--ink-3); }
-@media (prefers-reduced-motion: no-preference) {
-  .pcard:hover { transform: translateY(-3px); }
-}
-.pcard.is-open { border-color: var(--ink); }
-
-#sites .pcard { flex-basis: min(84vw, 30rem); }
-#sites .pcard-name { font-size: 1.25rem; }
-
-[data-enhanced].no-scroll .track-nav { display: none; }
-
-.pcard-shot {
-  display: block;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: 8px;
-  border: 1px solid var(--line-2);
-  background: var(--ground);
-}
-.pcard-shot img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-
-.pcard-text { display: block; }
-.pcard-name {
-  display: block;
-  font-size: 1.02rem;
-  font-weight: 600;
-  letter-spacing: -.015em;
-  line-height: 1.25;
-}
-.pcard-sub {
-  display: block;
-  margin-top: .2rem;
-  font: 400 .72rem/1.4 var(--mono);
-  color: var(--ink-3);
-}
 
 /* --- the write-up a card opens ------------------------------------------
    With the script blocked these are simply all open, which is the honest
    fallback: the enhancement collapses them, it does not reveal them. */
 
 .details { margin-top: clamp(2rem, 5vh, 3rem); }
-.detail + .detail { margin-top: clamp(2rem, 5vh, 3rem); }
 
 [data-enhanced] .details { margin-top: 0; }
 [data-enhanced] .detail { display: none; margin-top: 0; }
@@ -582,7 +571,9 @@
 .detail .stage {
   margin-inline: 0;
   padding: clamp(1rem, 2.5vw, 2rem);
-  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--card-line);
   border-radius: 16px;
   display: grid;
   gap: clamp(1rem, 2vw, 1.5rem);
@@ -593,7 +584,12 @@
   .detail .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem); align-items: end; }
 }
 .detail .stage .mob { max-width: 9rem; }
-@media (max-width: 41.999rem) { .detail .stage .mob { max-width: 7rem; } }
+/* On a phone the two screenshots stay side by side, as on a wide screen,
+   rather than stacking into a column twice as tall. */
+@media (max-width: 41.999rem) {
+  .detail .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 24%); align-items: end; gap: .75rem; padding: .85rem; }
+  .detail .stage .mob { max-width: none; border-radius: 10px; }
+}
 
 /* --- chapters ---------------------------------------------------------------
    Since v12 the row of cards is a table of contents and every write-up is
@@ -602,15 +598,6 @@
    The rules above for the strip and the collapsed panels stay for the record
    of how it was; these override them. */
 
-.track {
-  margin: clamp(2rem, 5vh, 3rem) 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: clamp(.75rem, 1.6vw, 1.1rem);
-  overflow: visible;
-  scroll-snap-type: none;
-}
 /* The page's own title, set like the home page's section titles. */
 .track-head .sec {
   margin: 0;
@@ -624,25 +611,27 @@
 }
 .track-head .sec::after { display: none; }
 
-#sites .track { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
-.pcard, #sites .pcard { flex: none; }
-.track-nav { display: none !important; }
 
 .details { margin-top: clamp(3rem, 8vh, 5rem); counter-reset: chapter; }
+/* Projects are parted by space; the next one's picture marks where it
+   starts, so a rule between them only floated in the gap. */
 .detail {
   counter-increment: chapter;
   display: block !important;
-  padding-top: clamp(3rem, 8vh, 5rem);
-  border-top: 1px solid var(--line);
-  scroll-margin-top: var(--bar-h);
+  scroll-margin-top: calc(var(--bar-h) + 1.5rem);
 }
-.detail + .detail { margin-top: clamp(4rem, 10vh, 6.5rem); }
-.detail::before {
+.details .detail-in { padding-top: 0; }
+/* A write-up with one picture lets it take the whole width. */
+.detail .stage:not(:has(.mob)) { grid-template-columns: minmax(0, 1fr); }
+/* The chapter's number sits on the title it belongs to, not alone over the
+   picture. */
+.detail::before { content: none; }
+.detail .case-head::before {
   content: counter(chapter, decimal-leading-zero);
   display: block;
-  margin-bottom: 1rem;
+  margin-bottom: .9rem;
   font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em;
+  letter-spacing: .04em;
   color: var(--ink-3);
 }
 .details .detail .wcard-body h3, .details .detail .case-head h3 {
@@ -703,9 +692,15 @@
 
 .visit { margin: clamp(1.75rem, 4vh, 2.5rem) 0 0; }
 .visit a {
-  font: 500 .95rem/1 var(--mono);
-  letter-spacing: .02em;
+  font: 500 1rem/1 var(--sans);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .3em;
+  transition: text-decoration-color .2s ease;
 }
+.visit a:hover { text-decoration-color: var(--ink); }
 
 /* --- the specification strip --------------------------------------------- */
 
@@ -714,14 +709,14 @@
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 1.5rem clamp(1.25rem, 3vw, 2.5rem);
   margin: clamp(2rem, 5vh, 2.75rem) 0 0;
-  padding: 1.5rem 0;
+  padding: 1.5rem 0 0;
   border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
+@media (max-width: 43.999rem) { .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.25rem; } }
 .specs > div.wide { grid-column: 1 / -1; }
 .specs dt {
   font: 400 .65rem/1 var(--mono);
-  letter-spacing: .13em; text-transform: uppercase;
+  letter-spacing: .12em; text-transform: uppercase;
   color: var(--ink-3);
   margin-bottom: .5rem;
 }
@@ -729,24 +724,23 @@
 .specs dd a { color: inherit; text-decoration-color: var(--line); }
 .specs dd a:hover { color: var(--ink); text-decoration-color: currentColor; }
 
+/* What a project is built with: one quiet line, the names parted by dots,
+   set like the label above it. */
 .chips { list-style: none; margin: 0; padding: 0;
-  display: flex; flex-wrap: wrap; gap: .35rem; }
+  display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; }
 .chips li {
-  font: 400 .68rem/1 var(--mono);
-  color: var(--ink-3);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: .36rem .48rem;
+  font: 400 .92rem/1.4 var(--sans);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 
-/* "live" is a state, so it is marked with a dot rather than a colour — there
-   is no accent hue on this page to spend on it. */
+/* "live" is a state, marked with the same green dot the colophon uses for
+   a goal that held and the front page for a scene that is live. */
 .live { color: var(--ink); }
 .live::before {
   content: ""; display: inline-block;
   width: .42em; height: .42em; margin-right: .55em;
-  border-radius: 50%; background: currentColor;
+  border-radius: 50%; background: #3fb67a;
   vertical-align: .12em;
 }
 
@@ -766,31 +760,40 @@
   white-space: nowrap;
 }
 
-figure { margin: clamp(2.25rem, 6vh, 3.5rem) 0 0; max-width: 52rem; }
+figure { margin: clamp(2.25rem, 6vh, 3.5rem) 0 0; }
 figure.wide { max-width: none; }
 
 .frame {
-  background: var(--raise);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--card-line);
   border-radius: 18px;
   padding: clamp(.6rem, 1.6vw, 1.25rem);
   box-shadow: var(--lift);
 }
+/* Every panel is the full width; a picture in it is at most 34rem tall and
+   centred, so a near-square one does not fill a whole screen. */
+.frame picture { display: contents; }
 .frame img {
-  width: 100%;
+  display: block;
+  width: auto; max-width: 100%;
+  max-height: 34rem;
+  margin: 0 auto;
   border-radius: 10px;
   border: 1px solid var(--line-2);
 }
 
-/* the phone shot is small; it gets a wider stage instead of a smaller frame,
-   so its edges still line up with every other piece of evidence */
+/* A phone's screen stands centred on the same panel as every other picture,
+   the way a product is shown on a stage, with its caption under the panel. */
 figure.phone .frame {
   display: grid; place-items: center;
-  padding: clamp(1.75rem, 5vw, 3.5rem);
+  padding: clamp(1.75rem, 5vw, 3rem);
+  background: var(--card) var(--sheen);
 }
 figure.phone .frame img {
-  width: auto; max-width: 16rem;
+  width: auto; height: auto;
+  max-height: min(32rem, 70vh); max-width: 100%;
   border-radius: 22px;
+  box-shadow: var(--lift);
 }
 
 figcaption {
@@ -802,36 +805,43 @@ figcaption {
   text-wrap: pretty;
 }
 
-/* the one hard fact per project — set apart by a rule, not a box */
+/* The one hard fact per project: its first sentence set as a line of its
+   own, the explanation under it. No rule and no box. */
 .fact {
   margin: clamp(2rem, 5vh, 2.75rem) 0 0;
-  padding-left: 1.15rem;
-  border-left: 2px solid var(--ink);
   font-size: 1rem;
   color: var(--ink-2);
   text-wrap: pretty;
 }
-.fact b { color: var(--ink); font-weight: 600; }
+.fact b {
+  display: block;
+  margin-bottom: .6rem;
+  font-family: var(--serif);
+  font-size: clamp(1.75rem, 2.9vw, 2.1rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  text-wrap: balance;
+}
 
 /* progressive disclosure */
-details {
-  margin-top: 2.25rem;
-  border-top: 1px solid var(--line);
-}
+details { margin-top: 2rem; }
+/* The toggle reads as a line of the text it opens, not as a control. */
 summary {
   cursor: pointer;
   list-style: none;
-  padding: 1rem 0 0;
-  font: 500 .88rem/1 var(--sans);
+  padding: 0;
+  font: 400 1rem/1.3 var(--sans);
   color: var(--ink);
-  display: flex; align-items: center; gap: .55rem;
+  display: flex; align-items: baseline; gap: .5rem;
 }
 summary::-webkit-details-marker { display: none; }
 summary::before {
   content: "+";
-  font: 400 .95rem/1 var(--mono);
-  width: .8rem;
-  color: var(--ink-3);
+  font: 300 1.05rem/1 var(--sans);
+  width: .75rem;
+  color: var(--ink-2);
 }
 details[open] summary::before { content: "\2212"; }
 details > div > p { margin: 1.2rem 0 0; font-size: .96rem; color: var(--ink-2); text-wrap: pretty; }
@@ -847,25 +857,6 @@ details > div { padding-bottom: .5rem; }
    So the numbers are a sentence that happens to open with a numeral. Same
    figures, same checkability, but it reads as a claim rather than a
    dashboard tile. Every one is verifiable against the project's own output. */
-
-.count {
-  margin: clamp(1.75rem, 4vh, 2.5rem) 0 0;
-  max-width: 42rem;
-  font-size: clamp(1.05rem, 2vw, 1.25rem);
-  line-height: 1.75;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.count b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 1.9em;
-  line-height: .8;
-  letter-spacing: -.02em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums lining-nums;
-  margin-right: .03em;
-}
 
 /* --- the creed -----------------------------------------------------------
    Three statements, set large. It used to be three essays; the argument is
@@ -934,7 +925,7 @@ details > div { padding-bottom: .5rem; }
 .block-h {
   margin: 0;
   font: 400 .67rem/1 var(--mono);
-  letter-spacing: .14em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -995,7 +986,7 @@ details > div { padding-bottom: .5rem; }
 }
 .rows dt {
   font: 400 .67rem/1.6 var(--mono);
-  letter-spacing: .1em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -1046,7 +1037,7 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
 }
 .links .k {
   font: 400 .67rem/1.7 var(--mono);
-  letter-spacing: .13em; text-transform: uppercase;
+  letter-spacing: .12em; text-transform: uppercase;
   color: var(--ink-3);
 }
 .links a, .links span:not(.k) { font-size: 1.02rem; }
@@ -1067,20 +1058,31 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
    dot, because it is a state and not decoration. */
 
 .colo { padding-bottom: clamp(3rem, 8vh, 5rem); }
-.colo-head { padding: calc(var(--bar-h) + clamp(3rem, 10vh, 6rem)) 0 clamp(2rem, 5vh, 3rem); }
+.colo-head { padding: clamp(5rem, 14vh, 8rem) 0 clamp(2rem, 5vh, 3rem); }   /* the title where .track-head .sec puts it */
+/* Set like the other pages' titles (.track-head .sec): one size, one place. */
 .page-title {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(3.5rem, 11vw, 8rem);
-  line-height: .9;
+  font-size: clamp(3rem, 9vw, 6.5rem);
+  line-height: .95;
   letter-spacing: -.025em;
 }
+/* A page opens with two sentences at the lede's size; what follows them is
+   body text, so the work starts within the first screen. */
 .lede {
-  max-width: 40rem;
-  margin: clamp(1.25rem, 3vh, 2rem) 0 0;
-  font-size: clamp(1.08rem, 1.8vw, 1.25rem);
-  line-height: 1.55;
+  max-width: 38rem;
+  margin: var(--head-gap) 0 0;
+  font-size: clamp(1.12rem, 1.9vw, 1.32rem);
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.lede-more {
+  max-width: var(--measure);
+  margin: 1.5rem 0 0;
+  font-size: .97rem;
+  line-height: 1.6;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -1089,7 +1091,7 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
   padding-bottom: .9rem;
   border-bottom: 1px solid var(--line);
   font: 400 .7rem/1 var(--mono);
-  letter-spacing: .2em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -1101,15 +1103,18 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0 3rem;
-  padding: clamp(2rem, 5vh, 3rem) 0;
+  padding: clamp(2.5rem, 7vh, 4rem) 0;
   border-bottom: 1px solid var(--line-2);
 }
+/* The text starts on the line of the second number, as the other pages'
+   columns start on theirs: the numbers' four tracks and gap. */
 @media (min-width: 60rem) {
-  .goal { grid-template-columns: 14rem minmax(0, 1fr); }
-  .goal > * { grid-column: 2; }
+  .goal { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: clamp(1.5rem, 3vw, 3rem); }
+  .goal > * { grid-column: 2 / -1; }
   .goal > .verdict { grid-column: 1; grid-row: 1 / span 20; }
 }
-.goal > p, .goal > .data-scroll { max-width: 42rem; }
+.goal > p, .goal > .data-scroll { max-width: 36rem; }
+.goal > p:not(.verdict) { color: var(--ink-2); }
 .data-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .goal > p { margin: 1rem 0 0; text-wrap: pretty; }
 .goal h3 {
@@ -1124,7 +1129,7 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
 .verdict {
   margin: 0 0 1rem;
   font: 500 .7rem/1.4 var(--mono);
-  letter-spacing: .14em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
@@ -1139,30 +1144,38 @@ main + footer .sec { padding-top: clamp(2.5rem, 6vh, 3.5rem); }
 .verdict.held::before { background: #3fb67a; }
 .verdict.failed::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
 .goal > p.verdict::before { counter-increment: none; }
+/* Under the wide layout the number and the verdict share one line,
+   "01 · ● HELD", with room under it before the heading. */
+@media (max-width: 59.999rem) {
+  .goal > .verdict { display: flex; align-items: center; margin-bottom: .75rem; }
+  .goal > .verdict::after { order: -1; margin: 0 .7rem 0 0 !important; }
+}
 .goal > .verdict::after {
   content: counter(goal, decimal-leading-zero);
   display: block;
   margin-top: .6rem;
   color: var(--ink-3);
-  letter-spacing: .2em;
+  letter-spacing: .04em;
 }
 
 .how { font: 400 .74rem/1.6 var(--mono); color: var(--ink-3); }
 .how code, .goal code { font-family: var(--mono); font-size: .9em; }
 .goal p code { padding: .05em .3em; border-radius: 4px; background: var(--raise); }
 
+/* Tabular figures for the numbers only: in this sans they also widen the
+   comma and the full stop, which put spaces into "Merkur, Venus, Mars". */
 table.data {
   margin: 1.25rem 0 .25rem;
   border-collapse: collapse;
   font-size: .92rem;
-  font-variant-numeric: tabular-nums;
   width: 100%;
 }
+table.data td { font-variant-numeric: tabular-nums; }
 table.data th, table.data td { padding: .5rem 1rem .5rem 0; text-align: left; border-bottom: 1px solid var(--line-2); }
 table.data tr > :last-child { padding-right: 0; }
 table.data td { font-family: var(--mono); font-size: .82rem; text-align: right; color: var(--ink); }
 table.data thead th { font: 400 .66rem/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-align: right; }
-table.data thead th:first-child, table.data tbody th { text-align: left; font-weight: 500; }
+table.data thead th:first-child, table.data tbody th { text-align: left; font-weight: 400; }
 table.data tr.off td:last-child { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 [data-lang="en"] table.data [lang="nb"], [data-lang="nb"] table.data [lang="en"] { display: none; }
 /* A group heading over the columns it names, with a rule under it. */
@@ -1185,9 +1198,9 @@ table.data.short-rows tbody th { white-space: nowrap; }
 .steps p { margin: 0; color: var(--ink-2); text-wrap: pretty; }
 .steps p[lang="en"] + p[lang="en"], .steps p[lang="nb"] + p[lang="nb"] { margin-top: .75em; }
 
-.sources { list-style: none; margin: 1.5rem 0 0; padding: 0; max-width: 46rem; }
+.sources { list-style: none; margin: 1.5rem 0 0; padding: 0; }
 .sources li { padding: .7rem 0; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }
-.sources b { display: block; font: 400 .68rem/1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.sources b { display: block; font: 400 .68rem/1.6 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 
 /* --- print: a clean two-page CV -----------------------------------------
    "Send me your CV" is already answered by Ctrl+P. */
@@ -1209,7 +1222,6 @@ table.data.short-rows tbody th { white-space: nowrap; }
   main, .hero-in, .hero-foot { animation: none !important; }
   #tongues { padding-top: 8pt; }
   .tongue { font-size: 9pt; color: #000; }
-  .tongue-note { font-size: 7.8pt; }
   .field {
     min-height: 0; margin-inline: 0; padding: 8pt 0 0; display: block;
     text-align: left; border-top: 1px solid var(--line-2); break-inside: avoid;
@@ -1237,7 +1249,7 @@ table.data.short-rows tbody th { white-space: nowrap; }
 
   /* Each project is one block: title, one-line summary, the specification,
      and the single hard fact. The essay and the images stay on the web. */
-  .track, .pcard, .track-nav, .detail-close { display: none !important; }
+  .toc, .detail-close { display: none !important; }
   [data-enhanced] .detail { display: block !important; grid-template-rows: none !important; }
   [data-enhanced] .detail-in { overflow: visible !important; }
   .detail-in { padding-top: 0; }
@@ -1302,12 +1314,282 @@ table.data.short-rows tbody th { white-space: nowrap; }
   margin: 1.4rem 0 .4rem;
   padding: 1rem 1.1rem .4rem;
   border: 1px solid var(--line);
-  border-left: 3px solid #7ee2a8;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .live-check[hidden] { display: none; }
+/* The box keeps to the text column, as the tables around it do, and its own
+   border closes the last row. */
+.goal > .live-check { max-width: 36rem; box-sizing: border-box; }
+.live-check table.data tr:last-child > * { border-bottom: 0; }
 .live-check-h { margin: 0 0 .5rem; font: 500 .78rem/1.5 var(--mono); color: var(--ink-2); }
 .live-check-fail { display: none; margin: 0 0 .6rem; font: 400 .78rem/1.5 var(--mono); color: var(--ink-3); }
-.live-check.failed { border-left-color: var(--ink-3); }
+.live-check-h::before {
+  content: "";
+  display: inline-block;
+  width: .42rem; height: .42rem;
+  margin-right: .55rem;
+  border-radius: 50%;
+  background: #7ee2a8;
+  vertical-align: .08em;
+}
 .live-check.failed .live-check-fail { display: block; }
 .live-check.failed .live-check-h, .live-check.failed .data-scroll { display: none; }
+
+/* --- a phone's rhythm ------------------------------------------------------
+   The gaps that read as calm on a wide screen read as unfinished on a phone,
+   where a screen holds less: sections and projects close up a third. */
+@media (max-width: 40rem) {
+  .sec-head { padding-top: 4rem; }
+  #work > .sec-head { padding-top: 3rem; }
+  #tongues { padding-top: 3.5rem; }
+}
+
+/* --- one system for the write-ups (2026-12-13) ------------------------------
+   Screen only: the print sheet above sets its own sizes. */
+@media screen {
+  /* Every picture sits on the same panel: one inset, one radius, one border,
+     and the picture fills the panel's width. */
+  .frame {
+    padding: clamp(1rem, 2.5vw, 2rem);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+  }
+  .frame img { width: 100%; max-height: none; border: 0; border-radius: 10px; }
+  .stage img { border: 0; }
+  /* On a phone the same narrow inset as the websites' two-picture panels. */
+  @media (max-width: 41.999rem) { .frame { padding: .85rem; } }
+
+  /* A single phone stands centred on the same full-width panel, its caption
+     under the panel like every other. */
+  figure.phone .frame { padding: clamp(1.5rem, 4vw, 2.5rem); }
+  figure.phone .frame img { width: auto; max-height: min(30rem, 66vh); border-radius: 22px; }
+
+  /* The numbers and the details under them stand on one four-column grid, so
+     a column of figures lines up with the column of facts below it. */
+  @media (min-width: 44rem) {
+    .specs { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: clamp(1.25rem, 3vw, 2.5rem); }
+    .detail .specs { margin-top: 2rem; }
+  }
+  /* On a phone the details close the write-up, after its text. */
+  @media (max-width: 43.999rem) {
+    .detail .specs { margin-top: 3rem; }
+  }
+
+  /* One scale for the space inside a write-up: 3rem between its bands, 4rem
+     before a headline or a picture, 10rem between write-ups. */
+  .detail .wcard-body { margin-top: 3rem; }
+  .detail .prose { margin-top: 4rem; }
+  .detail .prose > * + .fact { margin-top: 4rem; }
+  .detail figure { margin-top: 4rem; }
+  /* A write-up opens on its number and name, then its picture. */
+  .detail .case-head { margin-top: 0; }
+  .detail .case-head + figure, .detail .case-head + .wcard-media { margin-top: clamp(2rem, 5vh, 3rem); }
+  .detail figure + .prose { margin-top: 4rem; }
+
+  /* The front page's list: the tags one line under the description, as on a
+     phone, and the description wider, so every row is two or three lines. */
+  @media (min-width: 60rem) {
+    .index a { grid-template-columns: 2.5rem minmax(0, calc((100% + clamp(1.5rem, 3vw, 3rem)) / 2 - 6.5rem)) minmax(0, 1fr); row-gap: .45rem; }
+    .ix-meta { grid-column: 3; text-align: left; margin-right: 0; }
+    .ix-meta .tag { display: inline; white-space: nowrap; }
+    .ix-meta .tag + .tag::before { content: " · "; }
+  }
+
+  /* The colophon: the number first, the verdict under it, as on a phone. */
+  @media (min-width: 60rem) {
+    .goal > .verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; padding-top: .35rem; }
+    .goal > .verdict::after { grid-column: 1 / -1; grid-row: 1; margin: 0 0 .7rem; }
+  }
+  /* The live check's heading is a sentence: set as one. */
+  .live-check-h { font: 500 .9rem/1.5 var(--sans); color: var(--ink); }
+  .live-check-fail { font: 400 .9rem/1.5 var(--sans); }
+}
+
+/* --- round five (2026-12-13) ------------------------------------------------ */
+@media screen {
+  /* The 404's sentence, set as the other pages' titles are. */
+  /* One line where it fits, so the block starts on the water, not the shore. */
+  h1.missing { font-size: clamp(3rem, 9vw, 6.5rem); line-height: 1; max-width: none; text-wrap: balance; }
+
+  /* The three languages: the chosen one as the headline, the other two a
+     clear step down, a little apart, so it reads as one line and two
+     translations rather than three headings. */
+
+  /* Small mono labels: a size up, so they are crisp rather than faint. */
+  .specs dt { font-size: .72rem; letter-spacing: .1em; }
+  .ix-meta, .index a::before { font-size: .74rem; }
+
+  .field-in { padding-top: clamp(1.5rem, 4vh, 2.5rem); }
+
+  /* The colophon's number and verdict travel with the text they belong to. */
+  @media (min-width: 60rem) {
+    .goal > .verdict { position: sticky; top: calc(var(--bar-h) + 2rem); align-self: start; }
+  }
+
+  /* A phone: body copy a step smaller and closer set, and the front page's
+     list without its number column, so the descriptions get the width. */
+  @media (max-width: 40rem) {
+    body { font-size: 1rem; line-height: 1.55; }
+    .lede { font-size: 1.1rem; line-height: 1.45; }
+    .index a { grid-template-columns: minmax(0, 1fr); }
+    .index a::before { grid-row: auto; padding-top: 0; margin-bottom: .2rem; }
+    .hero .kicker { letter-spacing: .14em; }
+  }
+}
+
+
+/* --- round six (2026-12-13): one system for every page ---------------------- */
+@media screen {
+  /* Ledes are read first, so they are set in the text colour, a step above
+     the grey of the body. */
+  .lede, .sec-lede { color: var(--ink); }
+
+  /* On a wide screen the details stand in a column of their own beside the
+     text, under the fourth figure, instead of a row across the page with the
+     right half of the text column empty under it. */
+  @media (min-width: 60rem) {
+    /* The numbers' own four tracks and gap, so the column of facts starts
+       on the fourth number's line exactly. */
+    .detail-in:has(> .specs), .wcard-body:has(> .specs) {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: clamp(1.5rem, 3vw, 3rem);
+      grid-auto-flow: row dense;
+    }
+    .detail-in:has(> .specs) > *, .wcard-body:has(> .specs) > *,
+    .wcard-body:has(> .specs)::before { grid-column: 1 / -1; }
+    .detail-in:has(> .specs) > .specs, .wcard-body:has(> .specs) > .specs {
+      grid-column: 4; grid-row: span 3; align-self: start;
+      grid-template-columns: minmax(0, 1fr); gap: 1.4rem;
+      margin-top: 4rem; padding: 0;
+      border-top: 0;
+    }
+    .detail-in:has(> .specs) > .prose, .wcard-body:has(> .specs) > :is(.prose, details, .visit) { grid-column: 1 / 4; max-width: 36rem; }
+  }
+
+  /* What a project is built with is a detail like the others: the same
+     text, a comma after each name, never broken inside one. */
+  .chips { display: block; }
+  .chips li { display: inline-block; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; white-space: nowrap; }
+  .chips li:not(:last-child)::after { content: ","; }
+  .chips li:not(:last-child) { margin-right: .3em; }
+  /* The colophon's tools: the same pills, without the dots between them. */
+  /* The colophon's tools: a plain list, one name or command to a line, in
+     quiet mono; a long command wraps inside its own line rather than
+     widening the page. The dots between them in the markup are not shown. */
+  .how { font-size: 0; line-height: 0; }
+  .how code, .goal p.how code {
+    display: block; padding: 0; background: none; border: 0; border-radius: 0;
+    font: 400 .74rem/1.7 var(--mono); color: var(--ink-3);
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  table.data td { white-space: nowrap; }
+
+  /* The table of contents on the two project pages is the front page's
+     list itself, the same markup and rules, numbered from one. */
+  .toc { counter-reset: ix; margin-top: clamp(2.5rem, 6vh, 3.5rem); border-top: 1px solid var(--line); }
+
+  /* The page closer to its end. */
+  .field { --sky-m: clamp(1.5rem, 4vh, 2.5rem); }
+}
+
+/* --- the menu sheet on a narrow screen ----------------------------------------
+   Where the section links do not fit in the bar, the button opens them as a
+   sheet under it, set in the serif like the front page's list. */
+@media (max-width: 53.999rem) {
+  .menu-btn path { transform-origin: 10px 10px; transition: transform .3s cubic-bezier(.22, .61, .36, 1); }
+  .topbar.menu-open .menu-btn .m1 { transform: translateY(2.75px) rotate(45deg); }
+  .topbar.menu-open .menu-btn .m2 { transform: translateY(-2.75px) rotate(-45deg); }
+  .topbar.menu-open { background: var(--ground); border-bottom-color: var(--line); }
+  .home .topbar.menu-open { --ink: inherit; --ink-2: inherit; --ink-3: inherit; --line: inherit; --ground: inherit; }
+  .topbar.menu-open .secnav {
+    display: flex; flex-direction: column; gap: 0;
+    position: absolute; top: 100%; left: 0; right: 0;
+    padding: .25rem var(--gutter) 1.25rem;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 24px 48px rgb(0 0 0 / .18);
+  }
+  .topbar.menu-open .secnav a {
+    padding: .8rem 0;
+    font: 400 1.9rem/1.1 var(--serif); letter-spacing: -.01em;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line-2);
+  }
+  .topbar.menu-open .secnav a:last-of-type { border-bottom: 0; }
+  .topbar.menu-open .secnav a::after { display: none; }
+  /* The page you are on is marked as the bar marks it on a wide screen:
+     full ink and a rule under it. */
+  .topbar.menu-open .secnav a[aria-current="page"] {
+    text-decoration: underline 1px var(--ink-3); text-underline-offset: .2em;
+  }
+  /* The page under the sheet steps back. */
+  .topbar.menu-open::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh;
+    background: rgb(0 0 0 / .4); z-index: -1;
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    animation: scrim .25s ease both;
+  }
+  @keyframes scrim { from { opacity: 0; } }
+  .topbar.menu-open .secnav .sheet-lang {
+    display: flex !important; gap: 1.5rem;
+    margin-top: .75rem; padding-top: 1.1rem;
+    border-top: 1px solid var(--line-2);
+  }
+  .topbar.menu-open .sheet-lang button {
+    padding: .3rem 0; border: 0; background: none; cursor: pointer;
+    font: 400 1rem/1 var(--sans); color: var(--ink-3);
+  }
+  .topbar.menu-open .sheet-lang button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .menu-btn path { transition: none; } }
+}
+
+/* --- round seven (2026-12-13) ---------------------------------------------- */
+@media screen {
+  /* Both languages ship side by side, English first: the hidden English
+     paragraph must not push the Norwegian one down as if it came after it. */
+  .prose > [lang="en"]:first-child + [lang="nb"] { margin-top: 0; }
+
+  /* A screenshot of a white page is the brightest thing on a dark page; on
+     one it is dimmed a little, as a lit screen would be in a dark room. */
+  img.is-light { filter: var(--shot-filter); }
+}
+
+/* --- round eight (2026-12-13) ---------------------------------------------- */
+@media screen {
+  /* Colophon headings keep to the text's measure. */
+  .goal h3 { max-width: 36rem; }
+}
+
+/* Chapters open on a hairline across the column, with room above it, so one
+   project's last line never runs into the next one's name. */
+@media screen {
+  .detail + .detail {
+    margin-top: clamp(5rem, 13vh, 8rem);
+    padding-top: clamp(3rem, 7vh, 4.5rem);
+    border-top: 1px solid var(--line-2);
+  }
+  @media (max-width: 40rem) {
+    .detail + .detail { margin-top: 4rem; padding-top: 2.5rem; }
+  }
+  .detail .wcard-body > .count:first-child { margin-top: 3rem; }
+}
+
+/* --- round nine (2026-12-13) ----------------------------------------------- */
+@media screen {
+  /* Two-line serif titles: the ring of an å clears the descender above. */
+  .sec-head h2 { line-height: 1.04; font-size: clamp(2rem, 3.6vw, 3rem); }
+  /* The statement the page opens with outranks the section titles under it,
+     and keeps to two lines in its column. */
+  .tongue { font-size: clamp(2.25rem, 4.2vw, 3.5rem); line-height: 1.06; }
+  /* The reasoning and the site's link close the text, at one distance. */
+  .prose > details { margin-top: 2rem; }
+  .prose > .visit { margin-top: 1.75rem; }
+  @media (max-width: 40rem) {
+    #tongues .tongue { padding: .35rem 0; }
+    /* Small caps labels track less on a phone, where they sit closer to the
+       text and wide spacing shouts. */
+    .ix-meta, .specs dt, .sec { letter-spacing: .08em; }
+    .ix-meta { font-size: .66rem; }
+  }
+}

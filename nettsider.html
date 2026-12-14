@@ -20,9 +20,9 @@
 <meta property="og:image:alt" content="Alexander Fomin, nettsider og programvare. Programvareingeniør i SoulScaler.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=26">
-<link rel="stylesheet" href="first.css?v=26">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="fonts/fonts.css?v=27">
+<link rel="stylesheet" href="first.css?v=27">
+<link rel="stylesheet" href="styles.css?v=27">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
@@ -43,19 +43,27 @@
       <span>Alexander&nbsp;Fomin</span>
     </a>
 
-    <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
+    <nav class="secnav" id="secnav" aria-label="Seksjoner" data-l10n="sections">
       <a href="nettsider.html" aria-current="page"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
       <a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
       <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+      <div class="seg sheet-lang" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
     </nav>
 
     <div class="controls">
       <div class="seg" role="group" aria-label="Språk" data-l10n="language">
-        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
         <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
       </div>
       <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
-        <span class="to-dark">Dark</span><span class="to-light">Light</span>
+        <span class="to-dark"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.2 12.6A6.6 6.6 0 0 1 7.4 3.8a6.6 6.6 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="vh">Dark</span></span><span class="to-light"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="vh">Light</span></span>
+      </button>
+      <button type="button" class="ghost menu-btn" id="menu" aria-expanded="false" aria-controls="secnav" title="Meny" data-l10n-title="menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="m1" d="M3.5 7.25h13"/><path class="m2" d="M3.5 12.75h13"/></svg><span class="vh">Menu</span>
       </button>
     </div>
   </div>
@@ -70,59 +78,43 @@
       <h2 class="sec"><span lang="en">Websites</span><span lang="nb">Nettsider</span></h2>
     </div>
 
-  <p class="sec-lede" lang="en">I build websites for Norwegian businesses through SoulScaler: design, copy,
-  build and launch. Every page starts from the one question a customer actually arrives with. At a haulage firm
-  that question is &ldquo;can you be there tomorrow morning&rdquo;, so the phone number is a button in the menu bar
-  rather than a line in the footer. At a coating shop it is the corrosion class, so it sits in the opening
-  paragraph rather than in a datasheet three clicks down. Three sites are below, all in production and all
-  linked, so you can open them and judge for yourself.</p>
-  <p class="sec-lede" lang="nb">Jeg lager nettsider for norske bedrifter gjennom SoulScaler &ndash; design, tekst,
-  bygging og publisering. Hver side tar utgangspunkt i det ene sp&oslash;rsm&aring;let kunden faktisk kommer med.
-  Hos et transportfirma er det &laquo;kan dere stille i morgen tidlig&raquo;, s&aring; telefonnummeret er en knapp
-  i menylinja og ikke en linje i bunnteksten. Hos et lakkeringsverksted er det korrosjonsklassen, s&aring; den
-  st&aring;r i ingressen og ikke i et datablad tre klikk ned. Under ligger tre sider, alle i drift og alle lenket,
-  s&aring; du kan &aring;pne dem og d&oslash;mme selv.</p>
+  <p class="sec-lede" lang="en">I build websites for Norwegian businesses through SoulScaler: design, copy, build and launch. Every page starts from the one question a customer actually arrives with.</p>
+  <p class="lede-more" lang="en">Three sites are below, all in production and all linked, so you can open them and judge for yourself.</p>
+  <p class="sec-lede" lang="nb">Jeg lager nettsider for norske bedrifter gjennom SoulScaler&nbsp;&ndash; design, tekst, bygging og publisering. Hver side tar utgangspunkt i det ene sp&oslash;rsm&aring;let kunden faktisk kommer med.</p>
+  <p class="lede-more" lang="nb">Under ligger tre sider, alle i drift og alle lenket, s&aring; du kan &aring;pne dem og d&oslash;mme selv.</p>
   </div>
 
-  <nav class="track" aria-label="Prosjekter" data-l10n="chapters">
-      <a class="pcard" href="#d-soulscaler">
-        <span class="pcard-shot">
-          <img src="assets/soulscaler.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">SoulScaler</span>
-          <span class="pcard-sub" lang="en">Web design studio · Bergen</span>
-          <span class="pcard-sub" lang="nb">Webdesignbyrå · Bergen</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-eltervaag">
-        <span class="pcard-shot">
-          <img src="assets/eltervaag.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Eltervåg Gruppen</span>
-          <span class="pcard-sub" lang="en">Transport &amp; staffing · Sandnes</span>
-          <span class="pcard-sub" lang="nb">Transport og bemanning · Sandnes</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-lcpulverlakk">
-        <span class="pcard-shot">
-          <img src="assets/lcpulverlakk.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">LC Pulverlakk</span>
-          <span class="pcard-sub" lang="en">Surface treatment · Tjelta</span>
-          <span class="pcard-sub" lang="nb">Overflatebehandling · Tjelta</span>
-        </span>
-      </a>
-
+  <nav class="toc" aria-label="Prosjekter" data-l10n="chapters">
+    <ol class="index">
+      <li><a href="#d-soulscaler">
+        <span class="ix-name">SoulScaler</span>
+        <span class="ix-line" lang="en">The studio’s own site, with its product running in the corner.</span>
+        <span class="ix-line" lang="nb">Byråets egen side, med produktet kjørende i hjørnet.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Web studio</span><span class="tag">Bergen</span></span><span lang="nb"><span class="tag">Webdesignbyrå</span><span class="tag">Bergen</span></span></span>
+      </a></li>
+      <li><a href="#d-eltervaag">
+        <span class="ix-name">Eltervåg Gruppen</span>
+        <span class="ix-line" lang="en">A haulage firm whose phone number is a button on every screen width.</span>
+        <span class="ix-line" lang="nb">Et transportfirma der telefonnummeret er en knapp på hver skjermbredde.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Transport &amp; staffing</span><span class="tag">Sandnes</span></span><span lang="nb"><span class="tag">Transport og bemanning</span><span class="tag">Sandnes</span></span></span>
+      </a></li>
+      <li><a href="#d-lcpulverlakk">
+        <span class="ix-name">LC Pulverlakk</span>
+        <span class="ix-line" lang="en">A coating shop with the corrosion class in the first paragraph.</span>
+        <span class="ix-line" lang="nb">Et lakkeringsverksted med korrosjonsklassen i første avsnitt.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Surface treatment</span><span class="tag">Tjelta</span></span><span lang="nb"><span class="tag">Overflatebehandling</span><span class="tag">Tjelta</span></span></span>
+      </a></li>
+    </ol>
   </nav>
 
   <div class="details">
     <div class="detail" id="d-soulscaler" role="region" aria-label="SoulScaler">
       <div class="detail-in">
+    <div class="case-head">
+      <h3>SoulScaler</h3>
+      <p class="sub" lang="en">The studio&rsquo;s own site, and the one page that has to argue for everything the studio sells.</p>
+      <p class="sub" lang="nb">Byr&aring;ets egen side&nbsp;&ndash; den ene siden som m&aring; argumentere for alt byr&aring;et selger.</p>
+    </div>
 <div class="wcard-media">
       <div class="stage">
         <img class="desk" src="assets/soulscaler.webp" width="1600" height="1000" loading="lazy" decoding="async"
@@ -133,13 +125,24 @@
     </div>
 
     <div class="wcard-body">
-      <h3>SoulScaler</h3>
-      <p class="sub" lang="en">The studio&rsquo;s own site, and the one page that has to argue for everything the studio sells.</p>
-      <p class="sub" lang="nb">Byr&aring;ets egen side &ndash; den ene siden som m&aring; argumentere for alt byr&aring;et selger.</p>
 
 
-      <p class="count" lang="en"><b>6</b> services on one page. <b>2</b> projects shown. <b>1</b> action, repeated: book a meeting.</p>
-      <p class="count" lang="nb"><b>6</b> tjenester p&aring; &eacute;n side. <b>2</b> prosjekter vist. <b>1</b> handling, gjentatt: book et m&oslash;te.</p>
+      <ul class="count" lang="en"><li><b>6</b> <span>services on one page</span></li><li><b>2</b> <span>projects shown</span></li><li><b>1</b> <span>action, repeated: book a meeting</span></li></ul>
+      <ul class="count" lang="nb"><li><b>6</b> <span>tjenester p&aring; &eacute;n side</span></li><li><b>2</b> <span>prosjekter vist</span></li><li><b>1</b> <span>handling, gjentatt: book et m&oslash;te</span></li></ul>
+
+      <div class="prose">
+        <p class="fact" lang="en"><b>The chatbot is demonstrated, not described.</b> The AI chat the studio sells is running in the corner of the page that sells it, so a visitor tests the product on the sales page rather than reading a list of what it can do.</p>
+        <p class="fact" lang="nb"><b>Chatboten vises, den beskrives ikke.</b> AI-chatten byr&aring;et selger, kj&oslash;rer i hj&oslash;rnet av siden som selger den, s&aring; den bes&oslash;kende tester produktet p&aring; salgssiden i stedet for &aring; lese en liste over hva det kan.</p>
+      <details>
+      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
+      <div>
+        <p lang="en">The page is built as one argument rather than a menu. It opens with what leaks (the site scares them off, Google does not show you, nobody follows up), then the six services that close those holes, then two sites in production, then two named customers saying the same thing, and finally one action: fifteen minutes, no obligation. A studio selling websites is judged by its own, so the site has to survive the reading it invites.</p>
+        <p lang="nb">Siden er bygget som &eacute;tt argument, ikke som en meny. Den &aring;pner med det som glipper&nbsp;&ndash; siden skremmer dem bort, Google viser deg ikke, ingen f&oslash;lger opp&nbsp;&ndash; deretter de seks tjenestene som tetter hullene, s&aring; to sider i drift, s&aring; to navngitte kunder som sier det samme, og til slutt &eacute;n handling: femten minutter, uforpliktende. Et byr&aring; som selger nettsider blir m&aring;lt p&aring; sin egen, s&aring; siden m&aring; t&aring;le den lesningen den selv inviterer til.</p>
+      </div>
+      </details>
+
+      <p class="visit"><a href="https://soulscaler.no" rel="noopener">soulscaler.no <span aria-hidden="true">&#8599;</span></a></p>
+      </div>
 
       <dl class="specs">
         <div>
@@ -159,43 +162,44 @@
           <dd class="live"><span lang="en">Live</span><span lang="nb">I drift</span></dd>
         </div>
       </dl>
-
-      <div class="prose">
-        <p class="fact" lang="en"><b>The chatbot is demonstrated, not described.</b> The AI chat the studio sells is running in the corner of the page that sells it, so a visitor tests the product on the sales page rather than reading a list of what it can do.</p>
-        <p class="fact" lang="nb"><b>Chatboten vises, den beskrives ikke.</b> AI-chatten byr&aring;et selger, kj&oslash;rer i hj&oslash;rnet av siden som selger den, s&aring; den bes&oslash;kende tester produktet p&aring; salgssiden i stedet for &aring; lese en liste over hva det kan.</p>
-      </div>
-
-      <details>
-      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
-      <div>
-        <p lang="en">The page is built as one argument rather than a menu. It opens with what leaks (the site scares them off, Google does not show you, nobody follows up), then the six services that close those holes, then two sites in production, then two named customers saying the same thing, and finally one action: fifteen minutes, no obligation. A studio selling websites is judged by its own, so the site has to survive the reading it invites.</p>
-        <p lang="nb">Siden er bygget som &eacute;tt argument, ikke som en meny. Den &aring;pner med det som glipper &ndash; siden skremmer dem bort, Google viser deg ikke, ingen f&oslash;lger opp &ndash; deretter de seks tjenestene som tetter hullene, s&aring; to sider i drift, s&aring; to navngitte kunder som sier det samme, og til slutt &eacute;n handling: femten minutter, uforpliktende. Et byr&aring; som selger nettsider blir m&aring;lt p&aring; sin egen, s&aring; siden m&aring; t&aring;le den lesningen den selv inviterer til.</p>
-      </div>
-      </details>
-
-      <p class="visit"><a href="https://soulscaler.no" rel="noopener">soulscaler.no <span aria-hidden="true">&#8599;</span></a></p>
     </div>
       </div>
     </div>
     <div class="detail" id="d-eltervaag" role="region" aria-label="Eltervåg Gruppen">
       <div class="detail-in">
+    <div class="case-head">
+      <h3>Eltervåg Gruppen</h3>
+      <p class="sub" lang="en">Transport and staffing in Sandnes: a site that sells spare capacity, not a company brochure.</p>
+      <p class="sub" lang="nb">Transport og bemanning i Sandnes&nbsp;– en side som selger ledig kapasitet, ikke en bedriftsbrosjyre.</p>
+    </div>
 <div class="wcard-media">
       <div class="stage">
-        <img class="desk" src="assets/eltervaag.webp" width="1600" height="1000" loading="lazy" decoding="async"
+        <img class="desk is-light" src="assets/eltervaag.webp" width="1600" height="943" loading="lazy" decoding="async"
              alt="Eltervåg Gruppens forside: overskriften Folk, biler og utstyr når du mangler kapasitet, ved siden av et bilde av en hvit Scania-lastebil." data-l10n-alt="el-desk">
-        <img class="mob" src="assets/eltervaag-m.webp" width="560" height="1212" loading="lazy" decoding="async"
+        <img class="mob is-light" src="assets/eltervaag-m.webp" width="560" height="1212" loading="lazy" decoding="async"
              alt="Samme side på mobil, med overskriften stablet og telefonnummeret fortsatt i menylinja." data-l10n-alt="el-mob">
       </div>
     </div>
 
     <div class="wcard-body">
-      <h3>Eltervåg Gruppen</h3>
-      <p class="sub" lang="en">Transport and staffing in Sandnes: a site that sells spare capacity, not a company brochure.</p>
-      <p class="sub" lang="nb">Transport og bemanning i Sandnes – en side som selger ledig kapasitet, ikke en bedriftsbrosjyre.</p>
 
 
-      <p class="count" lang="en"><b>2</b> actions on the page. <b>4</b> services offered. <b>1</b> phone number, at every screen width.</p>
-      <p class="count" lang="nb"><b>2</b> handlinger på siden. <b>4</b> tjenester. <b>1</b> telefonnummer, på hver eneste skjermbredde.</p>
+      <ul class="count" lang="en"><li><b>2</b> <span>actions on the page</span></li><li><b>4</b> <span>services offered</span></li><li><b>1</b> <span>phone number, at every screen width</span></li></ul>
+      <ul class="count" lang="nb"><li><b>2</b> <span>handlinger på siden</span></li><li><b>4</b> <span>tjenester</span></li><li><b>1</b> <span>telefonnummer, på hver eneste skjermbredde</span></li></ul>
+
+      <div class="prose">
+        <p class="fact" lang="en"><b>The phone number is the call to action.</b> A haulage job gets booked by phone, not through a contact form, so the number is a button in the menu bar rather than a line in the footer.</p>
+        <p class="fact" lang="nb"><b>Nummeret er handlingen.</b> Et transportoppdrag bestilles på telefon, ikke i et kontaktskjema&nbsp;– så nummeret er en knapp i menylinja, ikke en linje i bunnteksten.</p>
+      <details>
+      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
+      <div>
+        <p lang="en">Eltervåg hires out drivers, vehicles, containers and cranes, often at short notice. The question a customer arrives with is never &ldquo;who are you&rdquo;; it is &ldquo;can you be there tomorrow morning&rdquo;. So the page is built around that one question, and the phone number sits in the menu bar at every screen width.</p>
+        <p lang="nb">Eltervåg leier ut sjåfør, bil, container og kran, ofte på kort varsel. Spørsmålet kunden kommer med er aldri «hvem er dere»&nbsp;– det er «kan dere stille i morgen tidlig». Derfor er siden bygget rundt det ene spørsmålet, og telefonnummeret står i menylinja på hver eneste skjermbredde.</p>
+      </div>
+      </details>
+
+      <p class="visit"><a href="https://eltervaag.no" rel="noopener">eltervaag.no <span aria-hidden="true">&#8599;</span></a></p>
+      </div>
 
       <dl class="specs">
         <div>
@@ -215,44 +219,45 @@
           <dd class="live"><span lang="en">Live</span><span lang="nb">I drift</span></dd>
         </div>
       </dl>
-
-      <div class="prose">
-        <p class="fact" lang="en"><b>The phone number is the call to action.</b> A haulage job gets booked by phone, not through a contact form, so the number is a button in the menu bar rather than a line in the footer.</p>
-        <p class="fact" lang="nb"><b>Nummeret er handlingen.</b> Et transportoppdrag bestilles på telefon, ikke i et kontaktskjema – så nummeret er en knapp i menylinja, ikke en linje i bunnteksten.</p>
-      </div>
-
-      <details>
-      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
-      <div>
-        <p lang="en">Eltervåg hires out drivers, vehicles, containers and cranes, often at short notice. The question a customer arrives with is never &ldquo;who are you&rdquo;; it is &ldquo;can you be there tomorrow morning&rdquo;. So the page is built around that one question, and the phone number sits in the menu bar at every screen width.</p>
-        <p lang="nb">Eltervåg leier ut sjåfør, bil, container og kran, ofte på kort varsel. Spørsmålet kunden kommer med er aldri «hvem er dere» – det er «kan dere stille i morgen tidlig». Derfor er siden bygget rundt det ene spørsmålet, og telefonnummeret står i menylinja på hver eneste skjermbredde.</p>
-      </div>
-      </details>
-
-      <p class="visit"><a href="https://eltervaag.no" rel="noopener">eltervaag.no <span aria-hidden="true">&#8599;</span></a></p>
     </div>
       </div>
     </div>
 
     <div class="detail" id="d-lcpulverlakk" role="region" aria-label="LC Pulverlakk">
       <div class="detail-in">
+    <div class="case-head">
+      <h3>LC Pulverlakk</h3>
+      <p class="sub" lang="en">Powder coating for industry, where the documentation is the product.</p>
+      <p class="sub" lang="nb">Pulverlakkering for industri&nbsp;– der dokumentasjonen er selve varen.</p>
+    </div>
 <div class="wcard-media">
       <div class="stage">
         <img class="desk" src="assets/lcpulverlakk.webp" width="1600" height="1000" loading="lazy" decoding="async"
              alt="LC Pulverlakks forside: overskriften Overflatebehandling for industri som stiller krav over et mørkt bilde av en lakkeringsboks." data-l10n-alt="lc-desk">
-        <img class="mob" src="assets/lcpulverlakk-m.webp" width="560" height="1212" loading="lazy" decoding="async"
+        <img class="mob" src="assets/lcpulverlakk-m.webp" width="560" height="1114" loading="lazy" decoding="async"
              alt="Samme side på mobil, med korrosjonsklassene fortsatt i ingressen." data-l10n-alt="lc-mob">
       </div>
     </div>
 
     <div class="wcard-body">
-      <h3>LC Pulverlakk</h3>
-      <p class="sub" lang="en">Powder coating for industry, where the documentation is the product.</p>
-      <p class="sub" lang="nb">Pulverlakkering for industri – der dokumentasjonen er selve varen.</p>
 
 
-      <p class="count" lang="en">Corrosion class <b>C1&ndash;C4</b> today, <b>C5</b> from the 2026 plant, said in the opening paragraph, not three clicks down.</p>
-      <p class="count" lang="nb">Korrosjonsklasse <b>C1&ndash;C4</b> i dag, <b>C5</b> fra anlegget i 2026 – sagt i ingressen, ikke tre klikk ned.</p>
+      <ul class="count" lang="en"><li><b>C1&ndash;C4</b> <span>corrosion class today</span></li><li><b>C5</b> <span>from the 2026 plant, said in the opening paragraph, not three clicks down</span></li></ul>
+      <ul class="count" lang="nb"><li><b>C1&ndash;C4</b> <span>korrosjonsklasse i dag</span></li><li><b>C5</b> <span>fra anlegget i 2026, sagt i ingressen, ikke tre klikk ned</span></li></ul>
+
+      <div class="prose">
+        <p class="fact" lang="en"><b>The technical detail is the headline.</b> To a buyer, &ldquo;corrosion class C5&rdquo; is not small print. It is the criterion that decides whether they are allowed to use the supplier at all.</p>
+        <p class="fact" lang="nb"><b>Den tekniske detaljen er overskriften.</b> For en innkjøper er «korrosjonsklasse C5» ikke finstoff&nbsp;– det er kriteriet som avgjør om de kan bruke leverandøren i det hele tatt.</p>
+      <details>
+      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
+      <div>
+        <p lang="en">A workshop at Tjelta, between Stavanger and Sandnes. Its customers are industrial buyers with requirements, and the corrosion class is the first thing they look for. So the page states it outright in the opening paragraph (C1&ndash;C4 today, C5 from the new plant in 2026) instead of burying it in a datasheet three clicks down.</p>
+        <p lang="nb">Et verksted på Tjelta, mellom Stavanger og Sandnes. Kundene er industri som stiller krav, og korrosjonsklassen er det første de leter etter. Derfor sier siden den rett ut allerede i ingressen&nbsp;– C1&ndash;C4 i dag, C5 fra det nye anlegget i 2026&nbsp;– i stedet for å gjemme den i et datablad tre klikk ned.</p>
+      </div>
+      </details>
+
+      <p class="visit"><a href="https://lcpulverlakk.no" rel="noopener">lcpulverlakk.no <span aria-hidden="true">&#8599;</span></a></p>
+      </div>
 
       <dl class="specs">
         <div>
@@ -272,21 +277,6 @@
           <dd class="live"><span lang="en">Live</span><span lang="nb">I drift</span></dd>
         </div>
       </dl>
-
-      <div class="prose">
-        <p class="fact" lang="en"><b>The technical detail is the headline.</b> To a buyer, &ldquo;corrosion class C5&rdquo; is not small print. It is the criterion that decides whether they are allowed to use the supplier at all.</p>
-        <p class="fact" lang="nb"><b>Den tekniske detaljen er overskriften.</b> For en innkjøper er «korrosjonsklasse C5» ikke finstoff – det er kriteriet som avgjør om de kan bruke leverandøren i det hele tatt.</p>
-      </div>
-
-      <details>
-      <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
-      <div>
-        <p lang="en">A workshop at Tjelta, between Stavanger and Sandnes. Its customers are industrial buyers with requirements, and the corrosion class is the first thing they look for. So the page states it outright in the opening paragraph (C1&ndash;C4 today, C5 from the new plant in 2026) instead of burying it in a datasheet three clicks down.</p>
-        <p lang="nb">Et verksted på Tjelta, mellom Stavanger og Sandnes. Kundene er industri som stiller krav, og korrosjonsklassen er det første de leter etter. Derfor sier siden den rett ut allerede i ingressen – C1&ndash;C4 i dag, C5 fra det nye anlegget i 2026 – i stedet for å gjemme den i et datablad tre klikk ned.</p>
-      </div>
-      </details>
-
-      <p class="visit"><a href="https://lcpulverlakk.no" rel="noopener">lcpulverlakk.no <span aria-hidden="true">&#8599;</span></a></p>
     </div>
       </div>
     </div>
@@ -295,6 +285,8 @@
 </section>
 
 </main>
+
+</div><!-- /.sheet -->
 
 <section class="field" id="contact">
   <div class="skyline" aria-hidden="true"></div>
@@ -313,8 +305,6 @@
   </div>
 </section>
 
-</div><!-- /.sheet -->
-
-<script src="main.js?v=26" defer></script>
+<script src="main.js?v=27" defer></script>
 </body>
 </html>

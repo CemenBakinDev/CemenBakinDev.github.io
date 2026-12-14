@@ -21,7 +21,9 @@ first.css         the first screen: tokens, reset, the bar, the opening scene
                   (copied into index.html by tools/first_screen.py)
 styles.css        everything else: layout below the fold, the other pages,
                   and the print stylesheet
-fonts/            the three families, self-hosted (Latin subset, SIL OFL), and
+fonts/            the three families, self-hosted (Latin subset, SIL OFL), the
+                  Russian line's Cyrillic letters and the serif's figure one
+                  (Instrument Serif's reads as an l) from Noto Serif Display, and
                   fallback faces scaled to their widths (tools/fallbacks.html
                   measures them), so nothing moves when a font arrives
 sw.js             the offline copy: keeps what this browser loaded, see Offline
@@ -118,7 +120,12 @@ and the Yale BSC mirror into `tools/.cache/` (gitignored) and writes
 `assets/bergen/`. It needs numpy, tifffile, pyproj, pillow and imagecodecs.
 The camera is fixed in the bake (`CAMERA`), because the bake decides what the
 camera can see: terrain outside that wedge ships at 100 m, beyond 9 km at 50 m.
-Moving the camera means re-baking.
+Moving the camera means re-baking. The view also tilts down at run time,
+1.5° on a wide screen and up to 7° below an aspect of 0.5 (`tilt` in
+`bergen/scene.js`), so the shore sits clear above the hero's text and a phone
+sees the city higher and more fjord under the name; that changes the pitch
+only, so it needs no re-bake, but the stills must be re-rendered after
+changing it.
 
 **Re-rendering the posters and share image.** A gitignored lab page
 (`_lab.html`, not in the repo) drives `bergen/scene.js` with a fixed time and
@@ -341,19 +348,27 @@ CHROME=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome
 Then crop and convert with Pillow (`quality=86, method=6`). The Leadbot image
 must come from that tool's `rapport --demo` output, which uses invented
 businesses — never from `oversikt.html`, which holds real leads, and never
-including the page footer, which carries the client's registered address.
+including the page footer, which carries the client's registered address. The
+current one (2026-12-13) is the demo's table at 1060 px with the actions and
+website columns hidden, three of its rows, and the chips' glow switched off,
+so its type is legible at the panel's width. Its priority stripe (a 36 px bar
+of saturated blue on each row) and the table box's own rounded border are off
+too: the site's panel frames and rounds the picture, and a second rounded box
+inside it read as a box in a box.
 
-**Numbers instead of paragraphs.** Each project panel leads with a `.count`
-sentence — one line where the numerals are set large in the serif and the words
-stay at reading size. This is the page's own argument applied to itself: it
-claims a result should be a number rather than an adjective.
+**Numbers instead of paragraphs.** Each project leads with its `.count`: the
+numerals set large in the serif, the words under each at reading size. This
+is the page's own argument applied to itself: it claims a result should be a
+number rather than an adjective. The four about the scene on the front page
+(`.figures`) are the same component. One rule above, no rules between cells,
+and a fixed track of four columns on a wide screen (two on a phone), so every
+strip on the site keeps the same rhythm and a short one leaves columns empty
+rather than stretching.
 
-It went through a stat row first — big numeral over a small uppercase label,
-three across — and that was a mistake worth recording. A row of tiles like that
-is one of the most generated components on the web, and it read worst exactly
-where it mattered: Study Hub showed "0 DEPENDENCIES" beside "0 ACCOUNTS", two
-zeroes side by side filling a template instead of saying anything. As a
-sentence, "3 front-ends, 1 daemon, 0 dependencies, 0 accounts" is a claim.
+It went through a stat row of tiles first, big numeral over a small uppercase
+label, and that was a mistake worth recording: it read as a template, and
+worst where it mattered, Study Hub showing "0 DEPENDENCIES" beside "0
+ACCOUNTS". The words stay ordinary text, so "0 accounts needed" is a claim.
 
 Every figure must be checkable against the project's own output. Do not round
 one up to look better, and do not invent one to balance the line. The
@@ -409,29 +424,25 @@ inset by the square, and at the favicon's proportions on its own it read as a
 stray letter rather than a mark. A hairline separates it from the name, which is what makes the two
 read as one lockup.
 
-**The three languages are shown, not claimed.** `#tongues` prints the same
-sentence in Norwegian, English and Russian, and it is the one block that
-deliberately ignores the EN/NO switch — all three lines are always visible,
-because their being there together *is* the evidence. Flags were considered and
+**The three languages are shown, not claimed.** `#tongues` holds the same
+sentence and the same introduction in Norwegian, English and Russian. Flags were considered and
 rejected: a flag claims a country, not a language, and "fluent" written next to
 your own name is exactly the unverifiable adjective the rest of this site
 argues against. The old table that said "Norsk — FLUENT" three times is gone.
 
-Each sentence is a button, and behind it is the same introduction written in
-that language — which is where the about text went when the home page was cut.
-The introductions are open in the markup and `main.js` closes them, so with the
-script blocked all three are simply readable. The line reveal animates position
-only, never opacity, and never from behind a clip the line starts outside of: a
-stalled animation must not be able to hide the text.
-
-**The open line is bigger, not just darker.** Colour alone marked the selected
-introduction, which was too quiet to read as a choice at all — the block looked
-like three headings rather than one of three selected. The open line keeps the
-full size and the closed two drop to about two thirds, and each carries a mono
-`NO` / `EN` / `RU` tag so it is obvious these are languages and not three
-sentences. The tag column is sized in `rem`, never `em`: in `em` it scales with
-the line it labels, and the open sentence starts further in than the closed
-ones.
+**One sentence at a time, under a switch (2026-12-13).** It used to show all
+three sentences at once, the open one large and the other two smaller and grey,
+with a mono hint under them. Two fresh-eyes reviewers in a row called it the
+busiest spot on the site: four typographic voices in one block. Now `main.js`
+shows one sentence, in the language the site is read in, with its introduction
+beside it (under it on a phone), and adds a switch of three codes, `NO EN RU`,
+set exactly as the bar's `EN NO`. Each code is named in its own language for a
+screen reader (Norsk, English, Русский). Switching the site's language switches
+the sentence. The markup holds the three as plain paragraphs, open, so with the
+script blocked all three introductions are simply readable. The sentence and its
+lines arrive by position only, never opacity: a stalled animation must not be
+able to hide the text. Coming out of `display: none` restarts that by itself,
+so the script has nothing to restart.
 
 **The About blocks.** `.blocks` is a grid whose `gap: 1px` over a `--line`
 background *is* the hairline grid — there are no borders on the blocks

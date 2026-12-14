@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=26";
+import { context } from "./bergen/gl.js?v=27";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -54,11 +54,6 @@ const skyText = (code, i) => {
   return t ? t[i] + (code.includes("thunder") ? (i ? " and thunder" : " og torden") : "") : null;
 };
 
-const DIRS = [
-  ["nord", "the north"], ["nordøst", "the north-east"], ["øst", "the east"], ["sørøst", "the south-east"],
-  ["sør", "the south"], ["sørvest", "the south-west"], ["vest", "the west"], ["nordvest", "the north-west"],
-];
-const dirText = (deg, i) => DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8][i];
 
 /* Rounded first, and + 0 turns the -0 that -0.4 rounds to into 0: Intl
    writes it as "−0 °C", which is no temperature anyone reports. */
@@ -93,39 +88,76 @@ function ago(updated, i) {
 /* A forecast says what the sky is; an assumed day only has its cloud. */
 const cloudText = (c, i) => c < 0.2 ? (i ? "clear" : "klart") : c < 0.6 ? (i ? "partly cloudy" : "delvis skyet") : (i ? "overcast" : "skyet");
 
+/* Parts marked minor (the sun's height) are left out on a phone, where
+   the line has the least room. */
+const minor = (t) => ({ t, minor: true });
+
+/* The line along the foot says what this is and what it shows: what kind
+   of picture and the moment, then the weather and the sky. */
 function line(s, i) {
   const src0 = s.wxSource;
-  const parts = [s.pinned
+  const storm = src0 === "storm";
+  const when = s.pinned
     ? (i ? "Bergen, " : "Bergen ") + dateText(s.ms, i) + (i ? ", " : " kl. ") + clock(s.ms, i)
-    : (i ? "Bergen, " : "Bergen kl. ") + clock(s.ms, i)];
+    : (i ? "Bergen at " : "Bergen kl. ") + clock(s.ms, i);
+  const head = storm ? (i ? "An imagined aurora: " : "Et tenkt nordlys: ")
+    : s.pinned ? (i ? "A moment other than now: " : "Et annet øyeblikk: ")
+    : (i ? "Not a picture: " : "Ikke et bilde: ");
+  const parts = [head + when];
   const wx = s.pinned ? s.wx : s.conditions.wx;
   const src = src0 === "storm" ? "storm" : s.pinned ? s.wxSource : (wx ? "now" : null);
   if (src === "storm") {
-    parts.push(i ? "imagined: a clear night and a Kp 9 aurora storm, not the real sky" : "tenkt: klar natt og nordlysstorm på Kp 9, ikke den virkelige himmelen");
+    parts.push(i ? "a clear night and a Kp 9 storm, not the real sky" : "klar natt og nordlysstorm på Kp 9, ikke den virkelige himmelen");
+    parts.push(i ? "type aurora again or press Esc to go back" : "skriv nordlys igjen eller trykk Esc for å gå tilbake");
   } else if (src === "assumed") {
     /* No forecast reaches this far, so no numbers: only what is drawn. */
     parts.push(i ? "weather assumed, " + cloudText(wx.cloud, 1) : "tenkt vær, " + cloudText(wx.cloud, 0));
   } else if (wx && src !== "fallback") {
-    parts.push(num(Math.round(wx.temperature), i) + " °C");
+    parts.push(num(Math.round(wx.temperature), i) + "\u00a0°C");
     const sky = skyText(wx.symbol, i) || cloudText(wx.cloud, i);
     parts.push(sky);
-    const w = Math.round(wx.wind);
-    parts.push(w < 1 ? (i ? "still air" : "vindstille")
-      : (i ? `wind ${w} m/s from ${dirText(wx.windFrom, 1)}` : `vind ${w} m/s fra ${dirText(wx.windFrom, 0)}`));
     if (src === "forecast") parts.push(i ? "as forecast" : "som varslet");
     else if (s.conditions.offline) parts.push(ago(wx.updated, i));
   } else if (s.conditions.status === "failed") {
     parts.push(i ? "weather unavailable, drawn as overcast" : "fikk ikke hentet været, tegnet som overskyet");
   }
   const alt = s.sun.apparent;
-  const a = num(Math.abs(alt), i, Math.abs(alt) < 10 ? 1 : 0) + "°";
-  parts.push(alt >= 0 ? (i ? `sun ${a} up` : `sola ${a} over horisonten`)
-                      : (i ? `sun ${a} below the horizon` : `sola ${a} under horisonten`));
-  if (alt < -6 && s.moon.apparent > 0)
-    parts.push(i ? `moon ${num(s.moon.fraction * 100, 1)} % lit` : `månen ${num(s.moon.fraction * 100, 0)} % opplyst`);
+  /* Now, the moment and its weather are enough. A moment chosen on the
+     timeline also says where the sun is, which is what the scrubbing moves. */
+  if (s.pinned) {
+    const a = num(Math.abs(alt), i, Math.abs(alt) < 10 ? 1 : 0) + "°";
+    parts.push(minor(alt >= 0 ? (i ? `sun ${a} up` : `sola ${a} over horisonten`)
+                              : (i ? `sun ${a} below the horizon` : `sola ${a} under horisonten`)));
+  }
   const kp = s.kp && s.kp.kp;
   if (!s.pinned && src !== "storm" && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
-  return parts.join(" · ");
+  return parts;
+}
+
+/* Writes the line: the moment, then the conditions as separate facts
+   (first.css sets the dots between them). A fact marked minor is left out on
+   a phone. Short facts do not break inside. Rewritten only when it changed. */
+function writeLine(el, parts) {
+  const key = parts.map((p) => (p.t || p)).join(" · ");
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.textContent = "";
+  const lead = document.createElement("span");
+  lead.className = "rd-lead";
+  lead.textContent = parts[0].t || parts[0];
+  el.append(lead);
+  if (parts.length < 2) return;
+  const clip = document.createElement("span"), row = document.createElement("span");
+  clip.className = "rd-clip";
+  row.className = "rd-facts";
+  for (const p of parts.slice(1)) {
+    const f = document.createElement("span"), t = p.t || p;
+    f.textContent = t;
+    f.className = (p.minor ? "minor " : "") + (t.length <= 32 ? "nw" : "");
+    row.append(f);
+  }
+  clip.append(row);
+  el.append(clip);
 }
 
 /* ------------------------------------------------------------ summits */
@@ -152,6 +184,7 @@ function summitWeather(el, p) {
 const marks = new Map();
 const PLANET_NB = { Mercury: "Merkur" };
 function placePeaks(list) {
+  const dpr = devicePixelRatio || 1, snap = (v) => Math.round(v * dpr) / dpr;
   const w = hero.clientWidth;
   for (const p of list) {
     let el = marks.get(p.name);
@@ -200,14 +233,16 @@ function placePeaks(list) {
   }
 
   /* Where each shown plaque's text runs. Near an edge of a narrow screen a
-     plaque slides in to stay whole, and its hairline stays on the spot it
-     names. */
+     centred plaque would not fit: it becomes a flag instead, its text set
+     from the hairline inward, so the line still stands at the text's edge
+     on the spot it names rather than somewhere under the middle. */
   const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
   const span = new Map();
   for (const p of shown) {
     const px = p.x * w, half = marks.get(p.name).offsetWidth / 2;
-    const nudge = Math.max(0, 6 + half - px) + Math.min(0, w - 6 - half - px);
-    span.set(p.name, { px, nudge, l: px + nudge - half, r: px + nudge + half });
+    const flag = px - half < 20 ? "l" : px + half > w - 20 ? "r" : "";
+    const nudge = flag === "l" ? half : flag === "r" ? -half : 0;
+    span.set(p.name, { px, nudge, flag, l: px + nudge - half, r: px + nudge + half });
   }
   /* Two plaques closer than a plaque's width stagger onto two rows. The one
      lifted is the one whose hairline then runs clear of the other's text. */
@@ -223,6 +258,10 @@ function placePeaks(list) {
     }
     lastX = px; prev = p;
   }
+  /* A phone has no room for a second row: there the plaque that would be
+     lifted is left out, rather than stacked over the other with a long
+     hairline running past it. */
+  if (w < 640) for (const [name, r] of rows) if (r) rows.delete(name);
   /* A lifted plaque whose text runs over the one below it rises clear of
      that one's text, not just a row. */
   const lift = new Map(), h = peaksEl.clientHeight;
@@ -245,13 +284,39 @@ function placePeaks(list) {
     const on = rows.has(p.name);
     el.classList.toggle("on", on);
     if (on) {
-      const { nudge } = span.get(p.name);
-      el.style.transform = `translate3d(${(p.x * 100).toFixed(2)}cqw, ${(p.y * 100).toFixed(2)}cqh, 0) translate(calc(-50% + ${nudge.toFixed(1)}px), -100%)`;
-      el.style.setProperty("--nudge", nudge.toFixed(1) + "px");
+      const { nudge, flag } = span.get(p.name);
+      if ((el.dataset.flag || "") !== flag) el.dataset.flag = flag;
       el.style.setProperty("--lift", lift.get(p.name) || "1.6rem");
+      /* On whole device pixels: a plaque between pixels is drawn soft, and
+         the drift moves it less than a pixel a second. */
+      const x = snap(p.x * w + nudge - el.offsetWidth / 2), y = snap(p.y * h - el.offsetHeight);
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     }
   }
   for (const [name, el] of marks) if (!list.some((p) => p.name === name)) el.classList.remove("on");
+}
+
+/* ---------------------------------------------------------- the bar's ink */
+
+/* Over the scene the bar has no pane: its type is dark over a bright sky and
+   light over a dark one, each over a faint veil (first.css). Once the eye
+   has adapted, the sky under the bar is brighter than the middle from about
+   the moment the sun is 4.5 degrees below the horizon, whatever the weather:
+   measured on renders of December and June mornings and evenings, clear,
+   broken and raining, where the bar's second ink then held at least 4.9:1
+   either way. Within 0.75 degrees of that the ink holds, so a sun on the
+   line does not flicker it. Before the scene is live the still decides.
+   The summit plaques below the bar take the same ink, and under a dark sky
+   the name gets a soft shade behind it (first.css). */
+const topbar = document.querySelector(".topbar");
+const INK_SUN = -4.5, INK_HOLD = 0.75;
+function setInk(sun) {
+  const light = document.documentElement.dataset.light;
+  const now = topbar.dataset.ink || (light === "blue" || light === "night" ? "light" : "dark");
+  const next = now === "dark" ? (sun < INK_SUN - INK_HOLD ? "light" : "dark") : (sun > INK_SUN + INK_HOLD ? "dark" : "light");
+  if (topbar.dataset.ink !== next) topbar.dataset.ink = next;
+  if (peaksEl && peaksEl.dataset.ink !== next) peaksEl.dataset.ink = next;
+  if (hero.dataset.ink !== next) hero.dataset.ink = next;
 }
 
 /* -------------------------------------------------------------- clock */
@@ -433,7 +498,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=26");
+    const { start } = await import("./bergen/scene.js?v=27");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -445,10 +510,11 @@ async function go(gl) {
       onLabels: placePeaks,
       onSlow(ms) { console.info(`Bergen is drawn once a minute: this device took ${Math.round(ms)} ms a frame.`); },
       onState(s) {
+        setInk(s.sun.apparent);
         syncName();
         lastSun = s.sun.apparent;
-        if (readNb) readNb.textContent = line(s, 0);
-        if (readEn) readEn.textContent = line(s, 1);
+        if (readNb) writeLine(readNb, line(s, 0));
+        if (readEn) writeLine(readEn, line(s, 1));
         syncClock();
       },
     });

@@ -365,26 +365,51 @@ def bake_skyline(h, cam, span=110.0, step=0.2):
     for b in bearings:
         a = math.radians(b)
         x = cx + r * math.sin(a); z = cz - r * math.cos(a)
-        col = ((x + (E1 - E0) / 2) / RES).astype(int); row = ((z + (N1 - N0) / 2) / RES).astype(int)
-        ok = (col >= 0) & (col < W) & (row >= 0) & (row < H)
+        # Bilinear between cell centres: the nearest cell drew the ridge as
+        # a staircase of 25 m steps.
+        fc = (x + (E1 - E0) / 2) / RES - 0.5; fr = (z + (N1 - N0) / 2) / RES - 0.5
+        c0 = np.floor(fc).astype(int); r0 = np.floor(fr).astype(int)
+        tc = fc - c0; tr = fr - r0
+        ok = (c0 >= 0) & (c0 < W - 1) & (r0 >= 0) & (r0 < H - 1)
         hh = np.full(r.shape, -10.0)
-        hh[ok] = h[row[ok], col[ok]]
+        c, rr, u, v = c0[ok], r0[ok], tc[ok], tr[ok]
+        hh[ok] = (h[rr, c] * (1 - u) * (1 - v) + h[rr, c + 1] * u * (1 - v)
+                  + h[rr + 1, c] * (1 - u) * v + h[rr + 1, c + 1] * u * v)
         hh -= r * r / (2 * 6371e3 / 0.87)
         pts.append(math.degrees(np.max(np.arctan2(hh - eye, r))))
     pts = np.array(pts)
+    # A light Gaussian (0.3 degrees) over what is left of the grid's grain.
+    k = np.exp(-0.5 * (np.arange(-4, 5) / 1.5) ** 2); k /= k.sum()
+    pts = np.convolve(np.pad(pts, 4, mode="edge"), k, mode="valid")
     # 1600 x 200 box: the horizon (0 degrees) at the bottom edge, the
     # highest ridge a little under the top.
     top = max(pts.max(), 0.5) * 1.08
     X = (bearings - bearings[0]) / (bearings[-1] - bearings[0]) * 1600
     Y = 200 - np.clip(pts, 0, top) / top * 200
-    d = "M0 200 " + " ".join(f"L{x:.1f} {y:.1f}" for x, y in zip(X, Y)) + " L1600 200 Z"
+    # Every other sample is enough once smoothed; half the bytes.
+    X, Y = X[::2], Y[::2]
+    # Through the midpoints, each sample a control point: a curve with no
+    # corners, so the mask's edge is smooth at any width.
+    mx, my = (X[:-1] + X[1:]) / 2, (Y[:-1] + Y[1:]) / 2
+    d = (f"M0 200 L{X[0]:.1f} {Y[0]:.1f} L{mx[0]:.1f} {my[0]:.1f} "
+         + " ".join(f"Q{X[i]:.1f} {Y[i]:.1f} {mx[i]:.1f} {my[i]:.1f}" for i in range(1, len(mx)))
+         + f" L{X[-1]:.1f} {Y[-1]:.1f} L1600 200 Z")
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 200" preserveAspectRatio="none">'
            f'<path d="{d}" fill="#000"/></svg>\n')
     with open(os.path.join(OUT, "skyline.svg"), "w") as f:
         f.write(svg)
 
 
+def skyline_only():
+    """`--skyline`: redraw only the ridge line, from the cached terrain."""
+    h = pool(mosaic("dtm"), int(RES / FINE)).astype(np.float64)
+    h = np.where(sea_mask(h), SEA_DEPTH, h)
+    bake_skyline(h, CAMERA)
+
+
 def main():
+    if "--skyline" in sys.argv:
+        return skyline_only()
     utm = CRS.from_epsg(25832)
     to_utm = Transformer.from_crs(4326, 25832, always_xy=True)
     to_geo = Transformer.from_crs(25832, 4326, always_xy=True)

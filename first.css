@@ -28,12 +28,20 @@
 :root {
   --ground:   #0a0a0b;
   --raise:    #141416;   /* the stage the evidence sits on */
+  /* The closing field: the mountains a faint fill under a hairline ridge,
+     the same in the light (where both are a step darker than the page). */
+  --field:    #121213;
+  --ridge:    #f5f5f61c;
+  --card:     #141416;   /* a card or panel: the stage in dark, white in light */
+  --card-line: transparent;   /* panels are told apart by their fill */
+  --shot-filter: brightness(.88);   /* a white page in a screenshot, on a dark page */
+  --card-shadow: none;
   --ink:      #f5f5f6;
-  --ink-2:    #a2a2a8;
-  --ink-3:    #84848c;   /* 5.3:1 on --ground */
+  --ink-2:    #b0b0b6;
+  --ink-3:    #8e8e96;   /* 6.1:1 on --ground, 5.6:1 on --raise */
   --line:     #f5f5f61f;
   --line-2:   #f5f5f610;
-  --bar:      #0a0a0bd4;
+  --bar:      #0a0a0bf2;
   --lift:     0 2px 8px #00000066, 0 28px 60px -24px #000000cc;
   --sheen:    radial-gradient(120% 80% at 50% -10%, #ffffff12, transparent 60%);
 
@@ -57,12 +65,18 @@
   :root:not([data-theme="dark"]) {
     --ground: #f7f7f8;
     --raise:  #eaeaec;
+    --field:  var(--raise);
+    --ridge:  #0000001f;
+    --card:   #ffffff;
+    --card-line: transparent;
+    --shot-filter: none;
+    --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
     --ink:    #0a0a0b;
-    --ink-2:  #55555c;
+    --ink-2:  #4a4a50;
     --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
     --line:   #0a0a0b20;
     --line-2: #0a0a0b0d;
-    --bar:    #f7f7f8d4;
+    --bar:    #f7f7f8f2;
     --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
     --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
   }
@@ -71,12 +85,18 @@
 :root[data-theme="light"] {
   --ground: #f7f7f8;
   --raise:  #eaeaec;
+  --field:  var(--raise);
+  --ridge:  #0000001f;
+  --card:   #ffffff;
+  --card-line: transparent;
+  --shot-filter: none;
+  --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
   --ink:    #0a0a0b;
-  --ink-2:  #55555c;
+  --ink-2:  #4a4a50;
   --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
   --line:   #0a0a0b20;
   --line-2: #0a0a0b0d;
-  --bar:    #f7f7f8d4;
+  --bar:    #f7f7f8f2;
   --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
   --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
 }
@@ -173,8 +193,8 @@ a:hover { text-decoration-thickness: 2px; }
 .topbar.is-scrolled {
   background: var(--bar);
   border-bottom-color: var(--line);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
 }
 @media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
 
@@ -246,43 +266,47 @@ a:hover { text-decoration-thickness: 2px; }
    wordmark still returns you to the top. */
 @media (max-width: 53.999rem) { .secnav { display: none; } }
 
+/* The switches are type and a glyph, not boxes: the language you are in at
+   full ink, the other one quiet, and the theme as a sun or a moon. */
 .controls {
-  display: flex; gap: .4rem; align-items: center;
-  margin-left: clamp(.9rem, 2.5vw, 2rem);
+  display: flex; gap: .35rem; align-items: center;
+  margin-left: clamp(.75rem, 2.2vw, 1.75rem);
 }
-
 .controls button {
-  font: 500 .7rem/1 var(--mono);
-  letter-spacing: .05em;
+  font: 500 .85rem/1 var(--sans);
   color: var(--ink-3);
   background: transparent;
-  border: 1px solid var(--line);
-  padding: .42rem .55rem;
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
-  transition: color .15s, border-color .15s, background-color .15s;
+  transition: color .15s, background-color .15s;
 }
-.controls button:hover { color: var(--ink); border-color: var(--ink-3); }
-/* At 320 px the name and the three switches are 9 px too wide together; tighten
-   the switches rather than shorten the name. */
-@media (max-width: 22rem) {
-  .controls { margin-left: .5rem; gap: .25rem; }
-  .controls button { padding-inline: .4rem; }
-}
-
+.controls button:hover { color: var(--ink); }
 .seg { display: flex; }
-.seg button:first-child { border-radius: 5px 0 0 5px; }
-.seg button:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
-.seg button[aria-pressed="true"] {
-  color: var(--ground);
-  background: var(--ink);
-  border-color: var(--ink);
-  position: relative; z-index: 1;
+.seg button { padding: .5rem .3rem; }
+/* Brand, links and languages share one baseline: centred boxes of three
+   sizes put them up to 1.7 px apart. */
+@media (min-width: 54rem) { .secnav > a { top: .12em; } .seg button { position: relative; top: .09em; } }
+.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.ghost {
+  display: grid; place-items: center;
+  width: 2rem; height: 2rem;
+  padding: 0;
+  margin-right: -.47rem;   /* the icon's edge, not the round button's, on the column */
 }
-.ghost { border-radius: 5px; }
+@media (hover: hover) { .ghost:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } }
+.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
+.vh {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* The button names the theme it will switch *to*, not the one you are in.
    Dark is the default ground, so it offers Light until told otherwise. */
 .to-dark { display: none; }
+.to-dark, .to-light { line-height: 0; }
 :root[data-theme="light"] .to-dark  { display: inline; }
 :root[data-theme="light"] .to-light { display: none; }
 @media (prefers-color-scheme: light) {
@@ -303,10 +327,10 @@ a:hover { text-decoration-thickness: 2px; }
   position: relative;
   min-height: 100vh;
   min-height: 100svh;   /* the mobile browser chrome must not crop the name */
-  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(1.1rem, env(safe-area-inset-bottom));
+  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(2.25rem, 6vh, 3.5rem), env(safe-area-inset-bottom));
   display: grid;
   grid-template-rows: 1fr auto;
-  gap: clamp(1.25rem, 3vh, 2rem);
+  gap: clamp(2rem, 7vh, 4.5rem);
   color: var(--ink);
   background: #2a2838;
   isolation: isolate;
@@ -345,68 +369,30 @@ a:hover { text-decoration-thickness: 2px; }
 .hero.is-live canvas.live { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster { transition: none !important; } }
 
-/* Two scrims: the name's here at the bottom, the bar's on the bar itself
-   (below). Nothing in the middle, which is where the mountains are. */
+/* One scrim, under the name at the bottom; the top of the sky is darkened
+   by the scene itself. Nothing in the middle, where the mountains are. */
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / 0) 52%);
+    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .62) 24%, rgb(8 8 14 / .48) 40%, rgb(8 8 14 / .22) 54%, rgb(8 8 14 / .06) 64%, rgb(8 8 14 / 0) 70%);
   pointer-events: none;
 }
 
-/* Summit plaques, as on a panorama board: name, height, a hairline down to
-   the top itself. Placed by the renderer's own projection, and dropped when
-   a nearer ridge hides the summit. */
+
+/* The summit plaques' layer: here, as it is in the page from the start; the
+   plaques themselves are styled in styles.css. */
 .peaks {
   position: absolute; inset: 0; z-index: 2;
   container-type: size;
   pointer-events: none;
 }
-.peak {
-  position: absolute; left: 0; top: 0;
-  display: grid; justify-items: center;
-  opacity: 0;
-  transition: opacity .8s ease;
-  will-change: transform;
-}
-.peak.on { opacity: 1; }
-/* A summit answers a pointer: its temperature on top, from MET. */
-.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
-.peak em {
-  font: 500 .62rem/1.25 var(--mono);
-  font-style: normal;
-  letter-spacing: .08em;
-  white-space: nowrap;
-  color: #f3cf8f;
-  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
-  display: none;
-  order: -1;
-  margin-bottom: .15rem;
-}
-.peak.open em { display: block; }
-.peak b, .peak i {
-  font: 500 .62rem/1.25 var(--mono);
-  font-style: normal;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #fff;
-  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
-}
-.peak i { color: rgb(255 255 255 / .72); letter-spacing: .08em; }
-.peak::after {
-  content: "";
-  width: 1px; height: var(--lift, 1.6rem);
-  margin-top: .3rem;
-  background: linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .1));
-  translate: calc(-1 * var(--nudge, 0px)) 0;
-}
-@media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .55rem; } }
 
+/* The name and the caption keep the same column as the bar and the page
+   below them: the sheet less its gutters. */
 .hero-in {
   align-self: end;
-  max-width: var(--sheet);
+  max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
   text-shadow: 0 1px 24px rgb(0 0 0 / .28);
@@ -415,37 +401,50 @@ a:hover { text-decoration-thickness: 2px; }
 .kicker {
   margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
   font: 400 .72rem/1 var(--mono);
-  letter-spacing: .22em;
+  letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--ink-2);
-}
-/* The kicker is small and sits where the scrim has nearly faded, often on
-   the city's lights and their broken reflection: a soft dark patch just
-   behind the words keeps it readable without darkening the scene around it. */
-.hero .kicker [lang] { position: relative; }
-.hero .kicker [lang]::before {
-  content: "";
-  position: absolute; inset: -.7em -1.1em; z-index: -1;
-  border-radius: 2em;
-  background: rgb(8 8 14 / .5);
-  filter: blur(12px);
 }
 
 h1 {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(3.5rem, 12.5vw, 11rem);
+  font-size: clamp(3.5rem, 12.5vw, 10.25rem);
   line-height: .9;
   letter-spacing: -.025em;
   text-wrap: balance;
 }
+/* On a phone the name spans the column, as it does on a wide screen. Here,
+   not in styles.css, so it is the size from the first paint. */
+@media (max-width: 40rem) { .hero h1 { font-size: calc((100vw - 2 * var(--gutter)) / 5.75); } }
 
 .affil {
   margin: clamp(.8rem, 2vh, 1.2rem) 0 0;
   font-size: clamp(1rem, 1.6vw, 1.15rem);
   color: var(--ink-2);
 }
+/* On the front page the line stands over the name, and the name stands
+   alone on the water: the band under it is where its reflection falls, so
+   nothing is set there and the foot keeps clear of it. */
+.hero-in > .affil:not(.plain) {
+  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
+  /* It stands on the city's lights in the water at night: a close, dark
+     halo keeps it readable without a box behind it. */
+  text-shadow: 0 0 .7em rgb(0 0 0 / .6), 0 0 .15em rgb(0 0 0 / .5);
+}
+.hero-in > h1:not(.missing) { margin-bottom: .42em; }
+/* After dark the city's lights and their reflections lie right behind the
+   line over the name: a wide, soft shade sits behind the type then, and
+   fades away again by day. */
+.hero-in { position: relative; }
+.hero-in::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: -40% -12% -20% -12%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .38), rgb(0 0 0 / .16) 60%, transparent);
+  opacity: 0; transition: opacity 1.2s ease;
+}
+.hero[data-ink="light"] .hero-in::before { opacity: 1; }
 .affil a {
   color: var(--ink);
   text-decoration: none;
@@ -454,28 +453,59 @@ h1 {
   transition: border-color .2s ease;
 }
 .affil a:hover { border-bottom-color: var(--ink); }
+.affil .nw { white-space: nowrap; }
 
 /* The 404 borrows .affil for its explanation. */
 .affil.plain { font-size: .98rem; line-height: 1.55; }
 
-/* What you are looking at, said plainly, along the bottom edge. */
+/* What you are looking at, said plainly, along the bottom edge: one
+   sentence, the measurements under it a step quieter, and the two things you
+   can do on the right. */
 .hero-foot {
-  max-width: var(--sheet);
+  max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
-  padding-top: .9rem;
-  border-top: 1px solid var(--line);
   display: grid;
-  gap: .45rem 2rem;
-  font: 400 .74rem/1.55 var(--mono);
+  grid-template-areas: "read" "links";
+  gap: .3rem 2.5rem;
+  font: 400 .82rem/1.5 var(--sans);
   color: var(--ink-2);
 }
 @media (min-width: 60rem) {
-  /* The readout keeps room to be read whatever the caption beside it says. */
-  .hero-foot { grid-template-columns: minmax(24rem, 1fr) minmax(0, auto); align-items: baseline; }
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read links"; align-items: baseline; }
 }
 .hero-foot p { margin: 0; text-wrap: pretty; }
-.readout { display: flex; gap: .6rem; align-items: baseline; }
+/* The sentence that says what the picture is now opens the readout line
+   (home.js), so the foot is one line and the two links. */
+.whatis { display: none; }
+.readout {
+  grid-area: read;
+  display: flex; gap: .55rem; align-items: baseline;
+  font-size: .82rem;
+  /* Quieter than the line over it: the name leads, this is a footnote. */
+  color: rgb(246 246 248 / .72);
+}
+@media (max-width: 40rem) { .readout .minor { display: none; } }
+.readout > span { text-wrap: balance; }
+/* The moment on its own line, then the conditions. They wrap only between
+   facts, and the dot in front of a fact that starts a line falls outside
+   the clipped box, so no line starts or ends on a separator. */
+.rd-lead, .rd-clip { display: block; }
+.rd-clip { overflow: hidden; }
+.rd-facts { display: flex; flex-wrap: wrap; margin-left: -1.1em; }
+.rd-facts > span { position: relative; padding-left: 1.1em; }
+.rd-facts > span.nw { white-space: nowrap; }
+.rd-facts > span::before { content: "\00b7"; position: absolute; left: .45em; }
+.hero-links {
+  grid-area: links;
+  align-self: end;
+  display: flex; flex-wrap: wrap; gap: .4rem 1.5rem;
+  margin-top: .45rem !important;
+}
+@media (min-width: 60rem) { .hero-links { margin-top: 0 !important; } }
+.hero-links a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: .3em; white-space: nowrap; }
+.hero-links a:hover { text-decoration-color: var(--ink); }
+.hero-foot .field-meta { justify-content: flex-start; }
 .readout .dot {
   flex: none;
   width: .45rem; height: .45rem;
@@ -483,16 +513,14 @@ h1 {
   background: var(--ink-3);
   transform: translateY(-.05rem);
 }
-.hero.is-live .readout .dot { background: #7ee2a8; box-shadow: 0 0 0 0 rgb(126 226 168 / .6); animation: live 2.4s ease-out infinite; }
-@keyframes live { 70% { box-shadow: 0 0 0 .45rem rgb(126 226 168 / 0); } 100% { box-shadow: 0 0 0 0 rgb(126 226 168 / 0); } }
+/* Live: the dot breathes, no ring around it. */
+.hero.is-live .readout .dot { background: #7ee2a8; animation: live 2.8s ease-in-out infinite; }
+@keyframes live { 50% { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
-.whatis { color: var(--ink-3); }
-.whatis a { color: var(--ink); margin-left: .35rem; text-underline-offset: .25em; white-space: nowrap; }
 .time-toggle, .time-back { white-space: nowrap; }
 /* Moving through time: a quiet link in the caption opens the dial and the
    moments, on a pane of the same glass as the summit plaques' text. */
 .time-toggle, .time-back {
-  margin-left: .9rem;
   padding: 0;
   font: inherit;
   color: var(--ink);
@@ -500,7 +528,7 @@ h1 {
   border: 0;
   text-decoration: underline;
   text-decoration-color: var(--line);
-  text-underline-offset: .25em;
+  text-underline-offset: .3em;
   cursor: pointer;
 }
 /* The switch appears when the live scene does; its place is kept from the
@@ -527,13 +555,13 @@ h1 {
   backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line);
   border-radius: 14px;
-  font: 400 .74rem/1.5 var(--mono);
+  font: 400 .82rem/1.5 var(--sans);
   color: var(--ink-2);
 }
 .time-panel[hidden] { display: none; }
 .hero-foot { position: relative; }
 .dial { display: grid; gap: .55rem; }
-.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); letter-spacing: .04em; }
+.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); }
 .dial-head output { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial input {
   width: 100%;
@@ -543,8 +571,8 @@ h1 {
 }
 .moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .95rem; }
 .moments button {
-  font: 500 .7rem/1 var(--mono);
-  letter-spacing: .03em;
+  font: 500 .78rem/1 var(--sans);
+  letter-spacing: 0;
   color: var(--ink);
   background: rgb(255 255 255 / .07);
   border: 1px solid var(--line);
@@ -554,11 +582,8 @@ h1 {
   transition: background-color .15s, border-color .15s;
 }
 .moments button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .5); }
-.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .68rem; line-height: 1.55; }
+.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .76rem; line-height: 1.55; }
 @media (max-width: 40rem) {
-  .time-toggle, .time-back { margin-left: 0; margin-right: .9rem; display: inline-block; margin-top: .35rem; }
-  /* the link often starts a line here: no margin to indent it */
-  .whatis a { margin-left: 0; }
   .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
 }
 
@@ -566,13 +591,12 @@ h1 {
 .golive {
   position: absolute; z-index: 3;
   top: calc(var(--bar-h) + 1.2rem);
-  left: max(var(--gutter), calc((100% - var(--sheet)) / 2));
+  left: max(var(--gutter), calc((100% - var(--sheet)) / 2 + var(--gutter)));
   max-width: calc(100% - 2 * var(--gutter));
   text-align: left;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  font: 500 .72rem/1.35 var(--mono);
-  letter-spacing: .06em;
+  font: 500 .82rem/1.35 var(--sans);
   color: var(--ink);
   background: rgb(8 8 14 / .45);
   border: 1px solid var(--line);
@@ -587,21 +611,30 @@ h1 {
   --ink: #f6f6f8; --ink-2: #ececf2; --ink-3: #dcdce4; --line: #ffffff4d;
   --ground: #0a0a0b;
 }
-.home .topbar:not(.is-scrolled) .wordmark,
-.home .topbar:not(.is-scrolled) .secnav a { text-shadow: 0 1px 12px rgb(0 0 0 / .35); }
-/* The bar's scrim belongs to the bar, so it is drawn by the bar and goes
-   when the bar gets a ground of its own. It holds the bar's smallest type at
-   4.5:1 over the brightest sky the scene draws (a June noon under broken
-   cloud: 4.95:1, measured on rendered frames). */
+/* Over the scene the bar has no pane and no edge. Its type is light over a
+   dark sky and dark over a bright one, each with a faint veil behind it that
+   fades out below the bar: a shade under light type, a haze of white under
+   dark. home.js picks by the sun (setInk); until the scene is live the still
+   decides: day and dusk are bright at the top, the blue hour and night are
+   not, and a page without the light attribute (the 404, or no JavaScript)
+   shows dusk. Past 8 px of scroll the ordinary bar takes over. */
 .home .topbar::before {
   content: "";
-  position: absolute; inset: 0 0 auto; z-index: -1;
-  height: calc(var(--bar-h) + 5rem);
-  background: linear-gradient(to bottom, rgb(8 8 14 / .62) 0%, rgb(8 8 14 / .58) var(--bar-h), rgb(8 8 14 / 0));
+  position: absolute; inset: 0 0 -8rem;
+  z-index: -1;
   pointer-events: none;
-  transition: opacity .35s ease;
+  /* Eased out over three times the bar's height, so it reads as the sky
+     lightening (or darkening) toward the top, not as a band. */
+  background: linear-gradient(rgb(var(--veil) / calc(.4 * var(--va))), rgb(var(--veil) / calc(.37 * var(--va))) 22%, rgb(var(--veil) / calc(.26 * var(--va))) 42%, rgb(var(--veil) / calc(.13 * var(--va))) 62%, rgb(var(--veil) / calc(.045 * var(--va))) 81%, transparent);
+  transition: opacity .4s ease;
 }
-.home .topbar.is-scrolled::before { opacity: 0; }
+.home .topbar { --veil: 0 0 0; --va: 1; }
+.home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
+:root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
+.home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
+  --veil: 255 255 255; --va: .7;
+  --ink: #111113; --ink-2: #1d1d20; --ink-3: #2a2a2e; --line: #0000002e;
+}
 
 /* --- arriving on a page --------------------------------------------------
    Cross-document view transitions where the browser has them (the
@@ -626,4 +659,17 @@ main, .hero-in, .hero-foot {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
+}
+
+/* The menu button: shown where the section links do not fit (its sheet is
+   in styles.css, needed only once it is opened). */
+.menu-btn, .secnav .sheet-lang { display: none !important; }
+@media (max-width: 53.999rem) {
+  .menu-btn { display: inline-grid !important; }
+  /* The language moves into the menu, so the bar holds the name, the theme
+     and the menu, nothing else. */
+  .controls > .seg { display: none; }
+  .wordmark { font-weight: 500; }
+  .controls #theme { margin-right: 0; }
+  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 }

@@ -4,7 +4,7 @@
    and day. Times are cut to the minute the same way on both sides, as in
    tools/check_astro.mjs. If MET does not answer, the box says so. */
 
-import * as A from "./bergen/astro.js?v=26";
+import * as A from "./bergen/astro.js?v=27";
 
 const LAT = 60.3913, LON = 5.3221;
 const box = document.querySelector("[data-livecheck]");
@@ -58,7 +58,7 @@ async function run() {
     else if (!a || !b) diff = ["den ene har ingen", "only one has it"];
     else {
       const d = (Math.floor(mine[k] / 60000) * 60000 - Date.parse(met[k].replace(/(\d\d:\d\d)([+-])/, "$1:00$2"))) / 60000;
-      diff = d === 0 ? ["samme minutt", "same minute"] : [`${d > 0 ? "+" : "−"}${Math.abs(d)} min`, `${d > 0 ? "+" : "−"}${Math.abs(d)} min`];
+      diff = d === 0 ? ["0 min", "0 min"] : [`${d > 0 ? "+" : "−"}${Math.abs(d)} min`, `${d > 0 ? "+" : "−"}${Math.abs(d)} min`];
       total++; if (d === 0) same++;
     }
     const tr = document.createElement("tr");
@@ -72,8 +72,10 @@ async function run() {
     rows.appendChild(tr);
   }
   const d = new Date(start + 43200000);
-  box.querySelector("[data-lc-date=nb]").textContent = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long" }).format(d);
-  box.querySelector("[data-lc-date=en]").textContent = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "long" }).format(d);
+  /* The day and its month stay on one line. */
+  const dayMonth = (loc) => new Intl.DateTimeFormat(loc, { timeZone: "Europe/Oslo", day: "numeric", month: "long" }).format(d).replace(" ", "\u00a0");
+  box.querySelector("[data-lc-date=nb]").textContent = dayMonth("nb-NO");
+  box.querySelector("[data-lc-date=en]").textContent = dayMonth("en-GB");
   box.dataset.same = `${same}/${total}`;
   box.hidden = false;
 }

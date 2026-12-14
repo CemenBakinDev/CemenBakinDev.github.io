@@ -27,6 +27,7 @@
     "sections":       ["Sections", "Seksjoner"],
     "language":       ["Language", "Språk"],
     "theme":          ["Switch colour scheme", "Bytt fargetema"],
+    "menu":           ["Menu", "Meny"],
     "prev":           ["Previous", "Forrige"],
     "next":           ["Next", "Neste"],
     "work":           ["Work", "Arbeid"],
@@ -54,16 +55,16 @@
        "LC Pulverlakks forside: overskriften Overflatebehandling for industri som stiller krav over et mørkt bilde av en lakkeringsboks."],
     "lc-mob": ["The same page on a phone, with the corrosion classes still in the opening paragraph.",
        "Samme side på mobil, med korrosjonsklassene fortsatt i ingressen."],
-    "leadbot": ["Leadbot's review table: five businesses, each with a verdict chip reading bad site, social only, no site, or has a good site.",
-       "Leadbots vurderingstabell: fem bedrifter, hver med en merkelapp som sier dårlig side, kun sosiale medier, ingen side, eller har en god side."],
-    "timeheist": ["A contact sheet of twelve procedurally generated islands seen from above, each labelled with its name, coastline roundness percentage and summit height.",
-       "Et kontaktark med tolv prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde."],
+    "leadbot": ["Leadbot's review table: three businesses, each with a verdict chip reading bad site, social only, or has a good site; the last row is greyed out.",
+       "Leadbots vurderingstabell: tre bedrifter, hver med en merkelapp som sier dårlig side, kun sosiale medier eller har en god side; den siste raden er nedtonet."],
+    "timeheist": ["A contact sheet of eight procedurally generated islands seen from above, each labelled with its name, coastline roundness percentage and summit height.",
+       "Et kontaktark med åtte prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde."],
     "blurt": ["Blurt's opening screen on a phone: the wordmark set in a serif face, the line One prompt a day. Two minutes to answer, and yesterday's top post.",
        "Blurts åpningsskjerm på mobil: navnetrekket satt i en antikva, linjen One prompt a day. Two minutes to answer, og gårsdagens toppinnlegg."],
     "daedalus": ["The desktop with Monet's Impression, Sunrise as the wallpaper: a terminal with system information at the top left, the bar along the top, and the equaliser panel open on the right with its curve and spectrum.",
        "Skrivebordet med Monets Impression, soleil levant som bakgrunn: en terminal med systeminformasjon øverst til venstre, statuslinja langs toppen og equalizer-panelet åpent til høyre, med kurve og spekter."],
-    "papercut": ["Papercut Labs' landing page listing PodNameFix, STLTidy and RefCheck, each with a one-line audience and a call to action.",
-       "Papercut Labs' landingsside med PodNameFix, STLTidy og RefCheck, hver med én linje om hvem det er for og en handling."]
+    "papercut": ["Papercut Labs' landing page: the headline, then PodNameFix and STLTidy, each with a one-line audience and a call to action.",
+       "Papercut Labs' landingsside: overskriften, så PodNameFix og STLTidy, hver med én linje om hvem det er for og en handling."]
   };
 
   var labelled = Array.prototype.slice.call(document.querySelectorAll("[data-l10n]"));
@@ -117,6 +118,38 @@
   var savedTheme = store.get("theme");
   if (savedTheme === "light" || savedTheme === "dark") root.setAttribute("data-theme", savedTheme);
 
+  /* --- menu -------------------------------------------------------------
+     Below the width where the section links fit in the bar, a button opens
+     them as a sheet under it. Any link, Escape, a tap outside or a scroll
+     closes it. */
+
+  var menuBtn = document.getElementById("menu");
+  var topbar = document.getElementById("topbar");
+  if (menuBtn && topbar) {
+    var setMenu = function (open) {
+      topbar.classList.toggle("menu-open", open);
+      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    menuBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setMenu(!topbar.classList.contains("menu-open"));
+    });
+    topbar.querySelectorAll(".secnav a").forEach(function (a) {
+      a.addEventListener("click", function () { setMenu(false); });
+    });
+    document.addEventListener("click", function (e) {
+      if (topbar.classList.contains("menu-open") && !topbar.contains(e.target)) setMenu(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && topbar.classList.contains("menu-open")) { setMenu(false); menuBtn.focus(); }
+    });
+    var menuY = 0;
+    window.addEventListener("scroll", function () {
+      if (!topbar.classList.contains("menu-open")) { menuY = window.scrollY; return; }
+      if (Math.abs(window.scrollY - menuY) > 40) setMenu(false);
+    }, { passive: true });
+  }
+
   var themeBtn = document.getElementById("theme");
   if (themeBtn) {
     themeBtn.addEventListener("click", function () {
@@ -144,48 +177,57 @@
     if (lines.length) {
       tongues.setAttribute("data-enhanced", "");
 
-      var shutBio = function (btn) {
-        var b = document.getElementById(btn.getAttribute("aria-controls"));
-        btn.setAttribute("aria-expanded", "false");
-        if (b) b.classList.remove("is-open");
-      };
-
-      var openBio = function (btn, arriving) {
-        var b = document.getElementById(btn.getAttribute("aria-controls"));
-        if (!b) return;
-        lines.forEach(shutBio);
-        btn.setAttribute("aria-expanded", "true");
-        /* restart the stagger even when the same panel is reopened (not on
-           arrival, where it would force a layout of the whole page before
-           the browser's own first one) */
-        if (!arriving) {
-          b.classList.remove("is-open");
-          void b.offsetWidth;
-        }
-        b.classList.add("is-open");
-      };
-
-      lines.forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          if (btn.getAttribute("aria-expanded") === "true") { shutBio(btn); return; }
-          openBio(btn);
-        });
+      /* One sentence at a time, with its introduction, and a switch under it
+         set as the bar's EN/NO is: the codes, the open one in full ink. Each
+         button is named in its own language for a screen reader. */
+      var NAMES = { nb: ["NO", "Norsk"], en: ["EN", "English"], ru: ["RU", "Русский"] };
+      var sw = document.createElement("div");
+      sw.className = "tongue-switch";
+      var bios = lines.map(function (line) {
+        return document.getElementById("bio-" + line.getAttribute("lang"));
       });
+      var btns = lines.map(function (line, i) {
+        var lang = line.getAttribute("lang"), name = NAMES[lang] || [lang.toUpperCase(), lang];
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = name[0];
+        /* No lang on the button itself: the page hides every [lang="en"]
+           while it is read in Norwegian, and this one must always show. Its
+           name holds the code it shows, so voice control can say it. */
+        b.setAttribute("aria-label", name[1] + " (" + name[0] + ")");
+        b.setAttribute("aria-pressed", "false");
+        if (bios[i]) b.setAttribute("aria-controls", bios[i].id);
+        b.addEventListener("click", function () { show(i); });
+        sw.appendChild(b);
+        return b;
+      });
+      tongues.appendChild(sw);
 
-      /* The Norwegian line is open on arrival: the clients this page is for
-         are Norwegian, and a section whose whole point is "pick one" should
-         not open showing nothing picked. */
-      var first = lines.filter(function (b) {
-        return b.getAttribute("lang") === "nb";
-      })[0] || lines[0];
-      if (first) openBio(first, true);
+      var shown = -1;
+      var show = function (k) {
+        if (k === shown) return;
+        shown = k;
+        lines.forEach(function (line, i) {
+          var on = i === k;
+          line.classList.toggle("is-shown", on);
+          btns[i].setAttribute("aria-pressed", String(on));
+          if (bios[i]) bios[i].classList.toggle("is-open", on);
+        });
+        /* Nothing to restart: the sentence and its lines come out of
+           display: none, which starts their arrival again by itself. */
+      };
 
-      tongues.addEventListener("keydown", function (e) {
-        if (e.key !== "Escape") return;
-        var open = lines.filter(function (b) {
-          return b.getAttribute("aria-expanded") === "true";
-        })[0];
-        if (open) { shutBio(open); open.focus(); }
+      /* The sentence in the language the site is read in opens on arrival,
+         Norwegian unless English was chosen: a section whose whole point is
+         "pick one" should not open showing nothing picked. */
+      var pick = function () {
+        var want = root.getAttribute("data-lang") === "en" ? "en" : "nb";
+        for (var i = 0; i < lines.length; i++) if (lines[i].getAttribute("lang") === want) return i;
+        return 0;
+      };
+      show(pick());
+      langButtons.forEach(function (b) {
+        b.addEventListener("click", function () { show(pick()); });
       });
     }
   }
@@ -263,7 +305,7 @@
   if (!window.console || sessionStorage.getItem("hello")) return;
   try { sessionStorage.setItem("hello", "1"); } catch (e) { /* private mode */ }
   /* console-art:start */
-  var ART = "██▇▆▄▃▃▄▄▄▄▂\n█████████████▇▆▅▄▃▂▂▅▆▆▆▆▅▂▂                                  ▁▁\n████████████████████████████▇▆▂                        ▂▂▃▅▆▇███\n████████████████████████████████▇██▇▇▇▇▇▆▅▅▄▁▁      ▂▆██████████\n█████████████████████████████████████████████████▇▇█████████████\n                       ^ Ulriken, 643 m";
+  var ART = "██▇▆▃▃▃▃▄▄▄▂\n█████████████▇▆▅▄▃▂▂▃▆▆▆▆▅▂▁                                  ▁▁\n████████████████████████████▇▄▂                        ▁▂▃▅▆▇███\n████████████████████████████████▇██▇▇▇▇▇▆▅▅▃▁       ▂▆██████████\n█████████████████████████████████████████████████▇▆▇████████████\n                       ^ Ulriken, 643 m";
   /* console-art:end */
   var nb = document.documentElement.getAttribute("lang") === "nb";
   var mono = "font-family: ui-monospace, monospace; line-height: 1.15;";

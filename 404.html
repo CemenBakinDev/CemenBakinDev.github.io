@@ -8,9 +8,9 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/fonts/fonts.css?v=26">
-<link rel="stylesheet" href="/first.css?v=26">
-<link rel="stylesheet" href="/styles.css?v=26">
+<link rel="stylesheet" href="/fonts/fonts.css?v=27">
+<link rel="stylesheet" href="/first.css?v=27">
+<link rel="stylesheet" href="/styles.css?v=27">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="home">
@@ -33,27 +33,35 @@
       <span>Alexander&nbsp;Fomin</span>
     </a>
 
-    <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
+    <nav class="secnav" id="secnav" aria-label="Seksjoner" data-l10n="sections">
       <a href="/nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
       <a href="/programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
+      <a href="/kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
       <a href="/#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+      <div class="seg sheet-lang" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
     </nav>
 
     <div class="controls">
       <div class="seg" role="group" aria-label="Språk" data-l10n="language">
-        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
         <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
       </div>
       <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
-        <span class="to-dark">Dark</span><span class="to-light">Light</span>
+        <span class="to-dark"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.2 12.6A6.6 6.6 0 0 1 7.4 3.8a6.6 6.6 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="vh">Dark</span></span><span class="to-light"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="vh">Light</span></span>
+      </button>
+      <button type="button" class="ghost menu-btn" id="menu" aria-expanded="false" aria-controls="secnav" title="Meny" data-l10n-title="menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="m1" d="M3.5 7.25h13"/><path class="m2" d="M3.5 12.75h13"/></svg><span class="vh">Menu</span>
       </button>
     </div>
   </div>
 </header>
 
 <main id="content">
-<!-- The same opening as the home page, as its still frame, with the number
-     where the name goes. A missing page is still this site, so it gets the
+<!-- The same opening as the home page, as its still frame, with the sentence
+     where the name goes (the number, set that large, read as another face). A missing page is still this site, so it gets the
      city and the serif rather than a stack of apologies, and it says the one
      useful thing (this address holds nothing) before offering the way out. -->
 <section class="hero" id="top">
@@ -62,9 +70,7 @@
   </div>
   <div class="hero-in">
     <p class="kicker"><span lang="en">Error 404</span><span lang="nb">Feil 404</span></p>
-    <h1>404</h1>
-    <p class="affil" lang="en">This page does not exist.</p>
-    <p class="affil" lang="nb">Denne siden finnes ikke.</p>
+    <h1 class="missing"><span lang="en">This page does not exist.</span><span lang="nb">Siden finnes ikke.</span></h1>
     <p class="affil plain" lang="en">The address may be mistyped, or the page may have moved.</p>
     <p class="affil plain" lang="nb">Adressen kan være feilskrevet, eller siden kan ha flyttet.</p>
   </div>
@@ -85,6 +91,6 @@
 </section>
 </main>
 
-<script src="/main.js?v=26" defer></script>
+<script src="/main.js?v=27" defer></script>
 </body>
 </html>

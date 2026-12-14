@@ -20,9 +20,9 @@
 <meta property="og:image:alt" content="Alexander Fomin, nettsider og programvare. Programvareingeniør i SoulScaler.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=26">
-<link rel="stylesheet" href="first.css?v=26">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="fonts/fonts.css?v=27">
+<link rel="stylesheet" href="first.css?v=27">
+<link rel="stylesheet" href="styles.css?v=27">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
@@ -43,19 +43,27 @@
       <span>Alexander&nbsp;Fomin</span>
     </a>
 
-    <nav class="secnav" aria-label="Seksjoner" data-l10n="sections">
+    <nav class="secnav" id="secnav" aria-label="Seksjoner" data-l10n="sections">
       <a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
       <a href="programvare.html" aria-current="page"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
       <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+      <div class="seg sheet-lang" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
     </nav>
 
     <div class="controls">
       <div class="seg" role="group" aria-label="Språk" data-l10n="language">
-        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
         <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
       </div>
       <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
-        <span class="to-dark">Dark</span><span class="to-light">Light</span>
+        <span class="to-dark"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.2 12.6A6.6 6.6 0 0 1 7.4 3.8a6.6 6.6 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="vh">Dark</span></span><span class="to-light"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="vh">Light</span></span>
+      </button>
+      <button type="button" class="ghost menu-btn" id="menu" aria-expanded="false" aria-controls="secnav" title="Meny" data-l10n-title="menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="m1" d="M3.5 7.25h13"/><path class="m2" d="M3.5 12.75h13"/></svg><span class="vh">Menu</span>
       </button>
     </div>
   </div>
@@ -70,130 +78,81 @@
       <h2 class="sec"><span lang="en">Software</span><span lang="nb">Programvare</span></h2>
     </div>
 
-  <p class="sec-lede" lang="en">I write software that has to run without me. Tools that find customers and
-  follow them up on their own, a desktop built from the ground up, an app, and a game world built from
-  nothing. None of it is a prototype: Leadbot carries 405 tests and runs a new round every twenty minutes, and Time Heist is 41&thinsp;700
-  lines of Luau with not one bought asset. Five projects are below, each with what it does, what my role was, and
-  the numbers that show it still runs.</p>
-  <p class="sec-lede" lang="nb">Jeg skriver programvare som skal g&aring; uten meg. Verkt&oslash;y som finner kunder og
-  f&oslash;lger dem opp p&aring; egen h&aring;nd, et skrivebord bygget fra grunnen av, en app, og en
-  spillverden bygget fra bunnen. Ingenting av det er prototyper: Leadbot
-  har 405 tester og kj&oslash;rer en ny runde hvert tjuende minutt, og Time Heist er 41&thinsp;700 linjer Luau uten et eneste
-  kj&oslash;pt asset. Under st&aring;r fem prosjekter, hvert med hva det gj&oslash;r, hva rollen min var, og
-  tallene som viser at det fortsatt g&aring;r.</p>
+  <p class="sec-lede" lang="en">I write software that has to run without me. Tools that find customers and follow them up on their own, a desktop built from the ground up, an app, and a game world built from nothing.</p>
+  <p class="lede-more" lang="en">None of it is a prototype: Leadbot carries 405 tests and runs a new round every twenty minutes, and Time Heist is 41&thinsp;700 lines of Luau with not one bought asset. Five projects are below, each with what it does, what my role was, and the numbers that show it still runs.</p>
+  <p class="sec-lede" lang="nb">Jeg skriver programvare som skal g&aring; uten meg. Verkt&oslash;y som finner kunder og f&oslash;lger dem opp p&aring; egen h&aring;nd, et skrivebord bygget fra grunnen av, en app, og en spillverden bygget fra bunnen.</p>
+  <p class="lede-more" lang="nb">Ingenting av det er prototyper: Leadbot har 405 tester og kj&oslash;rer en ny runde hvert tjuende minutt, og Time Heist er 41&thinsp;700 linjer Luau uten et eneste kj&oslash;pt asset. Under st&aring;r fem prosjekter, hvert med hva det gj&oslash;r, hva rollen min var, og tallene som viser at det fortsatt g&aring;r.</p>
   </div>
 
-  <nav class="track" aria-label="Prosjekter" data-l10n="chapters">
-      <a class="pcard" href="#d-leadbot">
-        <span class="pcard-shot">
-          <img src="assets/leadbot.webp" width="1650" height="1095" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Leadbot</span>
-          <span class="pcard-sub" lang="en">Sales tooling · Python</span>
-          <span class="pcard-sub" lang="nb">Salgsverktøy · Python</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-timeheist">
-        <span class="pcard-shot">
-          <img src="assets/timeheist.webp" width="968" height="835" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Time Heist</span>
-          <span class="pcard-sub" lang="en">Roblox world · Luau</span>
-          <span class="pcard-sub" lang="nb">Roblox-verden · Luau</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-blurt">
-        <span class="pcard-shot">
-          <img src="assets/blurt.webp" width="780" height="1688" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Blurt</span>
-          <span class="pcard-sub" lang="en">iOS · Android · Web</span>
-          <span class="pcard-sub" lang="nb">iOS · Android · web</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-daedalus">
-        <span class="pcard-shot">
-          <img src="assets/daedalus.webp" width="1600" height="900" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Daedalus</span>
-          <span class="pcard-sub" lang="en">Arch Linux desktop · QML</span>
-          <span class="pcard-sub" lang="nb">Skrivebord på Arch Linux · QML</span>
-        </span>
-      </a>
-
-      <a class="pcard" href="#d-papercut">
-        <span class="pcard-shot">
-          <img src="assets/papercut.webp" width="1600" height="1056" loading="lazy" decoding="async" alt="">
-        </span>
-        <span class="pcard-text">
-          <span class="pcard-name">Papercut Labs</span>
-          <span class="pcard-sub" lang="en">Three browser tools</span>
-          <span class="pcard-sub" lang="nb">Tre nettleserverktøy</span>
-        </span>
-      </a>
+  <nav class="toc" aria-label="Prosjekter" data-l10n="chapters">
+    <ol class="index">
+      <li><a href="#d-leadbot">
+        <span class="ix-name">Leadbot</span>
+        <span class="ix-line" lang="en">Finds businesses that need a website and rules out the ones that do not. 405 tests.</span>
+        <span class="ix-line" lang="nb">Finner bedrifter som trenger nettside og utelukker dem som ikke gjør det. 405 tester.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Sales tooling</span><span class="tag">Python</span></span><span lang="nb"><span class="tag">Salgsverktøy</span><span class="tag">Python</span></span></span>
+      </a></li>
+      <li><a href="#d-timeheist">
+        <span class="ix-name">Time Heist</span>
+        <span class="ix-line" lang="en">A Roblox world built entirely from source: 28 islands, 41 700 lines of Luau.</span>
+        <span class="ix-line" lang="nb">En Roblox-verden bygget helt fra kildekode: 28 øyer, 41 700 linjer Luau.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Roblox world</span><span class="tag">Luau</span></span><span lang="nb"><span class="tag">Roblox-verden</span><span class="tag">Luau</span></span></span>
+      </a></li>
+      <li><a href="#d-blurt">
+        <span class="ix-name">Blurt</span>
+        <span class="ix-line" lang="en">One prompt a day, the same moment for everyone, two minutes to answer.</span>
+        <span class="ix-line" lang="nb">Ett spørsmål om dagen, samtidig for alle, to minutter på å svare.</span>
+        <span class="ix-meta">iOS · Android · Web</span>
+      </a></li>
+      <li><a href="#d-daedalus">
+        <span class="ix-name">Daedalus</span>
+        <span class="ix-line" lang="en">A desktop written from the ground up, coloured by the picture on the wall.</span>
+        <span class="ix-line" lang="nb">Et skrivebord skrevet fra grunnen av, farget av bildet på veggen.</span>
+        <span class="ix-meta"><span lang="en"><span class="tag">Arch Linux desktop</span><span class="tag">QML</span></span><span lang="nb"><span class="tag">Skrivebord på Arch Linux</span><span class="tag">QML</span></span></span>
+      </a></li>
+      <li><a href="#d-papercut">
+        <span class="ix-name">Papercut Labs</span>
+        <span class="ix-line" lang="en">Three very small tools, each for one recurring chore.</span>
+        <span class="ix-line" lang="nb">Tre svært små verktøy, hvert for én gjentakende oppgave.</span>
+        <span class="ix-meta"><span lang="en">Browser tools</span><span lang="nb">Nettleserverktøy</span></span>
+      </a></li>
+    </ol>
   </nav>
 
   <div class="details">
     <div class="detail" id="d-leadbot" role="region" aria-label="Leadbot">
       <div class="detail-in">
-<div class="case-head">
+    <div class="case-head">
       <h3>Leadbot</h3>
       <p class="sub" lang="en">Finds Norwegian businesses that genuinely need a website, and disqualifies the ones that don&rsquo;t.</p>
-      <p class="sub" lang="nb">Finner norske bedrifter som faktisk trenger nettside – og diskvalifiserer dem som ikke gjør det.</p>
+      <p class="sub" lang="nb">Finner norske bedrifter som faktisk trenger nettside&nbsp;– og diskvalifiserer dem som ikke gjør det.</p>
     </div>
-
-    <p class="count" lang="en"><b>405</b> tests across <b>28</b> files, and a new round every <b>20</b> minutes.</p>
-    <p class="count" lang="nb"><b>405</b> tester i <b>28</b> filer, og en ny runde hvert <b>20.</b> minutt.</p>
-
-    <dl class="specs">
-      <div>
-        <dt lang="en">Client</dt><dt lang="nb">Kunde</dt>
-        <dd><a href="https://soulscaler.no" rel="noopener">SoulScaler</a></dd>
-      </div>
-      <div>
-        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
-        <dd lang="en">Sole developer</dd><dd lang="nb">Eneste utvikler</dd>
-      </div>
-      <div>
-        <dt lang="en">Status</dt><dt lang="nb">Status</dt>
-        <dd class="live"><span lang="en">In production</span><span lang="nb">I drift</span></dd>
-      </div>
-      <div class="wide">
-        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
-        <dd><ul class="chips">
-          <li>Python</li><li>SQLite</li><li>SMTP</li><li>Cloudflare Tunnel</li><li>systemd</li>
-        </ul></dd>
-      </div>
-    </dl>
-
-
     <figure>
       <div class="frame">
-        <img src="assets/leadbot.webp" width="1650" height="1095" loading="lazy" decoding="async"
-             alt="Leadbots vurderingstabell: fem bedrifter, hver med en merkelapp som sier dårlig side, kun sosiale medier, ingen side, eller har en god side." data-l10n-alt="leadbot">
+        <picture>
+          <source media="(max-width: 40rem)" srcset="assets/leadbot-m.webp" width="940" height="564">
+          <img src="assets/leadbot.webp" width="2024" height="564" loading="lazy" decoding="async"
+               alt="Leadbots vurderingstabell: tre bedrifter, hver med en merkelapp som sier dårlig side, kun sosiale medier eller har en god side; den siste raden er nedtonet." data-l10n-alt="leadbot">
+        </picture>
       </div>
       <figcaption lang="en">The review table. The verdict column is the product: the
         greyed row is a business with a working site, removed from the queue rather
         than deprioritised. Shown with the tool&rsquo;s built-in demo data; real leads
         never leave the machine.</figcaption>
-      <figcaption lang="nb">Oversikten. Konklusjonskolonnen <em>er</em> produktet – den
+      <figcaption lang="nb">Oversikten. Konklusjonskolonnen <em>er</em> produktet&nbsp;– den
         nedtonede raden er en bedrift med fungerende side, fjernet fra køen i stedet
         for nedprioritert. Vist med verktøyets innebygde demodata; ekte leads
         forlater aldri maskinen.</figcaption>
     </figure>
 
+    <ul class="count" lang="en"><li><b>405</b> <span>tests</span></li><li><b>28</b> <span>files</span></li><li><b>20&nbsp;min</b> <span>between rounds</span></li></ul>
+    <ul class="count" lang="nb"><li><b>405</b> <span>tester</span></li><li><b>28</b> <span>filer</span></li><li><b>20&nbsp;min</b> <span>mellom hver runde</span></li></ul>
+
     <div class="prose">
-      <p class="fact" lang="en"><b>405 tests across 28 files.</b> Every sentence in an
+      <p class="fact" lang="en"><b>Nothing goes out on a guess.</b> Every sentence in an
         outgoing email traces back to a check, and a check that fails blocks the send
         instead of guessing.</p>
-      <p class="fact" lang="nb"><b>405 tester i 28 filer.</b> Hver setning i en utgående
+      <p class="fact" lang="nb"><b>Ingenting sendes på en gjetning.</b> Hver setning i en utgående
         e-post kan spores til en sjekk, og en sjekk som feiler stopper utsendingen i
         stedet for å gjette.</p>
 
@@ -234,54 +193,53 @@
         </div>
       </details>
     </div>
+
+
+    <dl class="specs">
+      <div>
+        <dt lang="en">Client</dt><dt lang="nb">Kunde</dt>
+        <dd><a href="https://soulscaler.no" rel="noopener">SoulScaler</a></dd>
+      </div>
+      <div>
+        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
+        <dd lang="en">Sole developer</dd><dd lang="nb">Eneste utvikler</dd>
+      </div>
+      <div>
+        <dt lang="en">Status</dt><dt lang="nb">Status</dt>
+        <dd class="live"><span lang="en">In production</span><span lang="nb">I drift</span></dd>
+      </div>
+      <div class="wide">
+        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
+        <dd><ul class="chips">
+          <li>Python</li><li>SQLite</li><li>SMTP</li><li>Cloudflare Tunnel</li><li>systemd</li>
+        </ul></dd>
+      </div>
+    </dl>
       </div>
     </div>
 
     <div class="detail" id="d-timeheist" role="region" aria-label="Time Heist">
       <div class="detail-in">
-<div class="case-head">
+    <div class="case-head">
       <h3>Time Heist</h3>
       <p class="sub" lang="en">A Roblox world built entirely from source, and a way to look at it without opening the editor.</p>
-      <p class="sub" lang="nb">En Roblox-verden bygget helt fra kildekode – og en måte å se på den uten å åpne editoren.</p>
+      <p class="sub" lang="nb">En Roblox-verden bygget helt fra kildekode&nbsp;– og en måte å se på den uten å åpne editoren.</p>
     </div>
-
-    <p class="count" lang="en"><b>28</b> islands, <b>41 700</b> lines of Luau, <b>0</b> bought assets.</p>
-    <p class="count" lang="nb"><b>28</b> øyer, <b>41 700</b> linjer Luau, <b>0</b> kjøpte assets.</p>
-
-    <dl class="specs">
-      <div>
-        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
-        <dd lang="en">Gameplay &amp; tooling</dd><dd lang="nb">Spillogikk og verktøy</dd>
-      </div>
-      <div>
-        <dt lang="en">Team</dt><dt lang="nb">Team</dt>
-        <dd lang="en">Two developers</dd><dd lang="nb">To utviklere</dd>
-      </div>
-      <div>
-        <dt lang="en">Shipped</dt><dt lang="nb">Levert</dt>
-        <dd><span class="num">23</span> <span lang="en">merged PRs</span><span lang="nb">flettede PR-er</span></dd>
-      </div>
-      <div class="wide">
-        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
-        <dd><ul class="chips">
-          <li>Roblox</li><li>Luau</li><li>Rojo</li><li>Lune</li><li>GitHub Actions</li>
-        </ul></dd>
-      </div>
-    </dl>
-
-
     <figure class="wide">
       <div class="frame">
-        <img src="assets/timeheist.webp" width="968" height="835" loading="lazy" decoding="async"
-             alt="Et kontaktark med tolv prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde." data-l10n-alt="timeheist">
+        <img src="assets/timeheist.webp" width="1956" height="1078" loading="lazy" decoding="async"
+             alt="Et kontaktark med åtte prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde." data-l10n-alt="timeheist">
       </div>
-      <figcaption lang="en">Twelve of the 28 islands, drawn by the headless lens. Under
+      <figcaption lang="en">Eight of the 28 islands, drawn by the headless lens. Under
         each: how circular the coast is, and how high the summit stands:
         the two numbers the playtest notes kept asking about.</figcaption>
-      <figcaption lang="nb">Tolv av de 28 øyene, tegnet av den hodeløse linsen. Under
-        hver: hvor sirkulær kysten er, og hvor høyt toppunktet ligger – de to
+      <figcaption lang="nb">Åtte av de 28 øyene, tegnet av den hodeløse linsen. Under
+        hver: hvor sirkulær kysten er, og hvor høyt toppunktet ligger&nbsp;– de to
         tallene spilltestnotatene stadig spurte om.</figcaption>
     </figure>
+
+    <ul class="count" lang="en"><li><b>28</b> <span>islands</span></li><li><b>41 700</b> <span>lines of Luau</span></li><li><b>0</b> <span>bought assets</span></li></ul>
+    <ul class="count" lang="nb"><li><b>28</b> <span>øyer</span></li><li><b>41 700</b> <span>linjer Luau</span></li><li><b>0</b> <span>kjøpte assets</span></li></ul>
 
     <div class="prose">
       <p class="fact" lang="en"><b>Reviewing a level used to mean opening Roblox Studio.</b>
@@ -303,7 +261,7 @@
       <p lang="nb">Du eier et museum, finner en tidsmaskin, og raider historien for å
         fylle det. Prosjektet bruker ingen ferdigkjøpte assets: hver del, rigg og meny
         genereres av Luau i repoet, og 28 øyer lages prosedyralt fra frø. Rundt
-        41 700 linjer fordelt på 79 kildefiler.</p>
+        41 700 linjer fordelt på 79 kildefiler.</p>
           <p lang="en">The lens also walks the island to judge whether the summit is
             reachable. That walk is a four-neighbour grid with a fixed jump height,
             and it does not understand diagonal parkour stepping stones, so its
@@ -317,7 +275,7 @@
             treated as certain is a bug factory.</p>
           <p lang="nb">Linsen går også over øya for å vurdere om toppen er nåbar. Den
             vandringen er et rutenett med fire naboer og fast hoppehøyde, og den
-            forstår ikke diagonale klatresteiner – så «avskåret»-dommene er
+            forstår ikke diagonale klatresteiner&nbsp;– så «avskåret»-dommene er
             ukalibrerte, og noen er falsk alarm. Den er enig med spilltesteren på de
             to øyene vi har sjekket for hånd, noe som er oppmuntrende, ikke bevis.</p>
           <p lang="nb">Derfor skriver den dommen sin og stopper der. Den er ingen port
@@ -328,42 +286,38 @@
         </div>
       </details>
     </div>
+
+
+    <dl class="specs">
+      <div>
+        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
+        <dd lang="en">Gameplay &amp; tooling</dd><dd lang="nb">Spillogikk og verktøy</dd>
+      </div>
+      <div>
+        <dt lang="en">Team</dt><dt lang="nb">Team</dt>
+        <dd lang="en">Two developers</dd><dd lang="nb">To utviklere</dd>
+      </div>
+      <div>
+        <dt lang="en">Shipped</dt><dt lang="nb">Levert</dt>
+        <dd><span class="num">23</span> <span lang="en">merged PRs</span><span lang="nb">flettede PR-er</span></dd>
+      </div>
+      <div class="wide">
+        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
+        <dd><ul class="chips">
+          <li>Roblox</li><li>Luau</li><li>Rojo</li><li>Lune</li><li>GitHub Actions</li>
+        </ul></dd>
+      </div>
+    </dl>
       </div>
     </div>
 
     <div class="detail" id="d-blurt" role="region" aria-label="Blurt">
       <div class="detail-in">
-<div class="case-head">
+    <div class="case-head">
       <h3>Blurt</h3>
       <p class="sub" lang="en">One prompt a day. Everyone gets it at the same moment and has two minutes to answer, in writing.</p>
       <p class="sub" lang="nb">Ett spørsmål om dagen. Alle får det samtidig og har to minutter på å svare, med ord.</p>
     </div>
-
-    <p class="count" lang="en"><b>1</b> prompt a day. <b>2</b> minutes to answer. <b>0</b> edits afterwards.</p>
-    <p class="count" lang="nb"><b>1</b> spørsmål om dagen. <b>2</b> minutter å svare. <b>0</b> redigeringer etterpå.</p>
-
-    <dl class="specs">
-      <div>
-        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
-        <dd lang="en">Design &amp; build</dd><dd lang="nb">Design og bygg</dd>
-      </div>
-      <div>
-        <dt lang="en">Platform</dt><dt lang="nb">Plattform</dt>
-        <dd>iOS · Android · Web</dd>
-      </div>
-      <div>
-        <dt lang="en">Licence</dt><dt lang="nb">Lisens</dt>
-        <dd>MIT</dd>
-      </div>
-      <div class="wide">
-        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
-        <dd><ul class="chips">
-          <li>Expo</li><li>React Native</li><li>TypeScript</li><li>Supabase</li><li>Postgres RLS</li>
-        </ul></dd>
-      </div>
-    </dl>
-
-
     <figure class="phone">
       <div class="frame">
         <img src="assets/blurt.webp" width="780" height="1688" loading="lazy" decoding="async"
@@ -374,6 +328,9 @@
       <figcaption lang="nb">Åpningsskjermen. En antikva setter det folk har skrevet;
         grensesnittet rundt holder seg unna.</figcaption>
     </figure>
+
+    <ul class="count" lang="en"><li><b>1</b> <span>prompt a day</span></li><li><b>2</b> <span>minutes to answer</span></li><li><b>0</b> <span>edits afterwards</span></li></ul>
+    <ul class="count" lang="nb"><li><b>1</b> <span>spørsmål om dagen</span></li><li><b>2</b> <span>minutter å svare</span></li><li><b>0</b> <span>redigeringer etterpå</span></li></ul>
 
     <div class="prose">
       <p class="fact" lang="en"><b>The rules live in the database, not the interface.</b>
@@ -396,7 +353,7 @@
         you cannot read them. Posting develops the page. That single moment is the
         only place in the app that spends motion.</p>
       <p lang="nb">Ingen bilder, ingen filtre, ingen redigering i etterkant. Før du
-        poster, tegnes dagens feed i sin helhet – ekte tekst, ekte størrelse – og
+        poster, tegnes dagens feed i sin helhet&nbsp;– ekte tekst, ekte størrelse&nbsp;– og
         sløres ut under deg. Det er ingen betalingsmur og ingen radgrense: ordene er
         der, og du kan ikke lese dem. Å poste fremkaller siden. Det ene øyeblikket er
         det eneste stedet appen bruker bevegelse.</p>
@@ -408,8 +365,8 @@
             a mock store, including a window that genuinely opens and closes while you
             watch it. That is deliberate: the closed state is where the app spends
             most of its day, so it has to look right before a server exists.</p>
-          <p lang="nb">Dagsvinduet er en tilstandsmaskin – <code>venter → åpent →
-            lukket</code> – skrevet som rene funksjoner av spørsmålet og klokka.
+          <p lang="nb">Dagsvinduet er en tilstandsmaskin&nbsp;– <code>venter → åpent →
+            lukket</code>&nbsp;– skrevet som rene funksjoner av spørsmålet og klokka.
             Skjermene leser fasen; bare nedtellingen leser sekunder, og den er en
             bladkomponent, så en tikkende klokke tegner aldri feeden på nytt.</p>
           <p lang="nb">Hele appen kjører ende til ende uten backend, mot et mock-lager,
@@ -419,38 +376,38 @@
         </div>
       </details>
     </div>
+
+
+    <dl class="specs">
+      <div>
+        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
+        <dd lang="en">Design &amp; build</dd><dd lang="nb">Design og bygg</dd>
+      </div>
+      <div>
+        <dt lang="en">Platform</dt><dt lang="nb">Plattform</dt>
+        <dd>iOS · Android · Web</dd>
+      </div>
+      <div>
+        <dt lang="en">Licence</dt><dt lang="nb">Lisens</dt>
+        <dd>MIT</dd>
+      </div>
+      <div class="wide">
+        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
+        <dd><ul class="chips">
+          <li>Expo</li><li>React Native</li><li>TypeScript</li><li>Supabase</li><li>Postgres RLS</li>
+        </ul></dd>
+      </div>
+    </dl>
       </div>
     </div>
 
     <div class="detail" id="d-daedalus" role="region" aria-label="Daedalus">
       <div class="detail-in">
-<div class="case-head">
+    <div class="case-head">
       <h3>Daedalus</h3>
       <p class="sub" lang="en">A desktop written from the ground up, where the colours come from the picture on the wall.</p>
       <p class="sub" lang="nb">Et skrivebord skrevet fra grunnen av, der fargene kommer fra bildet på veggen.</p>
     </div>
-
-    <p class="count" lang="en"><b>9 800</b> lines of QML, <b>8</b> panels, <b>6</b> surfaces coloured by the wallpaper.</p>
-    <p class="count" lang="nb"><b>9 800</b> linjer QML, <b>8</b> paneler, <b>6</b> flater som får fargen fra bakgrunnsbildet.</p>
-
-    <dl class="specs">
-      <div>
-        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
-        <dd lang="en">Design and build</dd><dd lang="nb">Design og bygg</dd>
-      </div>
-      <div>
-        <dt lang="en">Status</dt><dt lang="nb">Status</dt>
-        <dd class="live"><span lang="en">Daily use</span><span lang="nb">I daglig bruk</span></dd>
-      </div>
-      <div class="wide">
-        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
-        <dd><ul class="chips">
-          <li>Arch Linux</li><li>Hyprland</li><li>Quickshell</li><li>QML</li><li>Python</li><li>PipeWire</li><li>EasyEffects</li>
-        </ul></dd>
-      </div>
-    </dl>
-
-
     <figure>
       <div class="frame">
         <img src="assets/daedalus.webp" width="1600" height="900" loading="lazy" decoding="async"
@@ -459,6 +416,9 @@
       <figcaption lang="en">Monet&rsquo;s sunrise as the wallpaper. The bar and the terminal took their colours from it, and the spectrum behind the curve moves with the music playing.</figcaption>
       <figcaption lang="nb">Monets soloppgang som bakgrunn. Statuslinja og terminalen har hentet fargene sine fra den, og spekteret bak kurven beveger seg med musikken som spiller.</figcaption>
     </figure>
+
+    <ul class="count" lang="en"><li><b>9 800</b> <span>lines of QML</span></li><li><b>8</b> <span>panels</span></li><li><b>6</b> <span>surfaces coloured by the wallpaper</span></li></ul>
+    <ul class="count" lang="nb"><li><b>9 800</b> <span>linjer QML</span></li><li><b>8</b> <span>paneler</span></li><li><b>6</b> <span>flater som får fargen fra bakgrunnsbildet</span></li></ul>
 
     <div class="prose">
       <p class="fact" lang="en"><b>The colours are measured, not picked.</b> When the
@@ -471,7 +431,6 @@
         Monets oransje sol fremfor den blå havna, selv om havna dekker mye mer av
         bildet. Statuslinja, terminalen, vindusrammene, appstarteren, låseskjermen og
         innloggingsskjermen bytter farge sammen med det.</p>
-    </div>
         <details>
         <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
         <div>
@@ -501,19 +460,75 @@
         omstart, så nå bygger en vakthund den opp på nytt til den er tilbake.</p>
         </div>
         </details>
+    </div>
+
+
+    <dl class="specs">
+      <div>
+        <dt lang="en">Role</dt><dt lang="nb">Rolle</dt>
+        <dd lang="en">Design and build</dd><dd lang="nb">Design og bygg</dd>
+      </div>
+      <div>
+        <dt lang="en">Status</dt><dt lang="nb">Status</dt>
+        <dd class="live"><span lang="en">Daily use</span><span lang="nb">I daglig bruk</span></dd>
+      </div>
+      <div class="wide">
+        <dt lang="en">Built with</dt><dt lang="nb">Bygget med</dt>
+        <dd><ul class="chips">
+          <li>Arch Linux</li><li>Hyprland</li><li>Quickshell</li><li>QML</li><li>Python</li><li>PipeWire</li><li>EasyEffects</li>
+        </ul></dd>
+      </div>
+    </dl>
       </div>
     </div>
 
     <div class="detail" id="d-papercut" role="region" aria-label="Papercut Labs">
       <div class="detail-in">
-<div class="case-head">
+    <div class="case-head">
       <h3>Papercut Labs</h3>
       <p class="sub" lang="en">A portfolio of very small tools, each aimed at one recurring, mildly humiliating manual task.</p>
       <p class="sub" lang="nb">En portefølje av små verktøy, hvert rettet mot én gjentakende, litt ydmykende manuell oppgave.</p>
     </div>
+    <figure>
+      <div class="frame">
+        <img class="is-light" src="assets/papercut.webp" width="1600" height="958" loading="lazy" decoding="async"
+             alt="Papercut Labs' landingsside: overskriften, så PodNameFix og STLTidy, hver med én linje om hvem det er for og en handling." data-l10n-alt="papercut">
+      </div>
+      <figcaption lang="en">Three tools, three specific people having three specific bad afternoons.</figcaption>
+      <figcaption lang="nb">Tre verktøy, tre bestemte folk som har tre bestemte dårlige ettermiddager.</figcaption>
+    </figure>
 
-    <p class="count" lang="en"><b>3</b> tools shipped, <b>0</b> accounts needed.</p>
-    <p class="count" lang="nb"><b>3</b> verktøy levert, <b>0</b> kontoer nødvendig.</p>
+    <ul class="count" lang="en"><li><b>3</b> <span>tools shipped</span></li><li><b>0</b> <span>accounts needed</span></li></ul>
+    <ul class="count" lang="nb"><li><b>3</b> <span>verktøy levert</span></li><li><b>0</b> <span>kontoer nødvendig</span></li></ul>
+
+    <div class="prose">
+      <p class="fact" lang="en"><b>An experiment in autonomy, run in the open.</b> The
+        business operates under a written constitution whose scoring function prices
+        the operator&rsquo;s own attention as a cost, and excludes followers, stars and
+        &ldquo;this is cool&rdquo; from the scoreboard entirely. An AI agent does the
+        day-to-day operating; a published <em>how this works</em> page says so plainly
+        rather than leaving anyone to find out.</p>
+      <p class="fact" lang="nb"><b>Et eksperiment i autonomi, kjørt i åpenhet.</b>
+        Virksomheten drives under en skriftlig konstitusjon der poengfunksjonen priser
+        operatørens egen tid som en kostnad, og utelukker følgere, stjerner og «dette
+        er kult» fra tavla. En AI-agent står for den daglige driften; en publisert
+        <em>slik fungerer dette</em>-side sier det rett ut i stedet for å la noen
+        oppdage det selv.</p>
+        <details>
+        <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
+        <div>
+      <p lang="en">Fixing the names an AI transcript keeps mangling. Cataloguing a
+        3D-print folder you have lost a file in. Checking a reference list at 1am
+        before a deadline. Each one runs in the browser, needs no account, and the
+        free version is the real tool rather than a demo of one.</p>
+      <p lang="nb">Å fikse navnene en AI-transkripsjon stadig ødelegger. Å katalogisere
+        en 3D-utskriftsmappe du har mistet en fil i. Å sjekke en referanseliste klokka
+        ett om natta før en frist. Hvert av dem kjører i nettleseren, krever ingen
+        konto, og gratisversjonen er det ekte verktøyet&nbsp;– ikke en demo av ett.</p>
+        </div>
+        </details>
+    </div>
+
 
     <dl class="specs">
       <div>
@@ -531,50 +546,14 @@
         </ul></dd>
       </div>
     </dl>
-
-
-    <figure>
-      <div class="frame">
-        <img src="assets/papercut.webp" width="1600" height="1056" loading="lazy" decoding="async"
-             alt="Papercut Labs' landingsside med PodNameFix, STLTidy og RefCheck, hver med én linje om hvem det er for og en handling." data-l10n-alt="papercut">
-      </div>
-      <figcaption lang="en">Three tools, three specific people having three specific bad afternoons.</figcaption>
-      <figcaption lang="nb">Tre verktøy, tre bestemte folk som har tre bestemte dårlige ettermiddager.</figcaption>
-    </figure>
-
-    <div class="prose">
-      <p class="fact" lang="en"><b>An experiment in autonomy, run in the open.</b> The
-        business operates under a written constitution whose scoring function prices
-        the operator&rsquo;s own attention as a cost, and excludes followers, stars and
-        &ldquo;this is cool&rdquo; from the scoreboard entirely. An AI agent does the
-        day-to-day operating; a published <em>how this works</em> page says so plainly
-        rather than leaving anyone to find out.</p>
-      <p class="fact" lang="nb"><b>Et eksperiment i autonomi, kjørt i åpenhet.</b>
-        Virksomheten drives under en skriftlig konstitusjon der poengfunksjonen priser
-        operatørens egen tid som en kostnad, og utelukker følgere, stjerner og «dette
-        er kult» fra tavla. En AI-agent står for den daglige driften; en publisert
-        <em>slik fungerer dette</em>-side sier det rett ut i stedet for å la noen
-        oppdage det selv.</p>
-    </div>
-        <details>
-        <summary><span lang="en">The reasoning</span><span lang="nb">Resonnementet</span></summary>
-        <div>
-      <p lang="en">Fixing the names an AI transcript keeps mangling. Cataloguing a
-        3D-print folder you have lost a file in. Checking a reference list at 1am
-        before a deadline. Each one runs in the browser, needs no account, and the
-        free version is the real tool rather than a demo of one.</p>
-      <p lang="nb">Å fikse navnene en AI-transkripsjon stadig ødelegger. Å katalogisere
-        en 3D-utskriftsmappe du har mistet en fil i. Å sjekke en referanseliste klokka
-        ett om natta før en frist. Hvert av dem kjører i nettleseren, krever ingen
-        konto, og gratisversjonen er det ekte verktøyet – ikke en demo av ett.</p>
-        </div>
-        </details>
       </div>
     </div>
   </div>
 </section>
 
 </main>
+
+</div><!-- /.sheet -->
 
 <section class="field" id="contact">
   <div class="skyline" aria-hidden="true"></div>
@@ -593,8 +572,6 @@
   </div>
 </section>
 
-</div><!-- /.sheet -->
-
-<script src="main.js?v=26" defer></script>
+<script src="main.js?v=27" defer></script>
 </body>
 </html>

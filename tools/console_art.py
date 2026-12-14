@@ -13,7 +13,7 @@ COLS, ROWS = 64, 5
 BLOCKS = " ▁▂▃▄▅▆▇█"
 
 svg = open(os.path.join(ROOT, "assets/bergen/skyline.svg")).read()
-pts = [(float(x), float(y)) for x, y in re.findall(r"L([\d.]+) ([\d.]+)", svg)]
+pts = [(float(x), float(y)) for x, y in re.findall(r"[LQ](?:[\d.]+ [\d.]+ )?([\d.]+) ([\d.]+)", svg)]
 pts = [(x, 200 - y) for x, y in pts]          # height above the horizon line, 0..200
 scene = json.load(open(os.path.join(ROOT, "assets/bergen/scene.json")))
 cam = scene["camera"]

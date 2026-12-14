@@ -10,11 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=26";
-import * as W from "./weather.js?v=26";
-import * as C from "./calendar.js?v=26";
-import * as FB from "./floibanen.js?v=26";
-import { Renderer, FW_MAX } from "./renderer.js?v=26";
+import * as A from "./astro.js?v=27";
+import * as W from "./weather.js?v=27";
+import * as C from "./calendar.js?v=27";
+import * as FB from "./floibanen.js?v=27";
+import { Renderer, FW_MAX } from "./renderer.js?v=27";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -478,9 +478,10 @@ function litShare(ms) {
 }
 
 /* How bright the name's sheet is against the white type it stands behind.
-   Full brightness made the reflection compete with the line under the name;
-   this was chosen by eye at noon, dusk and night on calm water. */
-const NAME_GAIN = 0.45;
+   Full brightness made the reflection compete with the line under the name,
+   and at 45 % its ripples still did at night; this was chosen by eye at noon,
+   dusk and night on calm water. */
+const NAME_GAIN = 0.32;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -625,18 +626,24 @@ export async function start(canvas, opts = {}) {
     const drift = reduced ? 0 : tSec;
     state.pointerS[0] += (state.pointer[0] - state.pointerS[0]) * 0.04;
     state.pointerS[1] += (state.pointer[1] - state.pointerS[1]) * 0.04;
-    const heading = (cam0.heading + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
-    const pitch = (cam0.pitch + Math.sin(drift * 0.017) * 0.3 - state.pointerS[1] * 0.8 - state.scroll * 2.5) * D2R;
-    const eye = [cam0.x + Math.sin(drift * 0.013) * 40, cam0.y + state.scroll * 60 + Math.sin(drift * 0.03) * 1.5, cam0.z + Math.cos(drift * 0.011) * 30];
-    const dir = [Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), -Math.cos(heading) * Math.cos(pitch)];
     const [w, h] = R.size;
     const aspect = w / h;
+    /* The camera looks a little down, a tall screen more: the shore sits
+       clear above the text, with less empty sky over the city and more of
+       the fjord under the name. */
+    const tilt = 1.5 + 5.5 * smooth(0.95, 0.5, aspect);
+    const heading = (cam0.heading + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
+    const pitch = (cam0.pitch - tilt + Math.sin(drift * 0.017) * 0.3 - state.pointerS[1] * 0.8 - state.scroll * 2.5) * D2R;
+    const eye = [cam0.x + Math.sin(drift * 0.013) * 40, cam0.y + state.scroll * 60 + Math.sin(drift * 0.03) * 1.5, cam0.z + Math.cos(drift * 0.011) * 30];
+    const dir = [Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), -Math.cos(heading) * Math.cos(pitch)];
     /* Keep the horizontal view at least as wide as the bowl on a desktop, and
        on a phone let the vertical view widen instead of cropping the peaks. */
     /* cam0.fov is the horizontal view on a landscape screen. A portrait
        screen keeps a sane vertical view and loses the edges instead: the
-       middle of the bowl, Ulriken and Fløyen, stays in frame. */
-    const fovY = Math.min(2 * Math.atan(Math.tan(cam0.fov * D2R / 2) / aspect), 64 * D2R);
+       middle of the bowl, Ulriken and Fløyen, stays in frame. At 48° the
+       city fills a phone's width; wider, it was a thin band under an empty
+       sky. */
+    const fovY = Math.min(2 * Math.atan(Math.tan(cam0.fov * D2R / 2) / aspect), 48 * D2R);
     /* The terrain fan only needs to cover what this screen can see, plus
        the drift and the pointer's reach. */
     R.setSpan(2 * Math.atan(Math.tan(fovY / 2) * aspect) / D2R + 16);
