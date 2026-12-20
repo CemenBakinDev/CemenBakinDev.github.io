@@ -162,19 +162,32 @@ glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
 too much to judge.
 
 **Valley fog.** MET's `fog_area_fraction` (`c.fog`, 0-1) drives a layer, not a
-global grey: `fogTopAt` gives the fog's top at a point from two noise octaves
-drifting with the wind, up to `fogMax()` (30-130 m, under the hillside houses),
-and `fogWalk` integrates the optical depth along a ray exactly through that
-layer in stretches at fixed distances (420 m, then doubling), so neighbouring
-pixels share their samples and a bank's edge stays soft. The first 420-1220 m
-from the camera are clear on purpose. Every caller tests `uWx.z > 0.0`, and
-`fogAt` in scene.js zeroes MET's traces under 3 % and eases changes over a few
-seconds, so a day without fog pays nothing. Cost with fog at 70 %: about
-1.4 ms at 1440 x 900 (lab `wx=...,0.7,...`). Two traps found while tuning: a
-stretch boundary chosen per ray (instead of fixed) gave every building a hard
-cut-out edge, and the clear zone taken per stretch drew a straight seam across
-the water; `fogLight` takes the sky colour and the deck from its caller because
-fetching them again cost 0.5 ms.
+global grey. `fogShape` (three octaves of value noise read with a smooth step
+between texels, drifting with the wind) gives the top and a thickness, and is
+baked with the town's blurred lamps (`Renderer.glowMap`, from the lit-area
+map) into a 1024 x 1024 map over the grid (`FOG_BAKE_FS`: R top, G lamps, B
+thickness), redrawn a quarter per frame when the fog has drifted 1.5 m. Its
+cover thresholds are set so the share of ground under a bank equals MET's
+fraction within a few per cent (measured on the noise). `fogWalk` integrates
+the optical depth along a ray exactly through the layer, top up to 1.4 x
+`fogMax()` (30-130 m), density falling off over most of its height, in
+stretches at fixed distances (420 m, then doubling), with the map read at the
+stretch ends and run straight between them. The first 420-1420 m from the
+camera fade in on purpose. At night the fog glows where G says there are lamps
+under it. Fog also thickens the general haze (`hazeK`) and greys it, dims the
+stars, and windows and street lights go dimmer and bigger in it (halos); a
+summit plaque hides while its summit is in low cloud (`clouded` in scene.js,
+the shader's own rule). Every caller tests `uWx.z > 0.0`, and `fogAt` in
+scene.js zeroes MET's traces under 3 % and eases changes over a few seconds,
+so a day without fog pays nothing and renders as before. Cost with fog at
+70 %: about 1.7 ms by day and 1.9 ms at night at 1440 x 900 (`_lab.html` with `wx=...,0.7,...`, median of
+`__api.bench(250, 1)`). Traps found while tuning: a stretch boundary chosen
+per ray gave buildings hard cut-out edges; the clear zone taken per stretch
+drew a straight seam across the water; one map read per stretch drew lines
+across the far water where stretches meet; plain bilinear noise made the top
+a row of tents; a ray leaving the layer at `fogMax()` while banks rise above
+it cut their tops level; computing the noise per pixel cost twice the baked
+map; and a glow by distance alone lit the open fjord at night like a slab.
 
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
@@ -187,6 +200,17 @@ compare over that window or moonrises near midnight land on the wrong day.
 `kolofon.js` runs the same comparison for today in the reader's browser. Frame
 times in the colophon were measured with `bench()` on the scene API, which
 renders frames back to back and waits for the GPU after each.
+
+**Frame pacing.** The loop in scene.js moves the resolution, never the frame
+rate: an average over 21 ms steps down, under 17.5 ms climbs back. An average
+hides a frame that misses vsync one time in thirty, so it also keeps the last
+120 frame times and counts those over 1.5 x the screen's beat, read as their
+20th percentile (a 50 Hz screen's 20 ms is on time); more than three, and it
+steps down 8 % and stays under that scale for five minutes. The first two
+seconds after the first frame are not judged: shaders compile on first draw
+and frames run 33-50 ms there, which dropped the resolution on load in 4 of 6
+runs before. Test it with `_lab.html` without `scale=`, sampling
+`__state.scale` every few seconds, with fog at night (`wx=...,0.7,...`).
 
 **Pages, not templates.** The shell (head, top bar, contact field) is repeated
 in each file rather than templated; a change to the bar has to be made in all

@@ -10,11 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=28";
-import * as W from "./weather.js?v=28";
-import * as C from "./calendar.js?v=28";
-import * as FB from "./floibanen.js?v=28";
-import { Renderer, FW_MAX } from "./renderer.js?v=28";
+import * as A from "./astro.js?v=29";
+import * as W from "./weather.js?v=29";
+import * as C from "./calendar.js?v=29";
+import * as FB from "./floibanen.js?v=29";
+import { Renderer, FW_MAX } from "./renderer.js?v=29";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -784,6 +784,14 @@ export async function start(canvas, opts = {}) {
     return false;
   }
 
+  /* Is a point y metres up mostly in the low cloud? The same base and
+     blend as the terrain's (fogged in shaders.js), so a plaque goes when
+     its summit does and never names a patch of grey. */
+  function clouded(f, y) {
+    const low = f.wx[1], base = 520 - 260 * low, t = Math.min(1, Math.max(0, (y - base) / 180));
+    return t * t * (3 - 2 * t) * low > 0.5;
+  }
+
   function labels(f) {
     if (!opts.onLabels) return;
     const out = [];
@@ -792,7 +800,7 @@ export async function start(canvas, opts = {}) {
       const p = [s.x, s.grid - d * d / (2 * 6371e3 / 0.87), s.z, 1];
       const at = onScreen(f, p);
       if (!at) continue;
-      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d), dist: d });
+      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, s.grid), dist: d });
     }
     /* Fløibanen: a plaque over its upper station, saying what the cars are
        doing. */
@@ -801,7 +809,7 @@ export async function start(canvas, opts = {}) {
       const d = Math.hypot(top[0] - f.cam[0], top[2] - f.cam[2]);
       const p = [top[0], top[1] + 6 - d * d / (2 * 6371e3 / 0.87), top[2], 1];
       const at = onScreen(f, p);
-      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d), dist: d, trip: f.funicular.state });
+      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, top[1]), dist: d, trip: f.funicular.state });
     }
     /* A planet gets a label when you could see it there: above the hills,
        the sky dark enough for its brightness, and not behind cloud. */
@@ -835,6 +843,24 @@ export async function start(canvas, opts = {}) {
   /* --------------------------------------------------------------- loop */
 
   let raf = 0, lastT = 0, frames = 0, acc = 0, worst = 0, lastScaleChange = 0, lastLabels = 0, first = true;
+  /* The first two seconds after the first frame are not judged: shaders
+     compile on their first draw and the late data lands, so frames run at
+     33-50 ms there on any machine, and a verdict on them dropped the
+     resolution on load only to climb back over the next six seconds. */
+  let warmUntil = Infinity;
+  /* The last two seconds or so of frame times, and the scale that last
+     stuttered, which the page stays under for five minutes: what made it
+     stutter, fog say, changes by the hour, not by the second. */
+  let recent = [], ceiling = Infinity, ceilingUntil = 0;
+  /* Frames that missed the display's beat, whatever its rate: the beat is
+     read from the frames themselves, so a 50 Hz screen's 20 ms is on time
+     and a 120 Hz screen's 17 ms is not. */
+  function missed(dts) {
+    const s = dts.slice().sort((a, b) => a - b), beat = s[Math.floor(s.length * 0.2)];
+    let n = 0;
+    for (const d of dts) if (d > beat * 1.5) n++;
+    return n;
+  }
   /* A device that cannot draw a frame in 50 ms even at the lowest
      resolution gets the scene once a minute instead of a page that stutters
      under every scroll and tap. */
@@ -862,13 +888,14 @@ export async function start(canvas, opts = {}) {
     const f = frameParams((t - start0) / 1000);
     f.force = first;
     R.render(f);
-    if (first) { first = false; opts.onFirstFrame && opts.onFirstFrame(); }
+    if (first) { first = false; warmUntil = t + 2000; opts.onFirstFrame && opts.onFirstFrame(); }
     if (t - lastLabels > 400) { labels(f); lastLabels = t; opts.onState && opts.onState(stateFor(f)); }
 
     /* Hold the frame rate by moving the resolution, not by dropping
        frames: the GPU this lands on is unknown. */
-    if (!opts.scale) {
+    if (!opts.scale && t > warmUntil) {
       acc += dt; frames++; worst = Math.max(worst, dt);
+      recent.push(dt);
       /* Judge every 30 frames, or sooner when frames are this slow; and
          leave the worst frame out, so one shader compile is not a verdict. */
       if (frames >= 30 || (frames >= 4 && acc > 1500)) {
@@ -882,8 +909,20 @@ export async function start(canvas, opts = {}) {
             opts.onSlow && opts.onSlow(avg);
           }
           else if (avg > 21 && state.scale > 0.45) { state.scale *= 0.82; lastScaleChange = t; }
-          else if (avg < 17.5 && state.scale < cap) { state.scale = Math.min(cap, state.scale * 1.06); lastScaleChange = t; }
+          /* Missing one vsync in thirty still averages under 21 ms, and
+             is a hitch every half second that anyone sees: step down a
+             little, and stay under the scale that stuttered rather than
+             climb back into it. A one-off late frame is not this. */
+          else if (recent.length >= 120 && missed(recent) > 3 && state.scale > 0.45) {
+            ceiling = state.scale; ceilingUntil = t + 300000;
+            state.scale *= 0.92; lastScaleChange = t;
+          }
+          else if (avg < 17.5 && state.scale < cap) {
+            const top = t < ceilingUntil ? ceiling * 0.97 : cap;
+            if (state.scale < top) { state.scale = Math.min(cap, top, state.scale * 1.06); lastScaleChange = t; }
+          }
         }
+        if (recent.length >= 120 || lastScaleChange === t) recent = [];
       }
     }
     if (!reduced && !slow) raf = requestAnimationFrame(tick);

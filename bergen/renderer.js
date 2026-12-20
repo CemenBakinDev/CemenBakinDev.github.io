@@ -12,8 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=28";
-import { ATTRS } from "./gl.js?v=28";
+import * as S from "./shaders.js?v=29";
+import { ATTRS } from "./gl.js?v=29";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -43,6 +43,7 @@ export class Renderer {
       lut: this.program(S.FULL_VS, S.SKY_LUT_FS),
       normal: this.program(S.FULL_VS, S.NORMAL_FS),
       shadow: this.program(S.FULL_VS, S.SHADOW_FS),
+      fogBake: this.program(S.FULL_VS, S.FOG_BAKE_FS),
       sky: this.program(S.FULL_VS, S.SKY_FS),
       stars: this.program(S.STAR_VS, S.STAR_FS),
       terrain: this.program(S.TERRAIN_VS, S.TERRAIN_FS),
@@ -127,6 +128,38 @@ export class Renderer {
     return { p, u };
   }
 
+  /* The town's light for the fog: the lit-area map averaged into 200 m
+     cells and blurred over about half a kilometre, so at night fog glows
+     where there are lamps under it and stays dark over the open fjord.
+     Scaled so the centre of town reads about 1. */
+  glowMap(g, lights) {
+    const F = 8, w = Math.ceil(g.w / F), h = Math.ceil(g.h / F);
+    let a = new Float32Array(w * h);
+    for (let y = 0; y < g.h; y++) {
+      const row = ((y / F) | 0) * w;
+      for (let x = 0; x < g.w; x++) a[row + ((x / F) | 0)] += lights[y * g.w + x];
+    }
+    const box = (src, r, dx, dy) => {
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let sum = 0, n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = x + k * dx, yy = y + k * dy;
+          if (xx >= 0 && xx < w && yy >= 0 && yy < h) { sum += src[yy * w + xx]; n++; }
+        }
+        out[y * w + x] = sum / n;
+      }
+      return out;
+    };
+    a = box(box(a, 2, 1, 0), 2, 0, 1);
+    const sorted = Float32Array.from(a).sort();
+    const ref = sorted[Math.floor(sorted.length * 0.995)] || 1;
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * Math.min(1, a[i] / ref));
+    const gl = this.gl;
+    return this.tex(w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, out, gl.LINEAR, gl.CLAMP_TO_EDGE);
+  }
+
   tex(w, h, internal, format, type, data, filter, wrap) {
     const gl = this.gl;
     const t = gl.createTexture();
@@ -183,6 +216,7 @@ export class Renderer {
     }
     this.tLights = this.tex(g.w, g.h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, d.lights, gl.LINEAR, gl.CLAMP_TO_EDGE);
     this.tCanopy = this.tex(g.w, g.h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, d.canopy, gl.LINEAR, gl.CLAMP_TO_EDGE);
+    this.tGlow = this.glowMap(g, d.lights);
 
     const n = new Uint8Array(256 * 256 * 4);
     let s = 1234567;
@@ -190,6 +224,13 @@ export class Renderer {
     this.tNoise = this.tex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, n, gl.LINEAR, gl.REPEAT);
 
     this.lut = this.target(192, 108, false);
+    /* Mirrored past the grid's edge, so the farthest fog has shapes too. */
+    this.fogMap = this.target(1024, 1024, false, gl.RGBA8);
+    gl.bindTexture(gl.TEXTURE_2D, this.fogMap.t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    this.lastFog = null;
+    this.fogJob = null;
     this.lum = this.target(64, 32, false);
     gl.bindTexture(gl.TEXTURE_2D, this.lum.t);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -553,6 +594,7 @@ export class Renderer {
     if (u.uFlash) gl.uniform3fv(u.uFlash, f.flash || NO_FLASH);
     this.bind(p, "uSky", this.lut.t, 1);
     this.bind(p, "uNoise", this.tNoise, 2);
+    if (u.uFogMap) this.bind(p, "uFogMap", this.fogMap.t, 8);
   }
 
   /* --------------------------------------------------------------- frame */
@@ -581,6 +623,21 @@ export class Renderer {
     const lutKey = [f.sunDir[0] + f.moonDir[0] * 0.01, f.sunDir[1] + f.wx2[3] * 0.1, f.sunDir[2] + f.mie * 1e3];
     if (f.force || moved(lutKey, this.lastLUT, 0.0015)) { this.drawLUT(f); this.lastLUT = lutKey; }
     if (f.force || moved(f.keyDir, this.lastShadow, 0.002)) { this.drawShadow(f); this.lastShadow = f.keyDir.slice(); }
+    /* The fog map, redrawn when the fog has drifted 1.5 m or thickened: a
+       quarter of it a frame, so no one frame pays for all of it. */
+    if (f.wx[2] > 0) {
+      const k = f.wx2[2] * 0.35 * f.time, drift = [Math.sin(f.wx2[1]) * k, -Math.cos(f.wx2[1]) * k];
+      const last = this.lastFog;
+      if (f.force) this.fogJob = null;
+      if (!this.fogJob && (f.force || !last || Math.hypot(drift[0] - last[0], drift[1] - last[1]) > 1.5 || Math.abs(f.wx[2] - last[2]) > 0.001))
+        this.fogJob = { wx: Array.from(f.wx), drift, row: 0 };
+      const j = this.fogJob;
+      if (j) {
+        const n = f.force || !last ? 4 : 1;
+        this.drawFogMap(j.wx, j.drift, j.row, n);
+        if ((j.row += n) >= 4) { this.lastFog = [j.drift[0], j.drift[1], j.wx[2]]; this.fogJob = null; }
+      }
+    }
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -708,7 +765,7 @@ export class Renderer {
       gl.uniform1f(st.u.uMirror, m);
       gl.uniform1f(st.u.uTime, f.time);
       gl.uniform1f(st.u.uPx, f.px * (mirror ? 0.5 : 1));
-      gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2]));
+      gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2] * 1.5));
       gl.uniform1f(st.u.uSteady, 0);
       gl.bindVertexArray(this.starMesh.vao);
       gl.drawArrays(gl.POINTS, 0, this.starMesh.count);
@@ -914,6 +971,25 @@ export class Renderer {
     gl.viewport(0, 0, this.lut.w, this.lut.h);
     gl.bindVertexArray(this.vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /* Rows row .. row + n of the fog map's four strips. */
+  drawFogMap(wx, drift, row, n) {
+    const gl = this.gl, p = this.progs.fogBake, { w, h } = this.fogMap;
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(p.p);
+    gl.uniform4fv(p.u.uGrid, this.grid);
+    gl.uniform4fv(p.u.uWx, wx);
+    gl.uniform2fv(p.u.uDrift, drift);
+    this.bind(p, "uNoise", this.tNoise, 2);
+    this.bind(p, "uGlow", this.tGlow, 9);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fogMap.fb);
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, (row * h) >> 2, w, (n * h) >> 2);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   drawShadow(f) {

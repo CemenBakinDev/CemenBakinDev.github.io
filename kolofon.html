@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=28">
-<link rel="stylesheet" href="first.css?v=28">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="fonts/fonts.css?v=29">
+<link rel="stylesheet" href="first.css?v=29">
+<link rel="stylesheet" href="styles.css?v=29">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -207,9 +207,9 @@
       <h3 lang="en">Fog that lies in the valleys</h3>
       <h3 lang="nb">Tåke som ligger i dalene</h3>
       <p lang="en">When MET’s forecast puts fog over part of the area, it lies as a layer on the fjord and in the bowl. Its top is uneven, from a few tens of metres up to about 130 m, and it drifts with the reported wind, so the lower town goes into it in banks while the houses up the hillsides and the mountains stand clear above it. The camera’s own few hundred metres of water are kept clear: from inside a layer you would see nothing. The forecast says how much of the area is under fog, not where, so the banks’ shapes are invented, as the clouds’ are.</p>
-      <p lang="en">Its light is the sky’s: white at noon, pink at dusk, blue in the blue hour, and at night it is lit from inside by the town. Traces of a per cent or two are left out, and when the forecast’s hour changes the fog rolls in or lifts over a few seconds instead of switching. On the same laptop at 1440 × 900, with fog over 70 % of the area, a frame takes 14.7 ms by day and 15.8 ms at night, about 1.4 ms more than without; with no fog it costs nothing. It was tried on MET’s real forecast for the morning of 15 December 2026, fog over 29 to 93 % of Bergen from one to eight.</p>
+      <p lang="en">Its light is the sky’s, gone greyer: white at noon, mauve at dusk, grey-blue in the blue hour. At night it glows only where there are lamps under it, read from a blurred map of the town’s lights, and stays dark over the open fjord, and the lamps inside it spread into halos. Traces of a per cent or two are left out, and when the forecast’s hour changes the fog rolls in or lifts over a few seconds instead of switching. On the same laptop at 1440 × 900, with fog over 70 % of the area, a frame takes 15.2 ms by day and 16.2 ms at night, 1.7 to 1.9 ms more than without; with no fog none of it runs. The first version was tried on MET’s real forecast for the morning of 15 December 2026, fog over 29 to 93 % of Bergen from one to eight; this one on forecasts rewritten to 30, 70 and 90 %.</p>
       <p lang="nb">Når varselet fra Meteorologisk institutt legger tåke over deler av området, ligger den som et lag på fjorden og i byen. Toppen er ujevn, fra noen titalls meter opp til rundt 130 m, og den driver med den meldte vinden, så den nedre delen av byen går inn i den i banker mens husene oppover liene og fjellene står klare over. Kameraets egne få hundre meter vann holdes klare: inne i et lag ville du ikke sett noe. Varselet sier hvor mye av området som ligger under tåke, ikke hvor, så formen på bankene er oppdiktet, slik skyenes er.</p>
-      <p lang="nb">Lyset er himmelens: hvitt midt på dagen, rosa i skumringen, blått i blåtimen, og om natta lyses den opp innenfra av byen. Spor på en prosent eller to tas ikke med, og når varselets time skifter, ruller tåken inn eller letter over noen sekunder i stedet for å slå om. På den samme bærbare i 1440 × 900, med tåke over 70 % av området, tar et bilde 14,7 ms om dagen og 15,8 ms om natta, rundt 1,4 ms mer enn uten; uten tåke koster den ingenting. Den ble prøvd på det ekte varselet for morgenen 15. desember 2026, med tåke over 29 til 93 % av Bergen fra ett til åtte.</p>
+      <p lang="nb">Lyset er himmelens, gjort gråere: hvitt midt på dagen, lilla i skumringen, gråblått i blåtimen. Om natta lyser den bare der det er lamper under den, lest fra et uskarpt kart over byens lys, og holder seg mørk over den åpne fjorden, og lampene inne i den sprer seg til glorier. Spor på en prosent eller to tas ikke med, og når varselets time skifter, ruller tåken inn eller letter over noen sekunder i stedet for å slå om. På den samme bærbare i 1440 × 900, med tåke over 70 % av området, tar et bilde 15,2 ms om dagen og 16,2 ms om natta, 1,7 til 1,9 ms mer enn uten; uten tåke kjører ingenting av den. Den første versjonen ble prøvd på det ekte varselet for morgenen 15. desember 2026, med tåke over 29 til 93 % av Bergen fra ett til åtte; denne på varsler skrevet om til 30, 70 og 90 %.</p>
       <p class="how"><code>bergen/shaders.js: fogWalk</code> · <code>bergen/scene.js: fogAt</code></p>
     </li>
 
@@ -248,10 +248,10 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">Sixty frames a second on a laptop without a graphics card</h3>
       <h3 lang="nb">Seksti bilder i sekundet på en bærbar uten skjermkort</h3>
-      <p lang="en">Measured on the built-in graphics of an ordinary laptop (Intel UHD Graphics, Alder Lake), rendering frames back to back and waiting for the GPU to finish each one. At 1440 × 900 a frame takes 13.3 ms by day and 14.3 ms at night, inside the 16.7 ms a 60 Hz screen allows. At 1920 × 1080 it is 18 to 19 ms, over it, so the page measures itself while it runs and lowers its resolution until the frame fits: on a 1920 × 1080 screen at 2× it starts at 1.5× and, in a headless Chromium on the same laptop, settled between 0.7× and 0.9× and drew about 51 frames a second.</p>
+      <p lang="en">Measured on the built-in graphics of an ordinary laptop (Intel UHD Graphics, Alder Lake), rendering frames back to back and waiting for the GPU to finish each one. At 1440 × 900 a frame takes 13.3 ms by day and 14.3 ms at night, inside the 16.7 ms a 60 Hz screen allows. At 1920 × 1080 it is 18 to 19 ms, over it, so the page measures itself while it runs and lowers its resolution until the frame fits: on a 1920 × 1080 screen at 2× it starts at 1.5× and, in a headless Chromium on the same laptop, settled between 0.7× and 0.9× and drew about 51 frames a second. Frames that run late now and then do not show in an average but do on screen, so the page also counts the frames that miss the screen’s own beat, whatever its rate: more than three in two seconds and it steps down a little more and stays there for five minutes. With fog at night on the laptop that took late frames from 83 to 13 in 40 seconds, at 0.97×.</p>
       <p lang="en">The terrain mesh is also cut to the screen’s field of view: 390 000 triangles on a wide screen and 220 000 on a phone held upright, against 920 000 for a fan that covers every view.</p>
       <p lang="nb">Målt på den innebygde grafikken i en vanlig bærbar (Intel UHD Graphics, Alder Lake), med bilder tegnet etter hverandre og venting på at grafikkprosessoren blir ferdig med hvert. I 1440 × 900 tar et bilde 13,3 ms om dagen og 14,3 ms om natta, innenfor de 16,7 ms en 60 Hz-skjerm gir.</p>
-      <p lang="nb">I 1920 × 1080 er det 18 til 19 ms, over grensen, så siden måler seg selv mens den går og senker oppløsningen til bildet får plass: på en 1920 × 1080-skjerm med 2× starter den på 1,5×, og i en Chromium uten vindu på den samme bærbare la den seg mellom 0,7× og 0,9× og tegnet rundt 51 bilder i sekundet. Terrengnettet er også skåret til skjermens synsfelt: 390 000 trekanter på en bred skjerm og 220 000 på en mobil holdt på høykant, mot 920 000 for en vifte som dekker alle synsvinkler.</p>
+      <p lang="nb">I 1920 × 1080 er det 18 til 19 ms, over grensen, så siden måler seg selv mens den går og senker oppløsningen til bildet får plass: på en 1920 × 1080-skjerm med 2× starter den på 1,5×, og i en Chromium uten vindu på den samme bærbare la den seg mellom 0,7× og 0,9× og tegnet rundt 51 bilder i sekundet. Bilder som kommer for sent av og til, syns ikke i et gjennomsnitt, men de syns på skjermen, så siden teller også bildene som bommer på skjermens egen takt, uansett frekvens: flere enn tre på to sekunder, og den går litt ned til og blir der i fem minutter. Med tåke om natta på den bærbare tok det sene bilder fra 83 til 13 på 40 sekunder, ved 0,97×. Terrengnettet er også skåret til skjermens synsfelt: 390 000 trekanter på en bred skjerm og 220 000 på en mobil holdt på høykant, mot 920 000 for en vifte som dekker alle synsvinkler.</p>
     </li>
 
     <li class="goal">
@@ -320,8 +320,8 @@
       <p class="verdict held"><span lang="en">Held</span><span lang="nb">Holdt</span></p>
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
-      <p lang="en">The renderer is 4 893 lines of plain JavaScript and GLSL in nine files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 4 893 linjer ren JavaScript og GLSL i ni filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 5 083 lines of plain JavaScript and GLSL in nine files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 5 083 linjer ren JavaScript og GLSL i ni filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
     </li>
   </ol>
 </section>
@@ -398,7 +398,7 @@
   </div>
 </section>
 
-<script src="main.js?v=28" defer></script>
-<script type="module" src="kolofon.js?v=28"></script>
+<script src="main.js?v=29" defer></script>
+<script type="module" src="kolofon.js?v=29"></script>
 </body>
 </html>
