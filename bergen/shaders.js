@@ -875,9 +875,14 @@ void main() {
   band *= mix(0.5, 1.0, smoothstep(0.3, 0.7, dust));
   col += vec3(0.85, 0.88, 1.0) * band * 1.6e-6 * (1.0 - uWx.x);
 
-  /* Airglow and the city's own glow on the underside of the sky. */
+  /* Airglow and the city's own glow on the underside of the sky. A town of
+     three hundred thousand lights its sky to many times the airglow, most
+     of it low, over the town: without it the ridges were black on black and
+     a label hung over nothing (2026-12-21). Damp air and cloud carry more. */
   float hz = exp(-max(d.y, 0.0) * 6.0);
-  col += vec3(0.16, 0.3, 1.0) * 1.1e-6 * (0.5 + 0.5 * hz) + vec3(1.0, 0.75, 0.55) * 3.5e-7 * hz * (0.4 + 2.0 * uWx.x);
+  float dome = exp(-max(d.y, 0.0) / 0.08) * 0.85 + exp(-max(d.y, 0.0) / 0.4) * 0.15;
+  col += vec3(0.16, 0.3, 1.0) * 1.1e-6 * (0.5 + 0.5 * hz)
+       + vec3(1.0, 0.8, 0.62) * 5.5e-6 * uNight * dome * (0.6 + 0.4 * uWx.y + 1.2 * uWx.x);
 
   /* Aurora from NOAA's oval: where it is, read off what the oval puts in
      each direction of Bergen's sky; the curtains' folds and rays are noise
@@ -974,7 +979,7 @@ void main() {
   vec3 amb = skyLUT(vec3(0.0, 1.0, 0.0)) * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
   float silver = pow(max(0.0, sd), 12.0) * 2.0;
   vec3 lit = uSunCol * (0.12 + silver) + uMoonCol * 0.12 + amb * 0.5;
-  vec3 glow = vec3(0.9, 0.75, 0.62) * 1.1e-6 * uNight;
+  vec3 glow = vec3(0.85, 0.76, 0.68) * 2.2e-6 * uNight;
   vec3 cHigh = lit * 1.1 + glow * 0.3;
   float thick = smoothstep(0.4, 1.0, cover);
   vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0)) * mix(vec3(1.0), 0.85 * rainHue(), shower);
@@ -1085,6 +1090,12 @@ vec3 shade(vec3 alb, vec3 n, float ao, float sh) {
   vec3 spread = (uSunCol * max(uSunDir.y, 0.0) + uMoonCol * max(uMoonDir.y, 0.0)) * 0.55;
   vec3 diff = skyE * (0.3 + 0.7 * ao) * (1.0 - 0.5 * cover)
             + spread * cover * (0.4 + 0.6 * ao) * (0.6 + 0.4 * n.y);
+  /* What the ground sends back up: a wall sees the sunlit ground below it
+     as much as the sky above (an albedo of about 0.12, over the half of its
+     view that is ground). Without it a wall out of the sun had the blue sky
+     alone, and a town lit from behind read blue-grey (2026-12-21). */
+  diff += (uSunCol * max(uSunDir.y, 0.0) * (1.0 - 0.88 * cover) + uMoonCol * max(uMoonDir.y, 0.0))
+        * 0.06 * (1.0 - n.y) * (0.4 + 0.6 * ao);
   /* Under a thick deck the light is the deck's own: grey with a touch of
      blue, so a low sun no longer gilds the walls that face it. Cover is the
      same for every pixel, so this costs nothing under a clearer sky. */
@@ -1134,6 +1145,21 @@ vec3 fogged(vec3 col, vec3 p, vec3 rn) {
 
 `;
 
+/* Light from the key reaching p past the buildings: 1 in the open, 0 behind
+   a block, soft over the edge (the hardware compares four texels). */
+const BSH = /* glsl */ `
+uniform highp sampler2DShadow uBShadow;
+uniform mat4 uBVP;
+uniform vec2 uBOn;        /* on, depth bias */
+float bShade(vec3 p, vec3 n) {
+  if (uBOn.x < 0.5) return 1.0;
+  vec3 s = (uBVP * vec4(p + n * 0.4, 1.0)).xyz * 0.5 + 0.5;
+  if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0 || s.z < 0.0) return 1.0;
+  /* Beyond the far plane is still behind whatever the map holds. */
+  return texture(uBShadow, vec3(s.xy, min(s.z, 1.0) - uBOn.y));
+}
+`;
+
 /* ------------------------------------------------------------------------ */
 /* The terrain. A polar grid centred near the camera, so vertices are dense
    close by and sparse far away, which keeps them about one per data cell on
@@ -1163,7 +1189,7 @@ void main() {
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 
-export const TERRAIN_FS = COMMON + LIGHT + /* glsl */ `
+export const TERRAIN_FS = COMMON + LIGHT + BSH + /* glsl */ `
 in vec3 vPos;
 in float vH;
 out vec4 o;
@@ -1195,6 +1221,7 @@ void main() {
   n = normalize(n + vec3(g.x, 0.0, g.y) * 0.5 * near);
 
   float slope = 1.0 - n.y;
+  if (sh > 0.004) sh *= bShade(vPos, n);
   float can = texture(uC, uv).r * 127.5;     /* metres of trees or roofs */
   float urban = smoothstep(0.1, 0.45, lights);
   float wood = smoothstep(2.0, 7.0, can) * (1.0 - urban);
@@ -1227,6 +1254,14 @@ void main() {
   alb = mix(alb, forest, wood);
   alb = mix(alb, town * 0.85, urban * (1.0 - wood));
   alb = mix(alb, town, built);
+  /* The shore. In town it is quays, stone and asphalt to the edge; the light
+     count thins out over the water, so they came out as lawn, and the city
+     stood on green slabs with hard edges (2026-12-21). Elsewhere the last
+     metre or so is bare rock, dark where the tide wets it. */
+  float quay = smoothstep(4.0, 1.5, vH) * smoothstep(0.0, 0.08, lights) * (1.0 - wood);
+  alb = mix(alb, paved * 0.9, quay);
+  alb = mix(alb, mix(vec3(0.05, 0.048, 0.042), rock * 0.75, smoothstep(0.3, 1.2, vH + n2 * 0.4)),
+            smoothstep(1.8, 0.6, vH + n2 * 0.5) * (1.0 - quay));
   /* Where it rains the ground is darker and the sun is off it. */
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) {
@@ -1743,6 +1778,13 @@ void main() {
   float grade = 0.55 * smoothstep(0.45, 0.9, max(uWx.x, uWx.y)) * (1.0 - uNight);
   c = mix(c, c * c * (3.0 - 2.0 * c), max(grade, 0.3 * uHigh));
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * uHigh), 0.0);
+  /* A low sun leaves the sky between its yellow horizon and the blue above
+     a green-grey, and the water gives it back: it read as a colour error,
+     not as winter noon (2026-12-21). A near-grey loses half of a green
+     lead, never more, so it cannot turn pink; anything with a colour of its
+     own (the hills, the water's blue) keeps it. */
+  float gLead = max(c.g - max(c.r, c.b), 0.0) * (1.0 - smoothstep(0.06, 0.2, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))));
+  c.g -= 0.5 * gLead;
   /* Vignette and grain, slight. */
   vec2 q = uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.35;
@@ -1750,6 +1792,25 @@ void main() {
   c += n * (1.5 / 255.0 + 0.012 * (1.0 - dot(c, vec3(0.33))));
   o = vec4(c, 1.0);
 }`;
+
+/* The buildings' shadows. The height field's shadow (SHADOW_FS) is 25 m a
+   cell and has no buildings in it, so at noon every street between the
+   blocks was in sun and the town read as boxes on a lit table (2026-12-21).
+   The buildings are drawn once more from the key light, depth only, when it
+   moves (renderer.js: drawBShadow), and land and buildings look them up. */
+export const BSH_VS = COMMON + /* glsl */ `
+in vec3 aPos;
+uniform mat4 uVP;
+void main() {
+  float r = length(aPos.xz - uCam.xz);
+  vec3 p = aPos;
+  p.y -= r * r / (2.0 * 6371e3 / 0.87);
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const BSH_FS = /* glsl */ `#version 300 es
+precision mediump float;
+void main() {}`;
 
 /* ------------------------------------------------------------------------ */
 /* Buildings: OpenStreetMap outlines at the height the laser scan measured.
@@ -1774,7 +1835,7 @@ void main() {
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 
-export const BUILD_FS = COMMON + LIGHT + /* glsl */ `
+export const BUILD_FS = COMMON + LIGHT + BSH + /* glsl */ `
 in vec3 vPos;
 in vec3 vN;
 in vec3 vUV;
@@ -1858,7 +1919,7 @@ void main() {
     float snow = smoothstep(uSnowLine - 40.0, uSnowLine + 60.0, vPos.y + 40.0 * h2);
     alb = mix(alb, vec3(0.75, 0.77, 0.8), snow);
   }
-  float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  float sh = texture(uShadow, gridUV(vPos.xz)).r * bShade(vPos, n);
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) sh *= rainShade(rn.y);
   float ao = roof ? 1.0 : mix(0.4, 1.0, smoothstep(0.0, 9.0, vUV.y));
@@ -2220,7 +2281,9 @@ uniform float uExposure;
 uniform float uGain;
 void main() {
   if (vY < 0.0) discard;
-  float a = texture(uName, vUV).a;
+  /* Only the lower half of the letters comes back, fading upward: the whole
+     name upside down read as a trick, three reviews running (2026-12-21). */
+  float a = texture(uName, vUV).a * smoothstep(0.5, 0.92, vUV.y);
   /* As bright, after the eye has adapted, as the type over it: whatever the
      hour, the reflection is of the white name the page shows. */
   float ex = uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);

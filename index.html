@@ -486,19 +486,19 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAADQAwCdASogABIAPtFYo0uoJSMhsAgBABoJZxwADbqSjrNCoFU5swAA/HyOdNrtjdpREqZytQlneqrfoyhzhjHDBnUc5p88AFBnoi1seAGGqUuKLgxc7LbfLXqRcDFnVRTxzYZ7Rz6XGv7k93nPxbqnVa6ZKoBAAAA=") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAACwBACdASogABIAPtFYpE0oJKMiMBgIAQAaCWUAtsgQ6cj5nuLwKJJ1qbtUltoAAP3eFTI9bOR5ORkdwsu1tCC1jh5M++DxjWfiJY1VQS7uCvp8KQ1npyomigZsOQ6KVRdWF79XERgCXR+1MUfm+3s34dVAAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAACwAwCdASogABIAPtFcqE4oJSQiKAqpABoJYwC06A9kj7q5m6IiAAD+olPUZyXT4LZZaF+kuteykp4DQkQ6tqFY3RQer91E7+59lzJzBtjW9P3jxdeujMZ9dV8vRyuE9+vckDAdlgA="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAADwAwCdASogABIAPtFYpEuoJSOhsAgBABoJZwDCgCHezq2788lktXkAAP71aaQKxlR8FIoUlF1sReSFoJwgZuMOQ6e8vWzFcPBAVLWP3c3n9jAA"); }
+.scene { background: url("data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAABQBACdASogABIAPtFco0yoJaMiMBgIAQAaCWcAuDAR9sU+PMHWshJXHnwIAPx8jnTa7Y3aURKmcrUJZ3qq36Moc4YxwwZ1HOafPAC+Hb3OgAQwz6aZrMrQ6zjIkuoTVHdx2201scpPwsU14bLPAKSy1p7gAAAA") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAAAwBACdASogABIAPtFYpE0oJSMiMBgIAQAaCWUAtsgQ6cQCqWxoMhzyeIAA/d4VMuJI/l2v52gtDfxoOB/TW93yUUpPoNp3LkHv6Ab3Wo5SeeKNvj0ZCb6EOmBnNriA8/5vBYljX860iJrIRWwA407BTMPthIAAAAA="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAwBACdASogABIAPtFaqU2oJSQiKAqpABoJYwC3uA9kj7qiHiAyOtG32IAA/qJT1Gcl0+C2WWhfpLrXspKeA0JEOrahWN0UHq/NgR3jyJAqNZmZH6E6i7nHX2cHhgek6AA="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAwBACdASogABIAPtFYpEuoJSOhsAgBABoJZwDNhCHYehQnzOl6OxDJxOAA/vQgLKqq8UJz4Cb6w6c9GDBUtd/CmDwcW5S1ufncvOfxNrpAxMEXlUVuAA=="); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAAAQBACdASoQACIAPsFMn0unpCKhtUgA8BgJZQCzgCznzEVm3ntS+yjcAAD+jCGQe3j4Cf+J7DGcijVa8Khq1PsRQ+taQ/Ja2vKsPPRvQPKTSqHygrS9cIHKgAA="); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAACQBACdASoQACIAPsFMnkunpCKhtUgA8BgJQBOmUI8tBwldnxJ50emeZaYL/jAA/rW7/eHJjKmCJN23/xPWpwo5JYOa25PPO5Aa6YkQXYwb93rBQo0ZTwiv3AA="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAwCdASoQACIAPslWoEunpSMhtVgIAPAZCUAToALLTz69nxv6e9AA/m6CYxW6ExyOAQ0O0dBh593Z2iIV7qMMIxITZe8+EAJJe3JqWW7kv4KA/Z6JW3GF0AA="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAACQAwCdASoQACIAPslWoUunpSMhtVgIAPAZCWcAzNAWbV5BLIiAAP72gTT0TWixiRkunZDKgyyxgtSFqIdHN3PnsH0AAA=="); }
+.scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAADwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJZQCzgCznzEVm3qnf99mgAP6MIZB7ePgJ/4nsMZyKNVrwqGrU+xFD61pD8lra8qoyJIL4VeElNP1+hwz/Z8AA"); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAABwBACdASoQACIAPsFMnkunpCKhtUgA8BgJQBOmUI8tBvuzgKofDhA8Wrv+AAD+tbMnsLcFOtjWQnPCnPlUcSVZd/YAHU5eJgqU3eI4N+71goUa0CZBVfEgAAA="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAAAQBACdASoQACIAPslWoEunpSMhtVgIAPAZCUAToALLUlddILXpmczqAAD+boJjFboTHHm7nXGDgfNLrXn5yTXLGEybkFtfj4C7SufMvcJ/p2OwTZnQq4ooAAA="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAABwAwCdASoQACIAPr1On0uupKKhtUgB0BeJZwDLpCza0IhtX6AA/vaDkA+jzkRRl/42D8QAuc/fK84iH8I0eKCASf22ujEgHu9eZRwAAAA="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=37" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=37"></noscript>
+<link rel="stylesheet" href="styles.css?v=38" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=38"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -761,7 +761,7 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=37" defer></script>
-<script type="module" src="home.js?v=37"></script>
+<script src="main.js?v=38" defer></script>
+<script type="module" src="home.js?v=38"></script>
 </body>
 </html>

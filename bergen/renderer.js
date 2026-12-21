@@ -15,10 +15,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=37";
-import { ATTRS } from "./gl.js?v=37";
-import * as O from "./ocean.js?v=37";
-import * as RN from "./rain.js?v=37";
+import * as S from "./shaders.js?v=38";
+import { ATTRS } from "./gl.js?v=38";
+import * as O from "./ocean.js?v=38";
+import * as RN from "./rain.js?v=38";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -49,6 +49,7 @@ export class Renderer {
       lut: this.program(S.FULL_VS, S.SKY_LUT_FS),
       normal: this.program(S.FULL_VS, S.NORMAL_FS),
       shadow: this.program(S.FULL_VS, S.SHADOW_FS),
+      bsh: this.program(S.BSH_VS, S.BSH_FS),
       fogBake: this.program(S.FULL_VS, S.FOG_BAKE_FS),
       rainBake: this.program(S.FULL_VS, S.RAIN_BAKE_FS),
       oceanSpec: this.program(S.FULL_VS, S.SPECTRUM_FS),
@@ -300,6 +301,33 @@ export class Renderer {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
       this.buildMesh = { vao, count: b.idx.length };
+
+      /* The buildings' shadow map (BSH_VS): depth from the key light, 16 bit,
+         compared in the lookup so the edge comes out soft. 4096 by 2048
+         over the town is about 2 m a texel (16 MB); a phone, whose town is
+         a third as wide on screen, gets a quarter of that. */
+      const phone = typeof screen !== "undefined" && Math.min(screen.width, screen.height) < 600;
+      const big = !phone && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096;
+      const bw = big ? 4096 : 2048, bh = bw / 2;
+      const bt = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, bt);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT16, bw, bh);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+      const bfb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bfb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, bt, 0);
+      gl.drawBuffers([gl.NONE]);
+      gl.readBuffer(gl.NONE);
+      const bok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.bsh = { t: bt, fb: bfb, w: bw, h: bh, ok: bok, on: 0, bias: 0, m: new Float32Array(16) };
 
       const wv = gl.createVertexArray();
       gl.bindVertexArray(wv);
@@ -660,7 +688,7 @@ export class Renderer {
     const moved = (a, b, eps) => !b || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > eps;
     const lutKey = [f.sunDir[0] + f.moonDir[0] * 0.01, f.sunDir[1] + f.wx2[3] * 0.1, f.sunDir[2] + f.mie * 1e3];
     if (f.force || moved(lutKey, this.lastLUT, 0.0015)) { this.drawLUT(f); this.lastLUT = lutKey; }
-    if (f.force || moved(f.keyDir, this.lastShadow, 0.002)) { this.drawShadow(f); this.lastShadow = f.keyDir.slice(); }
+    if (f.force || moved(f.keyDir, this.lastShadow, 0.002)) { this.drawShadow(f); this.drawBShadow(f); this.lastShadow = f.keyDir.slice(); }
     /* The fog map, redrawn when the fog has drifted 1.5 m or thickened: a
        quarter of it a frame, so no one frame pays for all of it. */
     if (f.wx[2] > 0) {
@@ -971,6 +999,7 @@ export class Renderer {
     this.bind(tp, "uShadow", this.shadow.t, 4);
     this.bind(tp, "uL", this.tLights, 5);
     this.bind(tp, "uC", this.tCanopy, 6);
+    this.bindBShadow(tp, mirror);
     const tm = mirror ? this.terrainMeshCoarse : this.terrainMesh;
     gl.bindVertexArray(tm.vao);
     if (!(f.skip & 2)) gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
@@ -986,6 +1015,7 @@ export class Renderer {
     gl.uniform1f(bp.u.uSnowLine, f.snowLine);
     gl.uniform1f(bp.u.uKeyMoon, f.keyMoon ? 1 : 0);
     this.bind(bp, "uShadow", this.shadow.t, 4);
+    this.bindBShadow(bp, mirror);
     gl.bindVertexArray(this.buildMesh.vao);
     if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.count, gl.UNSIGNED_INT, 0);
 
@@ -1345,6 +1375,67 @@ export class Renderer {
     gl.uniform3f(p.u.uWant, sea.foamThr > -0.5 ? sea.foamWant : 0, O.FOAM_GAIN * Math.min(dt, 0.5), sea.resetFoam ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     o.ctlCur = 1 - o.ctlCur;
+  }
+
+  /* The buildings seen from the key light, depth only. The light's frame is
+     fitted to the buildings as it sees them: their sites, a footprint's
+     reach round each, from the ground to the roof. */
+  drawBShadow(f) {
+    const gl = this.gl, B = this.bsh, k = f.keyDir;
+    if (!B) return;
+    B.on = 0;
+    if (!B.ok || !this.buildMesh || k[1] < 0.03) return;
+    const fw = [-k[0], -k[1], -k[2]];
+    const rl = Math.hypot(fw[2], fw[0]) || 1, r = [-fw[2] / rl, 0, fw[0] / rl];
+    const up = [r[1] * fw[2] - r[2] * fw[1], r[2] * fw[0] - r[0] * fw[2], r[0] * fw[1] - r[1] * fw[0]];
+    const st = this.data.buildings.sites;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    for (let i = 0; i < st.length; i += 3) {
+      const x = st[i], z = st[i + 1];
+      const a = x * r[0] + z * r[2], bh = x * up[0] + z * up[2], dh = x * fw[0] + z * fw[2];
+      if (a < a0) a0 = a; if (a > a1) a1 = a;
+      for (let j = 0; j < 2; j++) {
+        const y = j ? st[i + 2] : -12, b = bh + y * up[1], d = dh + y * fw[1];
+        if (b < b0) b0 = b; if (b > b1) b1 = b; if (d < d0) d0 = d; if (d > d1) d1 = d;
+      }
+    }
+    if (!(a1 > a0)) return;
+    const M = 90;
+    a0 -= M; a1 += M; b0 -= M; b1 += M; d0 -= M; d1 += M;
+    const sa = 2 / (a1 - a0), sb = 2 / (b1 - b0), sd = 2 / (d1 - d0), m = B.m;
+    m[0] = r[0] * sa;  m[4] = r[1] * sa;  m[8] = r[2] * sa;   m[12] = -(a0 + a1) / 2 * sa;
+    m[1] = up[0] * sb; m[5] = up[1] * sb; m[9] = up[2] * sb;  m[13] = -(b0 + b1) / 2 * sb;
+    m[2] = fw[0] * sd; m[6] = fw[1] * sd; m[10] = fw[2] * sd; m[14] = -(d0 + d1) / 2 * sd;
+    m[3] = 0; m[7] = 0; m[11] = 0; m[15] = 1;
+    B.bias = 0.6 / (d1 - d0);
+    const p = this.progs.bsh;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+    gl.viewport(0, 0, B.w, B.h);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.5, 2.0);
+    gl.useProgram(p.p);
+    gl.uniform3fv(p.u.uCam, f.cam);
+    gl.uniformMatrix4fv(p.u.uVP, false, m);
+    gl.bindVertexArray(this.buildMesh.vao);
+    gl.drawElements(gl.TRIANGLES, this.buildMesh.count, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    B.on = 1;
+  }
+
+  /* Not in the mirror: a shadowed street is not to be told apart in the
+     ripples, and the lookup there cost a third of its price. */
+  bindBShadow(p, mirror) {
+    const gl = this.gl, B = this.bsh;
+    if (!B || p.u.uBShadow === undefined) return;
+    this.bind(p, "uBShadow", B.t, 13);   /* its own unit: a sampler2D left on a depth texture fails the draw */
+    gl.uniformMatrix4fv(p.u.uBVP, false, B.m);
+    gl.uniform2f(p.u.uBOn, mirror ? 0 : B.on, B.bias);
   }
 
   drawShadow(f) {

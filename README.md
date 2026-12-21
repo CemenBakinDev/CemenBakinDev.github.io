@@ -194,11 +194,13 @@ depth writes on and outline the h1 in red (`-webkit-text-stroke`): the sheet's
 glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
 `wind_speed` in the browser (Playwright `page.route`); today's wind breaks it up
 too much to judge. With the waves (below) it is a mirror at 1 m/s,
-columns at 3, and gone by about 7. Its strength (`NAME_GAIN`, 22 %) and the
+columns at 3, and gone by about 7. Its strength (`NAME_GAIN`, 15 %) and the
 soft edge of its glyphs (a blur of 2.5 % of the type size, home.js) were set
 on 2026-12-21, when the shade under the name lightened and the water began to
 show: at the old 32 % with hard edges a reviewer read its columns as broken
-type, a barcode.
+type, a barcode. Three reviews running then called the whole name upside down
+a trick, so only the lower half of the letters comes back, fading upward
+(NAME_FS), at 15 %: a glint under the type, not a second name.
 
 **Roofs.** OpenStreetMap gives outlines and the laser a height, but the scan's
 6.25 m grid cannot show a roof's shape. `roofOf` in scene.js chooses one from
@@ -216,6 +218,26 @@ and on a quay it is stone. The air is three times as thick as it was
 off stood as hard as one close by. The colophon counts the roofs, the held
 heights and the windows; recount them (the scene's own code, run on
 buildings.bin) after a change here.
+
+**Building shadows.** The height field's shadow (SHADOW_FS) is 25 m a cell and
+has no buildings in it, so until v38 every street between the blocks stood in
+full sun at noon and the town read as boxes on a lit table. `drawBShadow` in
+renderer.js draws the buildings once more, depth only, from the key light (sun,
+or moon at night) into a 4096 by 2048 map (2048 by 1024 on a phone), fitted to
+the town as the light sees it, and redraws it on the same trigger as the
+terrain's shadow: the light moving 0.002. Land and buildings look it up
+(`bShade`, with the hardware's four-texel compare for a soft edge); the mirror
+pass does not. A redraw is about 2.4 ms on the test laptop, the lookup about
+0.4 ms a frame. A wall out of the sun also gets what the sunlit ground throws
+up at it (`shade` in LIGHT), or a town lit from behind reads blue-grey.
+
+**The night sky over the town.** A town of three hundred thousand lights its
+sky to many times the airglow, most of it low and over the town. Until v38 the
+sky's own term for it was a few per cent of the airglow, the ridges stood black
+on black, and the Ulriken label hung over nothing. SKY_FS now adds a warm dome
+that falls off over about five degrees, stronger under cloud, and the low
+cloud's underside is lit by the town at twice what it was. Look at a partly
+cloudy night: the ridges must stand as silhouettes against the glow.
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

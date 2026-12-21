@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=37";
-import * as W from "./weather.js?v=37";
-import * as C from "./calendar.js?v=37";
-import * as FB from "./floibanen.js?v=37";
-import * as O from "./ocean.js?v=37";
-import * as RN from "./rain.js?v=37";
-import { Renderer, FW_MAX } from "./renderer.js?v=37";
+import * as A from "./astro.js?v=38";
+import * as W from "./weather.js?v=38";
+import * as C from "./calendar.js?v=38";
+import * as FB from "./floibanen.js?v=38";
+import * as O from "./ocean.js?v=38";
+import * as RN from "./rain.js?v=38";
+import { Renderer, FW_MAX } from "./renderer.js?v=38";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -572,9 +572,11 @@ function seasonAt(ms) {
    dusk and night on calm water, under a scrim that darkened the water too.
    Since the shade under the name became only as dark as the type needs
    (2026-12-21) the water shows, and the reflection with it: at 32 % its
-   columns read as broken type. The small name of a phone is broken up more
-   by the same ripples, so nameAt gives it half as much again. */
-const NAME_GAIN = 0.22;
+   columns read as broken type. Three reviews running then called the
+   whole name upside down a trick: it is now 15 %, and only the lower half of
+   the letters comes back (NAME_FS). The small name of a phone is broken up
+   more by the same ripples, so nameAt gives it half as much again. */
+const NAME_GAIN = 0.15;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 

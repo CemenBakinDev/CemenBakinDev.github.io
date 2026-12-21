@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=37";
+import { context } from "./bergen/gl.js?v=38";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -239,8 +239,8 @@ function placePeaks(list) {
         const m = Math.round(h * 60) % 1440;
         return String(Math.floor(m / 60)).padStart(2, "0") + (i ? ":" : ".") + String(m % 60).padStart(2, "0");
       };
-      const nb = t.active ? `${t.up} på vei opp` : `${t.next.first ? "første" : "neste"} avgang ${hm(t.next.hour, 0)}`;
-      const en = t.active ? `${t.up} on the way up` : `${t.next.first ? "first" : "next"} departure ${hm(t.next.hour, 1)}`;
+      const nb = t.active ? `${t.up} på vei opp` : `${t.next.first ? "Første" : "Neste"} avgang ${hm(t.next.hour, 0)}`;
+      const en = t.active ? `${t.up} on the way up` : `${t.next.first ? "First" : "Next"} departure ${hm(t.next.hour, 1)}`;
       if (el.dataset.say !== nb) {
         el.dataset.say = nb;
         el.lastChild.firstChild.textContent = nb;
@@ -593,7 +593,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=37");
+    const { start } = await import("./bergen/scene.js?v=38");
     api = await start(canvas, {
       still: reduced,
       shade: shadeBoxes(),
