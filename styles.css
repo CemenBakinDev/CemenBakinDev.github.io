@@ -156,6 +156,8 @@
 .tile.duo .mob { position: absolute; right: 9.2%; bottom: clamp(.6rem, 2.4vw, 2.2rem); width: 19.6%; }
 .tile.sea .tile-media { padding: clamp(1.25rem, 1.9vw, 1.75rem) 0 0; }
 .tile.sea img { width: 100%; }
+/* The last one alone shows a whole desktop, since that is its point. */
+.tile.monet .desk { width: 78%; }
 @media (hover: hover) { .tile:hover .tile-media img { transform: scale(1.018); } }
 
 /* --- the city: four lights and four numbers -------------------------------- */
@@ -544,7 +546,8 @@ table.data tr.off td:last-child { font-weight: 600; }
 /* A phone's tile is taller and its tablets are photographed narrower, so what
    is written on them can still be read. */
 @media (max-width: 30rem) {
-  .tile:not(.wide) .tile-media { aspect-ratio: 590 / 740; }
+  .tile:not(.wide) .tile-media, .tile.monet .tile-media { box-sizing: border-box; aspect-ratio: 590 / 740; padding: 7.2% 0 0; overflow: hidden; }
+  .tile.monet .desk { width: 94%; }
   .tile-media .mob, .tile.duo .mob { width: 79% !important; }
   .chapters img { width: 5.25rem; }
   .chapters a { font-size: .75rem; }

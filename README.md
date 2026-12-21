@@ -358,7 +358,8 @@ down the page on a wide tile, 1.431 on a phone's. `tools/fit_tiles.mjs` (needs
 Playwright) lists the widths at which that line falls between two lines of text.
 Used: LC Pulverlakk 600 x 740 and 420 x 800, Leadbot 640 and 345 (there
 without its background glow, which stops at a hard edge on so narrow a page),
-Papercut 665 and 355, Daedalus 707 and 620 px of the right of the screen. Staged with
+Daedalus 620 px of the right of the screen for a phone. Its wide tile shows the
+whole desktop on a laptop, because the line is about the wallpaper. Staged with
 `kind=tablet&w=520` and `w=500`, then cut just under the line.
 After any re-render, compare each `width`/`height` in the pages with the file:
 Lighthouse marks a page down for one per cent of difference.
@@ -366,10 +367,10 @@ Lighthouse marks a page down for one per cent of difference.
 Blurt's phones are its web
 build on its built-in sample data (`npx expo start --web`, no `.env`).
 
-**Two of the sites ask for the device's own font.** soulscaler.no and the
-Papercut page use `-apple-system`, so an iPhone or a Mac shows them in SF Pro
+**One of the sites asks for the device's own font.** soulscaler.no uses
+`-apple-system`, so an iPhone or a Mac shows it in SF Pro
 and this machine in Arial, which no reader should take for a choice. When
-photographing them, declare `SF Pro Display`, `SF Pro Text` and `Segoe UI` as
+photographing it, declare `SF Pro Display`, `SF Pro Text` and `Segoe UI` as
 `@font-face` over `fonts/inter-latin.woff2` (its nearest relative that may be
 used here). It is a stand-in: Windows really does get Arial on soulscaler.no,
 and the day that site ships a font of its own this note can go.

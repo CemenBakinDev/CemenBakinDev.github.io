@@ -66,9 +66,7 @@
     "blurt": ["Blurt's opening screen on a phone: the wordmark set in a serif face, the line One prompt a day. Two minutes to answer, and yesterday's top post.",
        "Blurts åpningsskjerm på mobil: navnetrekket satt i en antikva, linjen One prompt a day. Two minutes to answer, og gårsdagens toppinnlegg."],
     "daedalus": ["The desktop with Monet's Impression, Sunrise as the wallpaper: a terminal with system information at the top left, the bar along the top, and the equaliser panel open on the right with its curve and spectrum.",
-       "Skrivebordet med Monets Impression, soleil levant som bakgrunn: en terminal med systeminformasjon øverst til venstre, statuslinja langs toppen og equalizer-panelet åpent til høyre, med kurve og spekter."],
-    "papercut": ["Papercut Labs' landing page: the headline, then PodNameFix and STLTidy, each with a one-line audience and a call to action.",
-       "Papercut Labs' landingsside: overskriften, så PodNameFix og STLTidy, hver med én linje om hvem det er for og en handling."]
+       "Skrivebordet med Monets Impression, soleil levant som bakgrunn: en terminal med systeminformasjon øverst til venstre, statuslinja langs toppen og equalizer-panelet åpent til høyre, med kurve og spekter."]
   };
 
   var labelled = Array.prototype.slice.call(document.querySelectorAll("[data-l10n]"));
