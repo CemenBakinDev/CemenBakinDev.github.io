@@ -10,12 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=33";
-import * as W from "./weather.js?v=33";
-import * as C from "./calendar.js?v=33";
-import * as FB from "./floibanen.js?v=33";
-import * as O from "./ocean.js?v=33";
-import { Renderer, FW_MAX } from "./renderer.js?v=33";
+import * as A from "./astro.js?v=34";
+import * as W from "./weather.js?v=34";
+import * as C from "./calendar.js?v=34";
+import * as FB from "./floibanen.js?v=34";
+import * as O from "./ocean.js?v=34";
+import * as RN from "./rain.js?v=34";
+import { Renderer, FW_MAX } from "./renderer.js?v=34";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -685,11 +686,59 @@ export async function start(canvas, opts = {}) {
     return { ...sea.cur, gust: sea.gust, check: opts.seaCheck || null };
   }
 
+  /* The rain (rain.js): the radar's where the moment shown lies within its
+     two hours, else the forecast's millimetres falling alike everywhere.
+     Drawn, a change eases in over some seconds, as the fog does. */
+  const pts = RN.places(data), dry = pts.map(() => 0);
+  const rain = { now: null, asked: 0, want: new Float32Array(pts.length), cur: null, shown: null, t: 0,
+                 w: null, table: new Float32Array(RN.W * RN.H), ver: 0, u: new Float32Array(4), radar: false };
+  /* Asked for while the scene is drawn and only then, every ten minutes:
+     a tab nobody looks at asks nothing. */
+  function askRadar() {
+    if (override || opts.rates || Date.now() - rain.asked < 10 * 60000) return;
+    rain.asked = Date.now();
+    W.nowcast(pts).then((n) => { rain.now = n; if (reduced || slow) api.redraw(); }, () => { /* the forecast's rain stays */ });
+  }
+  function rainFor(c, ms, source, sun, tSec) {
+    const live = source === "now" || source === "forecast";
+    rain.radar = !!opts.rates || !!(live && RN.ratesAt(rain.now, ms, rain.want));
+    if (opts.rates) rain.want.set(opts.rates);
+    else if (!rain.radar) rain.want.fill(c.rain);
+    const k = !rain.cur || reduced ? 1 : 1 - Math.exp(-Math.max(0, tSec - rain.t) / 2.5);
+    rain.t = tSec;
+    if (!rain.cur) rain.cur = Float32Array.from(dry);
+    let most = 0, moved = !rain.shown;
+    for (let i = 0; i < pts.length; i++) {
+      rain.cur[i] += (rain.want[i] - rain.cur[i]) * k;
+      if (Math.abs(rain.want[i] - rain.cur[i]) < 0.005) rain.cur[i] = rain.want[i];
+      most = Math.max(most, rain.cur[i]);
+      if (rain.shown && Math.abs(rain.cur[i] - rain.shown[i]) > 0.005 + 0.01 * rain.shown[i]) moved = true;
+    }
+    if (most < 0.03) most = 0;
+    if (most > 0 && moved) {
+      rain.w ||= RN.weights(pts, cam0);
+      RN.field(rain.w, rain.cur, rain.table);
+      rain.shown = rain.cur.slice();
+      rain.ver++;
+    }
+    /* How much a kilometre of it hides, at 1 mm/h: about a third of what
+       Atlas (1953) measured, so a wet evening still has a town in it. Snow
+       hides several times as much for the same water. */
+    rain.u[0] = most;
+    rain.u[1] = cam0.heading * D2R;
+    rain.u[2] = c.temperature < 0.8 ? 0.35 : 0.13;
+    /* A bow needs the sun out, and lower than 42 degrees. */
+    const cover = Math.max(c.cloud, c.cloudLow);
+    rain.u[3] = c.temperature < 0.8 ? 0 : (0.017 + 0.013 * smooth(4, 16, sun)) * smooth(0.9, 0.5, cover) * smooth(0.5, 4, sun) * smooth(42, 38, sun);
+    return rain;
+  }
+
   function frameParams(tSec) {
     const ms = now();
     const s = A.sun(ms, LAT, LON), m = A.moon(ms, LAT, LON);
     const [c, wxSource] = weatherAt(ms);
     const fog = fogAt(c.fog, tSec);
+    const wet = rainFor(c, ms, wxSource, s.apparent, tSec);
     const mie = 3.996e-6 * (1 + 2.5 * Math.pow(c.humidity, 6) + fog);
     const sunT = transmittance(s.apparent, mie);
     const moonT = transmittance(m.apparent, mie);
@@ -777,7 +826,8 @@ export async function start(canvas, opts = {}) {
       keyDir: keyMoon ? moonDir : sunDir, keyMoon,
       cam: eye, vp, invVP: invert4(vp), proj, view,
       starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
-      wx: [c.cloud, c.cloudLow, fog, c.rain],
+      wx: [c.cloud, c.cloudLow, fog, wet.cur[0]],
+      rain: wet,
       sea: seaFor(c, waveAt(ms, wxSource), tSec),
       wx2: [c.temperature, windTo, c.wind, c.humidity],
       mie, kp: opts.kp ?? kpNow, night, high,
@@ -877,6 +927,13 @@ export async function start(canvas, opts = {}) {
     return t * t * (3 - 2 * t) * low > 0.5;
   }
 
+  /* Or behind so much rain that nothing of it is left to name? And, for a
+     planet: is there a shower's cloud before it? */
+  const wetAz = (x, z) => ((Math.atan2(x, -z) / D2R - cam0.heading + 540) % 360) - 180;
+  function rained(f, p, d) {
+    return f.rain.u[0] > 0 && RN.through(f.rain.table, wetAz(p[0] - f.cam[0], p[2] - f.cam[2]), d, f.rain.u[2]) < 0.12;
+  }
+
   function labels(f) {
     if (!opts.onLabels) return;
     const out = [];
@@ -885,7 +942,7 @@ export async function start(canvas, opts = {}) {
       const p = [s.x, s.grid - d * d / (2 * 6371e3 / 0.87), s.z, 1];
       const at = onScreen(f, p);
       if (!at) continue;
-      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, s.grid), dist: d });
+      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, s.grid) || rained(f, p, d), dist: d });
     }
     /* Fløibanen: a plaque over its upper station, saying what the cars are
        doing. */
@@ -894,7 +951,7 @@ export async function start(canvas, opts = {}) {
       const d = Math.hypot(top[0] - f.cam[0], top[2] - f.cam[2]);
       const p = [top[0], top[1] + 6 - d * d / (2 * 6371e3 / 0.87), top[2], 1];
       const at = onScreen(f, p);
-      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, top[1]), dist: d, trip: f.funicular.state });
+      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, top[1]) || rained(f, p, d), dist: d, trip: f.funicular.state });
     }
     /* A planet gets a label when you could see it there: above the hills,
        the sky dark enough for its brightness, and not behind cloud. */
@@ -913,7 +970,7 @@ export async function start(canvas, opts = {}) {
       const at = onScreen(f, p);
       if (!at) continue;
       const { x, y } = at;
-      let hidden = false;
+      let hidden = f.rain.u[0] > 0 && RN.rainAt(f.rain.table, wetAz(d[0], d[2]), Math.min(RN.FAR, 1340 * Math.hypot(d[0], d[2]) / d[1])) > 0.4;
       const half = data.grid.w * data.grid.res / 2;
       for (let k = 1; k <= 160 && !hidden; k++) {
         const t = 250 * k, qx = f.cam[0] + d[0] * t, qz = f.cam[2] + d[2] * t;
@@ -974,6 +1031,7 @@ export async function start(canvas, opts = {}) {
     f.force = first;
     R.render(f);
     if (first) { first = false; warmUntil = t + 2000; opts.onFirstFrame && opts.onFirstFrame(); }
+    askRadar();
     if (t - lastLabels > 400) { labels(f); lastLabels = t; opts.onState && opts.onState(stateFor(f)); }
 
     /* Hold the frame rate by moving the resolution, not by dropping
@@ -1016,7 +1074,7 @@ export async function start(canvas, opts = {}) {
   function stateFor(f) {
     return { ms: f.ms, sun: f.sun, moon: f.moon, conditions, kp: conditions.kp, scale: state.scale,
              fps: null, renderer: R, pinned: !!pinned, wx: f.conditions, wxSource: f.wxSource,
-             occasions: f.occasions };
+             occasions: f.occasions, rain: rain.radar ? RN.over(rain.want) : null, wet: rain.u[0] >= RN.WET };
   }
 
   const api = {

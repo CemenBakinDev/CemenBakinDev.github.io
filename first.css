@@ -323,6 +323,12 @@ h1 {
 .whatis { display: none; }
 .readout { display: flex; gap: .5rem; align-items: baseline; }
 @media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
+/* On a phone the two lines are centred and rarely as long as each other: once
+   they are there the dot stands in the first, by its text, taking no room. */
+@media (max-width: 40rem) {
+  .readout:has(.rd-lead) .dot { display: none; }
+  .rd-lead::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 -16px; border-radius: 50%; background: var(--dot, var(--ink-2)); transform: translateY(-.05rem); }
+}
 .readout > span { text-wrap: balance; }
 /* The moment on its own line, then the conditions. They wrap only between
    facts, and the dot in front of a fact that starts a line falls outside
@@ -344,11 +350,11 @@ h1 {
   flex: none;
   width: 8px; height: 8px;
   border-radius: 50%;
-  background: var(--ink-2);
+  background: var(--dot, var(--ink-2));
   transform: translateY(-.05rem);
 }
-.hero.is-live .readout .dot { background: #30d158; }
-.hero.is-storm .readout .dot, .hero.is-pinned .readout .dot { background: #ffd60a; }
+.hero.is-live .readout { --dot: #30d158; }
+.hero.is-storm .readout, .hero.is-pinned .readout { --dot: #ffd60a; }
 .hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 @media (min-width: 60rem) {
   .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
@@ -470,7 +476,11 @@ h1 {
   background: linear-gradient(rgb(var(--veil) / calc(.4 * var(--va))), rgb(var(--veil) / calc(.37 * var(--va))) 22%, rgb(var(--veil) / calc(.26 * var(--va))) 42%, rgb(var(--veil) / calc(.13 * var(--va))) 62%, rgb(var(--veil) / calc(.045 * var(--va))) 81%, transparent);
   transition: opacity .4s ease;
 }
-.home .topbar { --veil: 0 0 0; --va: .4; }
+/* A number to the browser, so the veil can thicken slowly when a shower with
+   holes of bright sky in it comes over (home.js: setInk). */
+@property --va { syntax: "<number>"; inherits: true; initial-value: 0; }
+.home .topbar { --veil: 0 0 0; --va: .4; transition: background-color .24s var(--ease), --va 1.5s ease; }
+.home .topbar.is-broken { --va: .85; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
 :root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {

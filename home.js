@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=33";
+import { context } from "./bergen/gl.js?v=34";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -54,6 +54,24 @@ const skyText = (code, i) => {
   return t ? t[i] + (code.includes("thunder") ? (i ? " and thunder" : " og torden") : "") : null;
 };
 
+
+/* Where it rains, when the radar says (bergen/rain.js: over). The word is
+   for the centre as it is drawn this minute, not for the hour, and the
+   places are the ones it rains over, or the one it does not; then the sky
+   goes unsaid, since "partly cloudy, rain" reads as two answers.
+   What falls is MET's word for the hour, or by the temperature. */
+function radarText(s, wx, i) {
+  const r = s.rain, code = wx.symbol || "";
+  const k = /snow/.test(code) ? 2 : /sleet/.test(code) ? 1 : /rain/.test(code) ? 0 : wx.temperature < 0.8 ? 2 : 0;
+  const what = [["regn", "rain"], ["sludd", "sleet"], ["snø", "snow"]][k][i];
+  if (r.all) return [SKY[(r.centre < 0.5 ? "light" : r.centre < 4 ? "" : "heavy") + ["rain", "sleet", "snow"][k]][i]];
+  const sky = (!/rain|sleet|snow/.test(code) && skyText(code, i)) || cloudText(wx.cloud, i);
+  if (r.dry) return [what + (i ? ", but dry " : ", men tørt ") + r.dry[i]];
+  if (!r.names.length) return [sky];
+  const at = r.names.map((n) => n[i]);
+  const list = at.length > 1 ? at.slice(0, -1).join(", ") + (i ? " and " : " og ") + at[at.length - 1] : at[0];
+  return [sky, what + " over " + list];
+}
 
 /* Rounded first, and + 0 turns the -0 that -0.4 rounds to into 0: Intl
    writes it as "−0 °C", which is no temperature anyone reports. */
@@ -114,8 +132,8 @@ function line(s, i) {
     parts.push(i ? "weather assumed, " + cloudText(wx.cloud, 1) : "tenkt vær, " + cloudText(wx.cloud, 0));
   } else if (wx && src !== "fallback") {
     parts.push(num(Math.round(wx.temperature), i) + "\u00a0°C");
-    const sky = skyText(wx.symbol, i) || cloudText(wx.cloud, i);
-    parts.push(sky);
+    if (s.rain && !/thunder/.test(wx.symbol)) parts.push(...radarText(s, wx, i));
+    else parts.push(skyText(wx.symbol, i) || cloudText(wx.cloud, i));
     if (src === "forecast") parts.push(i ? "as forecast" : "som varslet");
     else if (s.conditions.offline) parts.push(ago(wx.updated, i));
   } else if (s.conditions.status === "failed") {
@@ -310,17 +328,23 @@ function placePeaks(list) {
    the moment the sun is 4.5 degrees below the horizon, whatever the weather:
    measured on renders of December and June mornings and evenings, clear,
    broken and raining, where the bar's second ink then held at least 4.9:1
-   either way. Within half a degree of that the ink holds, so a sun on the
-   line does not flicker it. Before the scene is live the still decides.
+   either way. Rain takes light out of the sky, so then it changes a degree
+   earlier: dark type on mid blue passes on paper and still reads as weak.
+   Within half a degree of the line the ink holds, so a sun on it does not
+   flicker it. Before the scene is live the still decides.
    The summit plaques below the bar take the same ink, and under a dark sky
    the name gets a soft shade behind it (first.css). */
 const topbar = document.querySelector(".topbar");
 const INK_SUN = -4.5, INK_HOLD = 0.5;
-function setInk(sun) {
+function setInk(sun, wet, broken) {
+  if (wet) sun -= 1;
   const light = document.documentElement.dataset.light;
   const now = topbar.dataset.ink || (light === "blue" || light === "night" ? "light" : "dark");
   const next = now === "dark" ? (sun < INK_SUN - INK_HOLD ? "light" : "dark") : (sun > INK_SUN + INK_HOLD ? "dark" : "light");
   for (const el of [topbar, peaksEl, hero]) if (el && el.dataset.ink !== next) el.dataset.ink = next;
+  /* A shower at dusk leaves holes of bright sky, and one may lie behind the
+     light type: the veil is thicker then (first.css). */
+  topbar.classList.toggle("is-broken", !!broken);
 }
 
 /* -------------------------------------------------------------- clock */
@@ -508,7 +532,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=33");
+    const { start } = await import("./bergen/scene.js?v=34");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -520,7 +544,7 @@ async function go(gl) {
       onLabels: placePeaks,
       onSlow(ms) { console.info(`Bergen is drawn once a minute: this device took ${Math.round(ms)} ms a frame.`); },
       onState(s) {
-        setInk(s.sun.apparent);
+        setInk(s.sun.apparent, s.wet, s.rain && s.rain.broken);
         syncName();
         lastSun = s.sun.apparent;
         if (readNb) writeLine(readNb, line(s, 0));

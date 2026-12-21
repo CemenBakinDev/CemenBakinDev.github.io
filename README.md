@@ -38,7 +38,8 @@ bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   (MET + NOAA, cached by Expires), calendar.js (which
                   decorations a moment gets, and the firework schedule),
                   floibanen.js (the funicular's two cars on Fløyen's
-                  timetable), shaders.js, renderer.js (WebGL2 passes), scene.js (loads
+                  timetable), ocean.js (the waves), rain.js (where it rains,
+                  by the radar), shaders.js, renderer.js (WebGL2 passes), scene.js (loads
                   the bake, the camera, the clock, the frame loop, adaptive
                   resolution, and a frame a minute on a device too slow for
                   it), gl.js (the one context, and whether it is drawn in
@@ -160,7 +161,9 @@ at 2026-12-10 22:00 with `kp=9`, midsummer 137,1.4,58 at 2026-06-21 21:30, New
 Year 131,3.4,44 at 2026-12-31 23:02:27 (the second matters: most others catch a
 burst at its first flash, a white blob), Fløibanen 113,3.2,26 at 2026-12-12 15:40,
 fog 131,1.6,54 at 2026-12-12 14:30 with fog 0.8, waves 137,-5.5,50 at 2026-08-20
-12:00 with `wx=0.35,0.1,0,0,14,0.6,300,15`. The name is a crop of the live
+12:00 with `wx=0.35,0.1,0,0,14,0.6,300,15`, rain from the page's own camera (no
+`cam`) at 2027-05-02 17:10 with `wx=0.4,0.1,0,0,10,0.75,250,4` and
+`rates=0,0,1,0.5,3,2,2,1,3,3,3`, quality 80. The name is a crop of the live
 page on calm water. Those that show windows go stale when the lamps' colour or
 brightness changes in `shaders.js`; re-render them with the posters.
 
@@ -288,6 +291,44 @@ undershot, a proportional one does not; reading the R16F foam as bytes gave
 patch's 7.9 m repeat was a grid of dots far off until a slow noise pushed its
 coordinates about.
 
+**Rain where it is.** `weather.js: nowcast` asks MET's nowcast (radar carried
+forward, five minutes a step, 23 steps) at the eleven `PLACES` of
+`bergen/rain.js`, 0.5 KB each, three at a time (MET asks an application to stay
+under twenty a second), after the first frame and every ten minutes while the
+scene is drawn. All eleven or none: a hole would be a dry spot nobody measured.
+Between the places the rain is a normalised bell each (`weights`; 0.45 of the
+way to the nearest other place keeps at least 80 % of a place's rain at that
+place), laid out as the camera sees it: direction across, square root of the
+distance up. RAIN_BAKE_FS sums it once along every line of sight into a 512 x
+96 table, a quarter a frame when the rain has changed or drifted 5 m, and every
+shader reads the answer with one lookup (`rainAlong`: rain passed through, rain
+at the end, the same before the noise). From that: the veil (`rained`), wet
+ground, the sun gone under the shower (`rainShade`), lamps dimmed, stars and
+planets hidden, summit plaques gone when under 12 % gets through, and the cloud
+deck closing over the shower (SKY_FS). uWx.w is the rain at the camera alone:
+the drops on the glass, the streaks and the rings. With no radar, or a moment
+outside its two hours, every place gets the forecast's millimetres and the rest
+is the same. Dry weather pays nothing (`uRain.x`).
+
+The rainbow is geometry: 42 degrees round the point opposite the sun, the
+second at 51 with its colours turned, where there is rain in front and the sun
+is out (cover under about 0.9, lower than 42 degrees). The camera looks
+south-east, so that is spring and summer evenings. Its strength is by eye.
+
+Where the look overrules the physics: a kilometre of 1 mm/h hides about a third
+of what Atlas (1953) measured, or 2 mm/h took Ulriken and 5 the town. Traps: rain
+noise used for the cloud's edge too made fingers; a hard blend of the shower's
+cloud over MET's made an airbrushed lens (now the deck thickens toward it); its
+edge worn by noise laid on the deck was one long smear near the horizon, so the
+noise lies in the directions one sees, and pushes the edge about instead of
+only thinning it, or it was a ruled line wherever the rain ends at once; folded
+noise (abs) drew spikes and marble; noise in the middle of a shower tore lone
+blue holes in it; strands across the near water drew curtains on the fjord,
+so they fade in from 3 km; the veil lit by the day's deck alone turned a rainy
+night brown. `node tools/check_rain.mjs` (`--live` prints MET's rain for the
+places now); `_lab.html` takes `rates=` with eleven numbers in the order of
+PLACES.
+
 **Drawing order.** In each pass the water (main pass only) and the land go
 first, then the sky at the far plane (FAR_VS), then everything added on top
 (stars, windows, lamps, the name, rockets). The terrain mesh runs under the
@@ -308,7 +349,8 @@ compare over that window or moonrises near midnight land on the wrong day.
 times in the colophon are `node tools/bench_frames.mjs` (and `1920x1080`):
 `bench()` on the scene API, which renders frames back to back and waits for
 the GPU after each, at fixed moments and weather; give it a second copy of the
-site (a `git worktree` of the last release) to compare round for round.
+site (a `git worktree` of the last release) to compare round for round, and a
+third argument, `"day,day rain"`, to run only those moments.
 
 **Frame pacing.** The loop in scene.js moves the resolution, never the frame
 rate: an average over 21 ms steps down, under 17.5 ms climbs back. An average

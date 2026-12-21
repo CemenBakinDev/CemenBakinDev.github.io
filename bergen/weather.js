@@ -1,8 +1,9 @@
 /* Live conditions in Bergen, read in the visitor's browser.
 
-   MET Norway's locationforecast for the weather and its oceanforecast for
-   the waves, NOAA SWPC's one-minute planetary K index for the aurora. All
-   three send CORS headers, so no server is involved. MET asks clients to
+   MET Norway's locationforecast for the weather, its nowcast for where it
+   rains and its oceanforecast for the waves, NOAA SWPC's one-minute planetary
+   K index for the aurora. All of them send CORS headers, so no server is
+   involved. MET asks clients to
    cache until the Expires header and to send no more than four decimals of
    position; both are honoured here, with the cache in localStorage so a
    visitor who opens three pages asks once.
@@ -106,6 +107,48 @@ export async function sea() {
     if (last) return { ...last, offline: true };
     throw e;
   }
+}
+
+/* The radar's rain, carried forward (rain.js says why and where): one small
+   request a place, 0.5 KB each, three at a time, since MET asks an
+   application to stay under twenty a second. Kept together under one key, as
+   { from, step, rates[place][k] mm/h, symbol }, until the first of them
+   expires. All or nothing: a field with a hole in it is a dry spot nobody
+   measured. */
+const NOW = "https://api.met.no/weatherapi/nowcast/2.0/complete";
+export function nowcastFrom(answers) {
+  const steps = answers.map((a) => {
+    if (a?.properties?.meta?.radar_coverage !== "ok") throw new Error("nowcast: no radar");
+    const t = a.properties.timeseries.map((s) => [Date.parse(s.time), s.data.instant.details.precipitation_rate]);
+    if (t.length < 2 || t.some(([ms, r]) => !Number.isFinite(ms) || !Number.isFinite(r))) throw new Error("nowcast: malformed");
+    return t;
+  });
+  /* Two answers may be a run apart: keep the steps they all have. */
+  const from = Math.max(...steps.map((t) => t[0][0])), step = steps[0][1][0] - steps[0][0][0];
+  const rates = steps.map((t) => t.filter(([ms]) => ms >= from).map(([, r]) => r));
+  const n = Math.min(...rates.map((r) => r.length));
+  if (n < 2) throw new Error("nowcast: too short");
+  return { from, step, rates: rates.map((r) => r.slice(0, n)) };
+}
+
+export async function nowcast(points) {
+  const key = "bergen.nowcast.v1", hit = cached(key);
+  if (hit) return hit;
+  const answers = new Array(points.length);
+  let next = 0, until = Infinity;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < points.length) {
+      const i = next++, p = points[i];
+      const r = await fetch(`${NOW}?lat=${p.lat}&lon=${p.lon}`, { mode: "cors", credentials: "omit" });
+      if (!r.ok) throw new Error("nowcast " + r.status);
+      const exp = Date.parse(r.headers.get("Expires") || "");
+      until = Math.min(until, Number.isFinite(exp) ? exp : 0);
+      answers[i] = await r.json();
+    }
+  }));
+  const data = nowcastFrom(answers);
+  keep(key, data, Math.max(until, Date.now() + 3 * 60000));
+  return data;
 }
 
 export async function kp() {

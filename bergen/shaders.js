@@ -18,14 +18,17 @@ uniform vec3 uSunCol;      /* sun illuminance after the atmosphere, at the groun
 uniform vec3 uMoonCol;
 uniform vec3 uCam;
 uniform vec4 uGrid;        /* half width, half height, width, height (m) */
-uniform vec4 uWx;          /* cloud cover, low cloud, fog, rain mm/h */
+uniform vec4 uWx;          /* cloud cover, low cloud, fog, rain mm/h at the camera */
 uniform vec4 uWx2;         /* temperature C, wind toward (rad), wind m/s, humidity */
+uniform vec4 uRain;        /* the most it rains anywhere (0: nowhere), the table's
+                              middle (rad), how much it hides a km, the rainbow */
 uniform float uTime;       /* seconds, for motion only */
 uniform float uNight;      /* 0 day .. 1 full night, from the sun's altitude */
 uniform vec3 uFlash;       /* fireworks: their light on the cloud and the haze */
 uniform sampler2D uSky;    /* sky-view table */
 uniform sampler2D uNoise;  /* 256^2 random, tiling */
 uniform sampler2D uFogMap; /* the fog's top and the town's light under it (FOG_BAKE_FS) */
+uniform sampler2D uRainMap; /* the rain along and at the end of a line of sight (RAIN_BAKE_FS) */
 
 vec2 gridUV(vec2 xz) { return (xz + uGrid.xy) / uGrid.zw; }
 
@@ -74,13 +77,68 @@ float fbm(vec2 p) {
 
 /* How much thicker than the cleanest air the haze is, for the aerial
    perspective of land, water and lights alike. A dry clear day sees a
-   hundred kilometres; air near saturation and rain cut that to a few, so in
-   a downpour the far shore goes into the grey and the city stands in it, as
-   it does in Bergen. Rain is the forecast's millimetres in the hour, so its
-   term saturates. */
+   hundred kilometres; air near saturation cuts that to tens. Rain has its
+   own place and its own veil (rained). */
 float hazeK() {
   float hum = clamp(uWx2.w, 0.0, 1.0);
-  return 1.0 + hum * 2.5 + pow(hum, 8.0) * 14.0 + uWx.z * 12.0 + 22.0 * (1.0 - exp(-max(uWx.w, 0.0) / 1.5));
+  return 1.0 + hum * 2.5 + pow(hum, 8.0) * 14.0 + uWx.z * 12.0;
+}
+
+/* Rain where the radar has it (rain.js). It falls from the cloud deck, so a
+   line of sight that climbs leaves it where it meets the deck, and one that
+   ends on a hill has gone through only the rain in front of that hill: a
+   shower over the town veils Ulriken behind it, one behind Ulriken hangs in
+   the sky over a dry hill. Returns the rain passed through (its km weighted
+   by how much each hides, RAIN_BAKE_FS), the rain, mm/h, where the line
+   ends, and the same without its raggedness, for the cloud. The wind carries
+   the drops along as they fall, so a shaft leans. */
+const float RAIN_AZ = 1.0471976, RAIN_FAR = 24000.0, RAIN_TOP = 1400.0;
+vec3 rainAlong(vec3 d, float len) {
+  float flat_ = max(length(d.xz), 1e-4);
+  if (d.y > 1e-4) len = min(len, (RAIN_TOP - uCam.y) / d.y);
+  float az = atan(d.x, -d.z);
+  float fall = uWx2.x < 0.8 ? 1.5 : 7.0;
+  az += sin(uWx2.y - az) * min(uWx2.z / fall, 1.2) * 0.6 * max(d.y, 0.0) / flat_;
+  float a = az - uRain.y;
+  a -= 6.2831853 * floor(a / 6.2831853 + 0.5);
+  return textureLod(uRainMap, vec2(0.5 + a / (2.0 * RAIN_AZ), sqrt(max(len, 0.0) * flat_ / RAIN_FAR)), 0.0).rgb;
+}
+vec3 rainTo(vec3 p) {
+  vec3 v = p - uCam;
+  float len = length(v);
+  return uRain.x > 0.0 ? rainAlong(v / len, len) : vec3(0.0);
+}
+/* Under a shower's own cloud the sun does not reach the ground. */
+float rainShade(float mm) { return 1.0 - 0.8 * smoothstep(0.05, 0.6, mm); }
+
+/* In the blue hour what light there is is blue, and a shower, which the grey
+   deck lights by day, is blue with it. */
+vec3 rainHue() { return mix(vec3(1.0), vec3(0.96, 1.13, 1.48), smoothstep(0.02, -0.06, uSunDir.y) * (1.0 - uNight)); }
+
+/* The veil's own light, and the rainbow in it. Drops send back the light
+   they stand in, mostly the grey deck's, a little darker than the sky low
+   down that way when there is one, and glow toward a low sun that reaches
+   in under the cloud. At night it is the town that lights them. The bow is
+   where it is: a ring 42 degrees round the point opposite the sun, the
+   fainter one with its colours turned at 51, drawn only when the sun is out
+   behind the camera while it rains in front (uRain.w). rn is what rainAlong
+   said, which the callers have at hand. */
+vec3 rained(vec3 col, vec3 d, vec3 rn, vec3 hor, vec3 deck) {
+  float hid = 1.0 - exp(-rn.x * uRain.z);
+  if (hid < 1e-3) return col;
+  float cover = max(uWx.x, uWx.y);
+  deck += vec3(0.84, 0.84, 0.87) * 5.5e-6 * uNight + uFlash;
+  vec3 c = mix(mix(hor, deck, 0.6) * 0.66, deck * 0.88, smoothstep(0.4, 0.95, cover));
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.99, 1.04), c, 0.35) * rainHue();
+  float mu = max(dot(d, uSunDir), 0.0);
+  c += uSunCol * 0.05 * pow(mu, 10.0) * (1.0 - cover) * smoothstep(-0.02, 0.06, uSunDir.y);
+  c += vec3(0.95, 0.78, 0.6) * 1.2e-6 * uNight * exp(-max(d.y, 0.0) / 0.06);
+  if (uRain.w > 0.0) {
+    float th = degrees(acos(clamp(-dot(d, uSunDir), -1.0, 1.0)));
+    vec3 p = (vec3(th) - vec3(42.2, 41.5, 40.8)) / 0.5, q = (vec3(th) - vec3(50.4, 51.3, 52.4)) / 0.8;
+    c += uSunCol * uRain.w * (exp(-p * p) + 0.22 * exp(-q * q) + 0.12 * smoothstep(42.5, 36.0, th));
+  }
+  return mix(col, c, hid);
 }
 
 /* Fog that lies in the valleys. MET gives the share of the area under fog;
@@ -234,6 +292,42 @@ void main() {
   vec2 xz = vUV * uGrid.zw - uGrid.xy;
   vec2 f = fogShape(xz, uDrift);
   o = vec4(f.x, texture(uGlow, vUV).r, f.y, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The rain table: across, the direction from the camera, RAIN_AZ to either
+   side; up, the distance, its square root. uRate holds the rain itself laid
+   out the same way (rain.js: field), about a value every couple of
+   kilometres; showers are more ragged than that, so noise that drifts with
+   the wind breaks it up around its own average. R is the rain added up from
+   the camera out to there, each kilometre counted by how much it hides,
+   which grows as the rain to the power 0.63 (Atlas 1953); G is the rain
+   there and B the same before the noise. Redrawn when the rain changes or has
+   drifted, a quarter a frame. */
+export const RAIN_BAKE_FS = COMMON + /* glsl */ `
+in vec2 vUV;
+out vec4 o;
+uniform sampler2D uRate;
+uniform vec2 uDrift;
+float rainAt(float v) {
+  float base = texture(uRate, vec2(vUV.x, v)).r;
+  if (base < 0.01) return 0.0;
+  float az = uRain.y + (vUV.x - 0.5) * 2.0 * RAIN_AZ, r = RAIN_FAR * v * v;
+  vec2 q = (uCam.xz + vec2(sin(az), -cos(az)) * r + uDrift) / 1500.0;
+  float n = 0.65 * vnoiseS(q) + 0.35 * vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 3.7 + 5.3);
+  /* Seen from far off a shaft is strands, side by side; up close, where
+     the line runs along the water, it is only rain. */
+  float strand = (vnoiseS(vec2(az * 55.0 + 0.1 * uDrift.x / 1500.0, v * 6.0)) - 0.5) * smoothstep(0.35, 0.6, v);
+  return max(base * (0.2 + 1.6 * smoothstep(0.2, 0.8, n)) * (1.0 + 1.3 * strand) - 0.04, 0.0);
+}
+void main() {
+  const int N = 28;
+  float sum = 0.0, dv = vUV.y / float(N);
+  for (int i = 0; i < N; i++) {
+    float v = dv * (float(i) + 0.5), mm = rainAt(v);
+    if (mm > 0.0) sum += pow(mm, 0.63) * 2.0 * v * dv;
+  }
+  o = vec4(sum * RAIN_FAR * 1.0e-3, rainAt(vUV.y), texture(uRate, vUV).r, 1.0);
 }`;
 
 /* ------------------------------------------------------------------------ */
@@ -693,20 +787,49 @@ void main() {
      in Bergen actually looks like. */
   float dist1, dist2;
   float high = clouds(d, 6500.0, uWx.x * 0.8, 9000.0, dist2) * 0.6;
-  float low = clouds(d, 1400.0, max(uWx.x, uWx.y), 3200.0, dist1);
+  /* It does not rain out of a clear sky: toward a shower the deck closes and
+     is darker underneath, however little cloud the forecast has. */
+  float shower = 0.0;
+  vec3 rn = vec3(0.0);
+  if (uRain.x > 0.0) {
+    rn = rainAlong(d, 1e5);
+    /* Its edge is worn in the directions one sees, not on the deck: laid
+       flat, every bump near the horizon is drawn out into a smear, while a
+       shower's side is a wall of cloud. The noise pushes the edge about, so
+       it is as uneven where the rain ends at once as where it thins out.
+       Smooth noise: folded (abs) it gave spikes and veins like marble. It
+       drifts across at about the wind's speed five kilometres off. */
+    float fl = max(length(d.xz), 1e-3), el = d.y / fl;
+    float az = atan(d.x, -d.z) - uRain.y;
+    az -= 6.2831853 * floor(az / 6.2831853 + 0.5);   /* due south is in a wide view */
+    vec2 q = mat2(0.83, 0.56, -0.56, 0.83) * vec2(az * 6.0 - sin(uWx2.y - uRain.y) * uWx2.z * uTime * 1.2e-3, el * 9.0);
+    vec2 big = vec2(vnoiseS(q), vnoiseS(q.yx * 1.3 + 17.0)) - 0.5;
+    vec2 q2 = mat2(0.8, -0.6, 0.6, 0.8) * q * 2.6 + big * 1.2;
+    vec2 puff = vec2(vnoiseS(q2 + 7.0), vnoiseS(q2.yx + 31.0)) - 0.5;
+    vec2 q3 = mat2(0.28, 0.96, -0.96, 0.28) * q * 6.3 + big * 2.0 + puff * 1.2;
+    float fine = 0.5 * vnoiseS(q3) + 0.3 * vnoiseS(mat2(0.6, 0.8, -0.8, 0.6) * q3 * 2.2 + 9.0) + 0.2 * vnoiseS(mat2(-0.6, 0.8, -0.8, -0.6) * q3 * 4.9 + 4.0) - 0.5;
+    vec2 off = (big * 0.6 + puff * 0.5 + fine * 0.3) * (0.4 * el + 0.05);
+    vec3 e = d + vec3(-d.z, 0.0, d.x) / fl * off.x + vec3(0.0, off.y * 0.8, 0.0);
+    float mm = rainAlong(normalize(e), 1e5).z;
+    shower = smoothstep(0.05, 0.75, mm + (big.x * 0.6 + fine * 1.1) * smoothstep(0.0, 0.3, mm) * smoothstep(1.1, 0.35, mm));
+  }
+  float cover = mix(max(uWx.x, uWx.y), 1.0, shower);
+  float low = clouds(d, 1400.0, cover, 3200.0, dist1);
   vec3 amb = skyLUT(vec3(0.0, 1.0, 0.0)) * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
   float silver = pow(max(0.0, sd), 12.0) * 2.0;
   vec3 lit = uSunCol * (0.12 + silver) + uMoonCol * 0.12 + amb * 0.5;
   vec3 glow = vec3(0.9, 0.75, 0.62) * 1.1e-6 * uNight;
   vec3 cHigh = lit * 1.1 + glow * 0.3;
-  float thick = smoothstep(0.4, 1.0, max(uWx.x, uWx.y));
-  vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0));
+  float thick = smoothstep(0.4, 1.0, cover);
+  vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0)) * mix(vec3(1.0), 0.85 * rainHue(), shower);
   vec3 cLow = mix(lit * 0.6 + glow, deck, thick);
   /* A thick deck reaches the horizon: there is no strip of clear sky
      under it, only the same grey. */
   float fade1 = mix(exp(-dist1 / 45000.0), 1.0, thick * 0.9), fade2 = exp(-dist2 / 90000.0);
   col = mix(col, cHigh, high * fade2);
   col = mix(col, cLow, low * fade1);
+
+  if (uRain.x > 0.0) col = rained(col, d, rn, skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay());
 
   /* Fog: the layer's own band along the horizon, uneven like its top, with
      the sky clear above it unless the forecast has cloud too. */
@@ -735,6 +858,8 @@ uniform float uTime;
 uniform float uPx;     /* device pixels per CSS pixel */
 uniform float uCloud;
 uniform float uSteady;   /* 1 for the planets */
+uniform highp vec4 uRain;
+uniform highp sampler2D uRainMap;
 out vec3 vCol;
 out float vI;
 vec3 bvColor(float bv) {
@@ -755,6 +880,14 @@ void main() {
   if (uSteady > 0.5 && flux > F0) flux = F0 * (1.0 + log(flux / F0));
   float tw = 1.0 + 0.35 * (1.0 - 0.85 * uSteady) * sin(uTime * (3.0 + fract(aMag.x * 91.7) * 7.0) + aMag.x * 40.0) * smoothstep(0.6, 0.0, alt);
   vI = flux * tw * 3.5e-3 * (1.0 - uCloud) * step(0.0, alt);
+  /* Behind a shower's cloud there are none (SKY_FS). */
+  if (uRain.x > 0.0 && alt > 0.0) {
+    float a = atan(d.x, -d.z) - uRain.y;
+    a -= 6.2831853 * floor(a / 6.2831853 + 0.5);
+    float r = (1400.0 - uCam.y) * length(d.xz) / alt;
+    vec2 rn = textureLod(uRainMap, vec2(0.5 + a / 2.0943951, sqrt(r / 24000.0)), 0.0).rb;
+    vI *= (1.0 - 0.97 * smoothstep(0.0, 1.0, rn.y)) * exp(-rn.x * uRain.z);
+  }
   vCol = bvColor(aMag.y);
   gl_Position = uVP * vec4(uCam + d * 1e4, 1.0);
   gl_Position.z = gl_Position.w * 0.99999;
@@ -807,7 +940,8 @@ vec3 shade(vec3 alb, vec3 n, float ao, float sh) {
   return alb / PI * (direct * (1.0 - 0.88 * cover) + diff);
 }
 
-vec3 fogged(vec3 col, vec3 p) {
+/* rn: rainAlong to p, read when it rains (rainTo). */
+vec3 fogged(vec3 col, vec3 p, vec3 rn) {
   vec3 v = p - uCam;
   float dist = length(v);
   vec3 d = v / dist;
@@ -833,6 +967,7 @@ vec3 fogged(vec3 col, vec3 p) {
   inscat += vec3(1.0, 0.8, 0.62) * 3.5e-7 * uNight * (0.6 + uWx2.w + 9.0 * uWx.z) * exp(-max(p.y, 0.0) / 400.0);
   col = col * tr + inscat * (1.0 - tr);
   col = mix(col, cloudCol, inCloud * 0.92);
+  if (uRain.x > 0.0) col = rained(col, d, rn, hor, deck);
   /* Fog proper: the layer in the valleys (fogWalk). */
   if (uWx.z > 0.0) {
     vec3 fw = fogWalk(d, dist);
@@ -922,8 +1057,12 @@ void main() {
   alb = mix(alb, forest, wood);
   alb = mix(alb, town * 0.85, urban * (1.0 - wood));
   alb = mix(alb, town, built);
-  /* Rain darkens everything a little. */
-  alb *= 1.0 - 0.25 * smoothstep(0.0, 1.0, uWx.w);
+  /* Where it rains the ground is darker and the sun is off it. */
+  vec3 rn = rainTo(vPos);
+  if (uRain.x > 0.0) {
+    alb *= 1.0 - 0.25 * smoothstep(0.0, 1.0, rn.y);
+    sh *= rainShade(rn.y);
+  }
   /* Snow above the line, more of it on the flat and in the open; the
      forest holds less of it. */
   float snow = smoothstep(uSnowLine - 60.0, uSnowLine + 90.0, vH + n1 * 90.0)
@@ -947,7 +1086,7 @@ void main() {
   vec3 lamp = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.86, 0.7), hash12(c + 7.0));
   col += lamp * glowAmt * 4.0e-4 * smoothstep(0.02, 0.2, lights) * (1.0 - wood * 0.8);
 
-  col = fogged(col, vPos);
+  col = fogged(col, vPos, rn);
   if (uDebug > 0.5) col = uDebug < 1.5 ? vec3(can / 20.0, wood, urban) : uDebug < 2.5 ? vec3(sh) : vec3(ao);
   o = vec4(col, 1.0);
 }`;
@@ -1062,9 +1201,11 @@ void main() {
      harbour's slicks keep it so). So their blur, and the ripples shorter
      still, come in only where the gusts are over 2.5 m/s, all of it over 5
      (q): a light breeze smears the reflection, cat's paws come and go
-     across it, and by a moderate breeze it is gone. */
+     across it, and by a moderate breeze it is gone. Far off a patch is a few
+     pixels high, and a lull there held a sharp piece of a dark hill between
+     two ruled edges: the gusts even out with the distance. */
   float gn = vnoiseS((vPos.xz - uGust) / 120.0);
-  float u = uSea.w * (0.45 + 1.1 * gn);
+  float u = uSea.w * (0.45 + 1.1 * mix(gn, 0.5, 0.8 * smoothstep(400.0, 1600.0, dist)));
   float gs = sqrt(u / max(uSea.w, 0.1));
   float qT = smoothstep(0.7, 2.0, u) * gs, q = smoothstep(2.5, 5.0, u) * gs;
 
@@ -1156,7 +1297,13 @@ void main() {
      the path is as wide as before. Water the mountains shade from the light
      does not show it: with the sun just behind Ulriken there is no path on
      the fjord below it. */
-  float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  /* The shadow field is a value every 50 m, and its edge lay on the water as
+     a ruled block: it is read four times round the point and softened. */
+  vec2 suv = gridUV(vPos.xz), so = 36.0 / uGrid.zw;
+  float sh = 0.25 * (texture(uShadow, suv + so * vec2(1.0, 0.4)).r + texture(uShadow, suv + so * vec2(-1.0, -0.4)).r
+                   + texture(uShadow, suv + so * vec2(-0.4, 1.0)).r + texture(uShadow, suv + so * vec2(0.4, -1.0)).r);
+  vec3 rn = uRain.x > 0.0 ? rainAlong(V, dist) : vec3(0.0);
+  sh *= rainShade(rn.y);
   /* A high sun's path is half the water, and glinting pixel by pixel all of
      it flickers like a dead channel: there it is mostly a sheen, and wholly
      one far off, where a pixel spans several waves and which facet it takes
@@ -1219,6 +1366,7 @@ void main() {
   vec3 inscat = mix(hor, deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
   inscat = mix(inscat, vec3(dot(inscat, vec3(0.2126, 0.7152, 0.0722))), 0.75 * clamp(uWx.z, 0.0, 1.0));
   col = col * tr + inscat * (1.0 - tr);
+  if (uRain.x > 0.0) col = rained(col, V, rn, hor, deckDay());
   if (uWx.z > 0.0) {
     vec3 fw = fogWalk(V, dist);
     if (fw.x > 1e-3) col = mix(fogLight(V, fw, hor, deckDay()), col, exp(-fw.x));
@@ -1276,8 +1424,8 @@ void main() {
 }`;
 
 /* ------------------------------------------------------------------------ */
-/* The last pass: exposure, the bloom, rain on the glass when it is raining in
-   Bergen, falling rain or snow, grain, and a dither so the dark gradients of
+/* The last pass: exposure, the bloom, rain on the glass when it is raining at
+   the camera, falling rain or snow, grain, and a dither so the dark gradients of
    a night sky do not band. */
 export const FINAL_FS = /* glsl */ `#version 300 es
 precision highp float;
@@ -1289,7 +1437,7 @@ uniform float uExposure;
 uniform sampler2D uExp;
 uniform float uTime;
 uniform vec2 uView;
-uniform vec4 uWx;          /* cloud, low, fog, rain mm/h */
+uniform vec4 uWx;          /* cloud, low, fog, rain mm/h at the camera */
 uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
 uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
 uniform float uNight;
@@ -1514,6 +1662,8 @@ void main() {
     alb = mix(alb, vec3(0.75, 0.77, 0.8), snow);
   }
   float sh = texture(uShadow, gridUV(vPos.xz)).r;
+  vec3 rn = rainTo(vPos);
+  if (uRain.x > 0.0) sh *= rainShade(rn.y);
   float ao = roof ? 1.0 : mix(0.4, 1.0, smoothstep(0.0, 9.0, vUV.y));
   vec3 col = shade(alb, n, ao, sh);
   /* Under a deck every wall saw the same sky, so a block's faces came out
@@ -1522,7 +1672,7 @@ void main() {
   if (!roof) col *= 1.0 + 0.2 * dot(normalize(n.xz + 1e-5), normalize(uSunDir.xz + vec2(1e-4, 0.0)));
   vec3 lamp = mix(vec3(1.0, 0.5, 0.18), vec3(1.0, 0.76, 0.48), hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 1.3));
   col += lamp * emit * 3.6e-4 * uWinGain * mix(0.25, 2.0, pow(hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 2.71), 2.0));
-  col = fogged(col, vPos);
+  col = fogged(col, vPos, rn);
   o = vec4(col, 1.0);
 }`;
 
@@ -1616,6 +1766,8 @@ void main() {
      * (fogT + 0.35 * (1.0 - fogT)) / (grow * grow);
   /* The dim ones are the warm ones: a lamp in a corner, not a ceiling. */
   vCol = mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.74, 0.44), 0.3 * fract(seed * 3.1) + 0.7 * smoothstep(0.0, 2.0, room));
+  /* Rain takes some of its light and leaves it a point. */
+  if (uRain.x > 0.0 && vI > 0.0) vI *= exp(-0.8 * rainAlong(-toCam / d, d).x * uRain.z);
   if (on < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -1663,8 +1815,9 @@ vec3 glow(vec3 p, vec3 flux, out float size) {
   if (uMirror > 0.5) q.y = -q.y;
   gl_Position = uVP * vec4(q, 1.0);
   float d = length(uCam - p);
-  /* Fog dims a lamp and spreads it, as it does the windows (WIN_VS). */
+  /* Fog and rain dim a lamp and spread it, as they do the windows (WIN_VS). */
   float fogT = uWx.z > 0.0 ? exp(-fogWalk((p - uCam) / d, d).x) : 1.0;
+  if (uRain.x > 0.0) fogT *= exp(-rainAlong((p - uCam) / d, d).x * uRain.z);
   size = 1.8 * (2.0 - fogT);
   return flux * air(p) * (fogT + 0.35 * (1.0 - fogT)) * 6.5e-4 * uWinGain / (d * d * uPxAngle * uPxAngle * size * size);
 }
@@ -1837,7 +1990,7 @@ void main() {
   vec3 view = normalize(vPos - uCam);
   col += glass * skyLUT(reflect(view, n)) * 0.05;
   col += vec3(1.0, 0.93, 0.82) * glass * uCarLit * 5.0e-4 * uWinGain;
-  o = vec4(fogged(col, vPos), 1.0);
+  o = vec4(fogged(col, vPos, rainTo(vPos)), 1.0);
 }`;
 
 /* The name, standing on the water. The page sets the name in type over the
@@ -1932,5 +2085,5 @@ void main() {
   vec3 n = normalize(vN);
   if (dot(n, uCam - vPos) < 0.0) n = -n;
   float sh = texture(uShadow, gridUV(vPos.xz)).r;
-  o = vec4(fogged(shade(alb, n, 1.0, sh), vPos), 1.0);
+  o = vec4(fogged(shade(alb, n, 1.0, sh), vPos, rainTo(vPos)), 1.0);
 }`;

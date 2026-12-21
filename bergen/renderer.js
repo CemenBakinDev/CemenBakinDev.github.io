@@ -15,13 +15,15 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=33";
-import { ATTRS } from "./gl.js?v=33";
-import * as O from "./ocean.js?v=33";
+import * as S from "./shaders.js?v=34";
+import { ATTRS } from "./gl.js?v=34";
+import * as O from "./ocean.js?v=34";
+import * as RN from "./rain.js?v=34";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
 const NO_CARS = new Float32Array(18);
+const DRY = new Float32Array(4);
 /* Rockets in the air at once, and sparks per rocket. */
 export const FW_MAX = 128, FW_SPARKS = 160, FW_TRAIL = 4;
 /* Fløibanen: two cars, five faces each (no floor), two triangles a face. */
@@ -48,6 +50,7 @@ export class Renderer {
       normal: this.program(S.FULL_VS, S.NORMAL_FS),
       shadow: this.program(S.FULL_VS, S.SHADOW_FS),
       fogBake: this.program(S.FULL_VS, S.FOG_BAKE_FS),
+      rainBake: this.program(S.FULL_VS, S.RAIN_BAKE_FS),
       oceanSpec: this.program(S.FULL_VS, S.SPECTRUM_FS),
       oceanFFT: this.program(S.FULL_VS, S.FFT_FS),
       oceanSurf: this.program(S.FULL_VS, S.SURFACE_FS),
@@ -240,6 +243,12 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
     this.lastFog = null;
     this.fogJob = null;
+    /* The rain as the camera sees it (rain.js), and summed along the lines
+       of sight (RAIN_BAKE_FS). */
+    this.tRate = this.tex(RN.W, RN.H, gl.R16F, gl.RED, gl.FLOAT, new Float32Array(RN.W * RN.H), gl.LINEAR, gl.CLAMP_TO_EDGE);
+    this.rainMap = this.target(512, 96, false);
+    this.lastRain = null;
+    this.rainJob = null;
     this.lum = this.target(64, 32, false);
     gl.bindTexture(gl.TEXTURE_2D, this.lum.t);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -560,6 +569,8 @@ export class Renderer {
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
     if (u.uNight) gl.uniform1f(u.uNight, f.night);
     if (u.uFlash) gl.uniform3fv(u.uFlash, f.flash || NO_FLASH);
+    if (u.uRain) gl.uniform4fv(u.uRain, f.rain ? f.rain.u : DRY);
+    this.bind(p, "uRainMap", this.rainMap.t, 12);
     this.bind(p, "uSky", this.lut.t, 1);
     this.bind(p, "uNoise", this.tNoise, 2);
     if (u.uFogMap) this.bind(p, "uFogMap", this.fogMap.t, 8);
@@ -660,6 +671,22 @@ export class Renderer {
         if ((j.row += n) >= 4) { this.lastFog = [j.drift[0], j.drift[1], j.wx[2]]; this.fogJob = null; }
       }
     }
+
+    /* The rain table likewise, when it rains: again when the rain has
+       changed or drifted 5 m, a quarter of it a frame. */
+    if (f.rain && f.rain.u[0] > 0) {
+      const k = f.wx2[2] * f.time, drift = [-Math.sin(f.wx2[1]) * k, Math.cos(f.wx2[1]) * k];
+      const last = this.lastRain;
+      if (f.force || !last) this.rainJob = null;
+      if (!this.rainJob && (f.force || !last || f.rain.ver !== last.ver || Math.hypot(drift[0] - last.drift[0], drift[1] - last.drift[1]) > 5))
+        this.rainJob = { drift, ver: f.rain.ver, table: f.rain.table.slice(), row: 0 };
+      const j = this.rainJob;
+      if (j) {
+        const n = f.force || !last ? 4 : 1;
+        this.drawRainMap(f, j, n);
+        if ((j.row += n) >= 4) { this.lastRain = j; this.rainJob = null; }
+      }
+    } else this.lastRain = this.rainJob = null;
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -893,6 +920,8 @@ export class Renderer {
       gl.uniform1f(st.u.uPx, f.px * (mirror ? 0.5 : 1));
       gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2] * 1.5));
       gl.uniform1f(st.u.uSteady, 0);
+      gl.uniform4fv(st.u.uRain, f.rain ? f.rain.u : DRY);
+      this.bind(st, "uRainMap", this.rainMap.t, 12);
       gl.bindVertexArray(this.starMesh.vao);
       gl.drawArrays(gl.POINTS, 0, this.starMesh.count);
       /* The planets: a disc, not a point, so they hardly twinkle. */
@@ -1032,6 +1061,30 @@ export class Renderer {
     gl.viewport(0, 0, w, h);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, (row * h) >> 2, w, (n * h) >> 2);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /* Rows j.row .. j.row + n of the rain table's four strips. */
+  drawRainMap(f, j, n) {
+    const gl = this.gl, p = this.progs.rainBake, { w, h } = this.rainMap;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    if (j.row === 0) {
+      gl.bindTexture(gl.TEXTURE_2D, this.tRate);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RN.W, RN.H, gl.RED, gl.FLOAT, j.table);
+    }
+    gl.useProgram(p.p);
+    gl.uniform3fv(p.u.uCam, f.cam);
+    gl.uniform4fv(p.u.uRain, f.rain.u);
+    gl.uniform2fv(p.u.uDrift, j.drift);
+    this.bind(p, "uNoise", this.tNoise, 2);
+    this.bind(p, "uRate", this.tRate, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.rainMap.fb);
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, (j.row * h) >> 2, w, (n * h) >> 2);
     gl.bindVertexArray(this.vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);

@@ -6,6 +6,7 @@
 
      day, night         12 December at 12:30 and 21:30, a few clouds, 4 m/s
      day fog, night fog the same with fog over 70 % of the area
+     day rain, night rain  the same under a full deck in 2 mm/h
      christmas          24 December at 17:00, the lights on
      newyear            twenty seconds to midnight, 1 January 2027
      may17              17 May 2027 at 11:00, the flags out
@@ -17,6 +18,7 @@
      node tools/bench_frames.mjs 1920x1080
      node tools/bench_frames.mjs 1440x900 ../old    and another copy of the site,
                                                     round for round, to compare
+     node tools/bench_frames.mjs 1440x900 "" "day,day rain"    only these
 
    CHROME and PLAYWRIGHT as in tools/check_ocean.mjs. The numbers are this
    machine's; the colophon's are the laptop it names. */
@@ -30,7 +32,7 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || "playwright");
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const [size = "1440x900", other] = process.argv.slice(2);
+const [size = "1440x900", other, only] = process.argv.slice(2);
 const [W, H] = size.split("x").map(Number);
 const roots = { site: here };
 if (other) roots.other = path.resolve(other);
@@ -42,11 +44,15 @@ const moments = {
   night: ["2026-12-12T20:30:00Z", winter],
   "day fog": ["2026-12-12T11:30:00Z", { ...winter, fog: 0.7 }],
   "night fog": ["2026-12-12T20:30:00Z", { ...winter, fog: 0.7 }],
+  "day rain": ["2026-12-12T11:30:00Z", { ...winter, cloud: 1, cloudLow: 0.4, rain: 2 }],
+  "night rain": ["2026-12-12T20:30:00Z", { ...winter, cloud: 1, cloudLow: 0.4, rain: 2 }],
   christmas: ["2026-12-24T16:00:00Z", winter],
   newyear: ["2026-12-31T22:59:40Z", winter],
   may17: ["2027-05-17T09:00:00Z", summer],
   june: ["2027-06-21T10:00:00Z", summer],
 };
+
+if (only) for (const k of Object.keys(moments)) if (!only.split(",").includes(k)) delete moments[k];
 
 const page = `<!doctype html><style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style>
 <canvas id=c></canvas>
@@ -94,4 +100,4 @@ for (const s of Object.values(servers)) s.close();
 const med = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 console.log(`${W} x ${H}, ms a frame, median of three rounds${other ? `; other = ${other}` : ""}`);
 for (const [name, by] of Object.entries(res))
-  console.log(name.padEnd(10), Object.entries(by).map(([k, v]) => `${k} ${med(v).toFixed(1)}`).join("   "));
+  console.log(name.padEnd(11), Object.entries(by).map(([k, v]) => `${k} ${med(v).toFixed(1)}`).join("   "));
