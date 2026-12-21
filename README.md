@@ -140,7 +140,9 @@ as webp at quality 78, method 6 (Pillow's slowest, about 8 % smaller): dusk at 2
 night at 20:30 UTC, all with `wx=0.15,0.05,0,0,-1,0.7,120,1`; day at
 2026-08-20 12:00 UTC with `wx=0.15,0.05,0,0,16,0.6,200,2`. The captions in
 index.html give those moments in Norwegian time. The share image is the dusk
-frame at 1200 x 630 with the name set over it. Run `tools/first_screen.py`
+frame at 1200 x 630 with the name set over it. `poster-blue-1080.webp` is the
+wide blue hour at 1080 x 608, quality 76, for the colophon's top on a phone: at
+1920 it cost that page a Lighthouse point. Run `tools/first_screen.py`
 after a re-render (it makes the 32-pixel copies). The gusts drift with the
 page's own clock, not the scene's, so two renders of one moment differ in where
 the water is rougher: render the day still a few times and keep the one whose

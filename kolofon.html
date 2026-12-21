@@ -72,7 +72,7 @@
   <p class="lede" lang="nb">Bergen slik byen er akkurat nå, tegnet av nettleseren din. <span>Jeg skrev ned hva den skulle klare før jeg bygget den, og målte hva som kom ut.</span></p>
   <p class="lede-more" lang="nb">Ett mål gikk ikke, og det står også.</p>
 </header>
-  <figure class="colo-top"><img src="assets/bergen/poster-blue-wide.webp" width="1920" height="1080" alt="Bergen i blåtimen, tegnet av siden: lys i vinduene, Ulriken bak og fjorden foran." decoding="async"><figcaption><span lang="en">The blue hour, 12 December 2026 at 16:50, drawn by the code described below, as every picture here is. The weather in them is imagined.</span><span lang="nb">Blåtimen 12. desember 2026 kl. 16.50, tegnet av koden som beskrives under, som alle bildene her. Været i dem er tenkt.</span></figcaption></figure>
+  <figure class="colo-top"><img src="assets/bergen/poster-blue-wide.webp" srcset="assets/bergen/poster-blue-1080.webp 1080w, assets/bergen/poster-blue-wide.webp 1920w" sizes="(max-width: 900px) 90vw, 1232px" width="1920" height="1080" fetchpriority="high" alt="Bergen i blåtimen, tegnet av siden: lys i vinduene, Ulriken bak og fjorden foran." decoding="async"><figcaption><span lang="en">The blue hour, 12 December 2026 at 16:50, drawn by the code described below, as every picture here is. The weather in them is imagined.</span><span lang="nb">Blåtimen 12. desember 2026 kl. 16.50, tegnet av koden som beskrives under, som alle bildene her. Været i dem er tenkt.</span></figcaption></figure>
 
 
 <section aria-labelledby="goals-h">
@@ -317,8 +317,8 @@
       <h3 lang="en">The whole city in about a megabyte</h3>
       <h3 lang="nb">Hele byen i omtrent én megabyte</h3>
       <div class="text">
-      <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.12 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
-      <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,12 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
+      <p lang="en">A 1280 × 1280 grid of heights is 3.3 MB as two-byte numbers. Compression and three decisions bring the whole scene down to 1.14 MB. Heights are stored as the difference from what their neighbours predict, in variable-length bytes, which measured 20 % smaller than fixed two-byte numbers. Ground no camera position can see is kept at 100 m detail: it still casts the long winter shadows into the frame, but it costs almost nothing. And beyond 9 km, where a 25 m cell is a few pixels wide and behind haze, the terrain is 50 m.</p>
+      <p lang="nb">Et rutenett på 1280 × 1280 høyder er 3,3 MB som tobytetall. Komprimering og tre valg får hele scenen ned i 1,14 MB. Høydene lagres som forskjellen fra det naboene forutsier, i bytes med variabel lengde, som målte 20 % mindre enn faste tobytetall. Terreng ingen kameraposisjon kan se, beholdes med 100 m detalj: det kaster fortsatt de lange vinterskyggene inn i bildet, men koster nesten ingenting. Og bortenfor 9 km, der en rute på 25 m er noen få piksler bred og bak dis, er terrenget 50 m.</p>
       <div class="data-scroll">
         <table class="data">
           <tbody>
@@ -327,7 +327,7 @@
             <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
             <tr><th lang="en">Street lights</th><th lang="nb">Gatelys</th><td>17 KB</td></tr>
             <tr><th lang="en">Fløibanen’s line</th><th lang="nb">Fløibanens trasé</th><td>3 KB</td></tr>
-            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>67 KB</td></tr>
+            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>83 KB</td></tr>
             <tr><th lang="en">December, May and the New Year only: where the decorations go</th><th lang="nb">Bare desember, mai og nyttår: hvor pynten skal</th><td>17 KB</td></tr>
           </tbody>
         </table>
