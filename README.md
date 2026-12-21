@@ -231,6 +231,24 @@ pass does not. A redraw is about 2.4 ms on the test laptop, the lookup about
 0.4 ms a frame. A wall out of the sun also gets what the sunlit ground throws
 up at it (`shade` in LIGHT), or a town lit from behind reads blue-grey.
 
+**The eye's white balance.** `whiteBalance` in scene.js gives the final pass
+(`uWB`) gains that take part of the sun's colour for white, as exposure takes
+its brightness: 45 % of the way once the sun is 5 degrees up, none below 1.5
+(sunrise and sunset keep their gold), none under a deck. Until v39 a December
+noon, the sun six degrees up and orange through the haze, was one sepia murk,
+the sky grey and the water brown, and two reviews running called it the worst
+hour. A grey's luminance is left as it was, so the shade under the type does
+not move with it.
+
+**Far off.** Anything drawn per 9 m on the ground (the town's lots, the
+grass's noise) is its own average where 9 m is under a pixel or two, and a
+building far off goes toward the town's grey and is lit more as the ground
+is. Unfiltered, the far suburbs were a speckle of light and dark dots. At
+night the light map's own glow on the ground is a third of what it was: since
+the windows and street lights are drawn as points, it had become pale slabs on
+the hillsides. In the water the stars and planets are a quarter as bright, or
+a planet high up made a lone column of sparks right under the name.
+
 **The night sky over the town.** A town of three hundred thousand lights its
 sky to many times the airglow, most of it low and over the town. Until v38 the
 sky's own term for it was a few per cent of the airglow, the ridges stood black
@@ -528,9 +546,13 @@ small type at 4.5:1 against the type's own colour (the line at the foot is
 white at 82 %, and the picture shows through it), for 95 % of the points behind each line,
 with a little margin; the CSS one fades out as the live frame fades in. Until
 2026-12-21 there was only the CSS one, and the lower half of the fjord was
-near black on every day but the brightest. Its shape (0 to 53 % from the
+near black on every day but the brightest. Its shape (0 to 55 % from the
 bottom, two strengths) is written in both `first.css` and `SCRIM` in
-`shaders.js`: change both. It is decided on the GPU and never read back: a
+`shaders.js`: change both. It is the larger of two smooth ramps, the foot's
+and the name's, so it only deepens toward the foot. Until v39 the two were
+added as straight pieces and the name's gave way to a lighter foot under the
+name: the darkest band sat behind the line over the name, at the same height
+whatever the light, and a reviewer read it as a dark strip laid on the water. It is decided on the GPU and never read back: a
 readback (`getBufferSubData`, even behind a fence) took 4 ms a time and up to
 50 in Chromium, enough to drop frames. On a phone on its side the type sits
 higher than the shape reaches, so the shape is stretched there (`uReach`).

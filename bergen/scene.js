@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=38";
-import * as W from "./weather.js?v=38";
-import * as C from "./calendar.js?v=38";
-import * as FB from "./floibanen.js?v=38";
-import * as O from "./ocean.js?v=38";
-import * as RN from "./rain.js?v=38";
-import { Renderer, FW_MAX } from "./renderer.js?v=38";
+import * as A from "./astro.js?v=39";
+import * as W from "./weather.js?v=39";
+import * as C from "./calendar.js?v=39";
+import * as FB from "./floibanen.js?v=39";
+import * as O from "./ocean.js?v=39";
+import * as RN from "./rain.js?v=39";
+import { Renderer, FW_MAX } from "./renderer.js?v=39";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -580,6 +580,21 @@ const NAME_GAIN = 0.15;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/* The eye's white balance, as exposure is its brightness: under a low sun it
+   takes part of the sunlight's colour for white. Without it a December noon,
+   the sun six degrees up and orange through the haze, came out as one sepia
+   murk, the sky's blue gone grey and the water brown (two reviews, 2026-12-21).
+   A sun at the horizon is left alone, so sunrise and sunset keep their gold;
+   under a deck the light is the cloud's, not the sun's. Gains for red, green
+   and blue that leave a grey's luminance as it was. */
+function whiteBalance(sunT, alt, cover) {
+  const L = 0.2126 * sunT[0] + 0.7152 * sunT[1] + 0.0722 * sunT[2];
+  const k = 0.45 * smooth(1.5, 5, alt) * (1 - smooth(0.5, 0.9, cover));
+  const g = sunT.map((v) => Math.pow(L / Math.max(v, 1e-6), k));
+  const n = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2];
+  return g.map((v) => v / n);
+}
+
 /* ------------------------------------------------------------------ start */
 
 export async function start(canvas, opts = {}) {
@@ -924,6 +939,7 @@ export async function start(canvas, opts = {}) {
       sea: seaFor(c, waveAt(ms, wxSource), tSec),
       wx2: [c.temperature, windTo, c.wind, c.humidity],
       mie, kp: opts.kp ?? kpNow, night, high,
+      wb: whiteBalance(sunT, s.apparent, Math.max(c.cloud, c.cloudLow)),
       /* Snow lies above roughly where it would be falling as snow, and in
          Bergen almost never down by the water. A guess, and not claimed. */
       snowLine: Math.max(430, c.temperature / 0.0065 + 160),

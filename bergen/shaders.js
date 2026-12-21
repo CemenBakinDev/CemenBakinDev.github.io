@@ -342,15 +342,14 @@ void main() {
    laptop. */
 const SCRIM = /* glsl */ `
 const vec3 SCRIM = vec3(8.0, 8.0, 14.0) / 255.0;
-vec2 scrimAt(float y) {
-  if (y < 0.16) return vec2(mix(1.0, 0.8, y / 0.16), 0.0);
-  if (y < 0.28) return mix(vec2(0.8, 0.0), vec2(0.0, 1.0), (y - 0.16) / 0.12);
-  if (y < 0.36) return vec2(0.0, mix(1.0, 0.86, (y - 0.28) / 0.08));
-  if (y < 0.405) return vec2(0.0, mix(0.86, 0.64, (y - 0.36) / 0.045));
-  if (y < 0.45) return vec2(0.0, mix(0.64, 0.28, (y - 0.405) / 0.045));
-  if (y < 0.49) return vec2(0.0, mix(0.28, 0.08, (y - 0.45) / 0.04));
-  if (y < 0.53) return vec2(0.0, mix(0.08, 0.0, (y - 0.49) / 0.04));
-  return vec2(0.0);
+/* How dark the scrim is at height y (0 at the foot), s.x its strength at
+   the foot and s.y over the name: the larger of two smooth ramps, so it
+   only ever deepens toward the foot. It was a sum of straight pieces whose
+   name part gave way to a lighter foot under the name: the darkest band
+   then sat behind the line over the name, at the same height every hour,
+   and reviewers saw a dark strip laid on the water (2026-12-21). */
+float scrimA(float y, vec2 s) {
+  return max(s.x * smoothstep(0.30, 0.16, y), s.y * smoothstep(0.55, 0.30, y));
 }`;
 
 /* For each sampled point, and each line of type it lies behind, the share
@@ -420,7 +419,7 @@ ${SCRIM}
 int misses(int b, ivec4 r, float sf, float sn) {
   float m = 0.0;
   for (int y = r.y; y < r.w; y++) {
-    int q = int(floor(dot(scrimAt((float(y) + 0.5) / uH / uReach), vec2(sf, sn)) * 64.0));
+    int q = int(floor(scrimA((float(y) + 0.5) / uH / uReach, vec2(sf, sn)) * 64.0));
     if (q < 64) m += texelFetch(uCount, ivec2(b * 64 + q, y), 0).r;
   }
   return int(m + 0.5);
@@ -445,8 +444,7 @@ void main() {
 }`;
 
 /* The lightest pair that serves every line (the darkness it lays on the
-   picture, roughly: the foot's band is about half the height of the
-   name's), eased toward from the last one; uRate is the share of the way
+   picture, summed up its height), eased toward from the last one; uRate is the share of the way
    taken now, rising and falling, and 1 jumps. If some line cannot be
    served, the most over the name, and at the foot what the lines ask. */
 export const SHADE_PICK_FS = /* glsl */ `#version 300 es
@@ -456,13 +454,15 @@ uniform sampler2D uSolve;
 uniform sampler2D uPrev;
 uniform int uBoxes;
 uniform vec2 uRate;
+${SCRIM}
 void main() {
   vec2 best = vec2(0.85);
   float cost = 1e9;
   for (int k = 0; k < 35; k++) {
     float sf = 0.15;
     for (int b = 0; b < 3; b++) if (b < uBoxes) sf = max(sf, texelFetch(uSolve, ivec2(k, b), 0).r);
-    float sn = float(k) * 0.025, c = 0.16 * sf + 0.3 * sn;
+    float sn = float(k) * 0.025, c = 0.0;
+    for (int i = 0; i < 24; i++) c += scrimA((float(i) + 0.5) * 0.025, vec2(sf, sn));
     if (sf <= 0.85 && c < cost) { cost = c; best = vec2(sf, sn); }
   }
   if (cost > 1e8) {
@@ -482,7 +482,7 @@ uniform float uH;
 uniform float uReach;
 ${SCRIM}
 void main() {
-  float a = dot(scrimAt(gl_FragCoord.y / uH / uReach), texelFetch(uShade, ivec2(0), 0).rg);
+  float a = scrimA(gl_FragCoord.y / uH / uReach, texelFetch(uShade, ivec2(0), 0).rg);
   o = vec4(SCRIM * a, a);
 }`;
 
@@ -1041,6 +1041,11 @@ void main() {
   if (uSteady > 0.5 && flux > F0) flux = F0 * (1.0 + log(flux / F0));
   float tw = 1.0 + 0.35 * (1.0 - 0.85 * uSteady) * sin(uTime * (3.0 + fract(aMag.x * 91.7) * 7.0) + aMag.x * 40.0) * smoothstep(0.6, 0.0, alt);
   vI = flux * tw * 3.5e-3 * (1.0 - uCloud) * step(0.0, alt);
+  /* A bright planet high in the sky is mirrored close to the camera, right
+     under the type, where the ripples break it into a lone column of sparks
+     that read as dead pixels (2026-12-21). In the water the stars and
+     planets are a quarter as bright: still there on a calm night. */
+  if (uMirror > 0.5) vI *= 0.25;
   /* Behind a shower's cloud there are none (SKY_FS). */
   if (uRain.x > 0.0 && alt > 0.0) {
     float a = atan(d.x, -d.z) - uRain.y;
@@ -1216,7 +1221,11 @@ void main() {
      out with distance so it does not shimmer. */
   float near = smoothstep(6000.0, 400.0, dist);
   float n1 = fbm(vPos.xz / 60.0);
-  float n2 = vnoise(vPos.xz / 9.0);
+  /* Anything drawn per 9 m (the noise below, the town's lots) is its
+     average where 9 m is under a pixel or two: unfiltered, the far suburbs
+     were a speckle of light and dark dots, read as noise (2026-12-21). */
+  float lotPx = smoothstep(0.35, 0.9, length(fwidth(vPos.xz)) / 9.0);
+  float n2 = mix(vnoise(vPos.xz / 9.0), 0.5, lotPx);
   vec2 g = vec2(vnoise(vPos.xz / 14.0 + 3.0), vnoise(vPos.xz / 14.0 + 9.0)) - 0.5;
   n = normalize(n + vec3(g.x, 0.0, g.y) * 0.5 * near);
 
@@ -1244,10 +1253,10 @@ void main() {
   /* The town's ground: lots of 9 m, paved (asphalt, setts, the quays'
      stone) or gardens, which follow the season. Paved was a warm beige,
      which read as sand along every quay. */
-  float lot = hash12(floor(vPos.xz / 9.0));
-  vec3 paved  = mix(vec3(0.075, 0.074, 0.072), vec3(0.12, 0.115, 0.108), hash12(floor(vPos.xz / 9.0) + 17.0));
+  float lot = mix(step(0.58, hash12(floor(vPos.xz / 9.0))), 0.42, lotPx);
+  vec3 paved  = mix(vec3(0.075, 0.074, 0.072), vec3(0.12, 0.115, 0.108), mix(hash12(floor(vPos.xz / 9.0) + 17.0), 0.5, lotPx));
   vec3 garden = mix(bare * 1.4, leaf * 1.25, uSeason);
-  vec3 town   = mix(paved, garden, step(0.58, lot) * smoothstep(2.0, 12.0, vH));
+  vec3 town   = mix(paved, garden, lot * smoothstep(2.0, 12.0, vH));
   vec3 alb = mix(grass, heath, smoothstep(150.0, 320.0, vH + n1 * 60.0));
   alb = mix(alb, rock, smoothstep(0.42, 0.7, slope + n1 * 0.25) * smoothstep(60.0, 200.0, vH));
   alb = mix(alb, rock * 0.9, smoothstep(480.0, 600.0, vH + n1 * 80.0) * 0.6);
@@ -1289,7 +1298,11 @@ void main() {
   float px = fwidth(vPos.x / cell) + fwidth(vPos.z / cell);
   float glowAmt = mix(pt * spot, lights * 0.35 * 0.08, smoothstep(0.3, 1.2, px));
   vec3 lamp = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.86, 0.7), hash12(c + 7.0));
-  col += lamp * glowAmt * 4.0e-4 * smoothstep(0.02, 0.2, lights) * (1.0 - wood * 0.8);
+  /* Since the buildings carry their own windows and the roads their own
+     lamps, this is only the light those leave on the ground: a third of
+     what it was, which at a distance had become pale slabs on the hillsides
+     with hard edges, read as snow or as a texture (2026-12-21). */
+  col += lamp * glowAmt * 1.3e-4 * smoothstep(0.02, 0.3, lights) * (1.0 - wood * 0.8);
 
   col = fogged(col, vPos, rn);
   if (uDebug > 0.5) col = uDebug < 1.5 ? vec3(can / 20.0, wood, urban) : uDebug < 2.5 ? vec3(sh) : vec3(ao);
@@ -1647,6 +1660,7 @@ uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
 uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
 uniform float uNight;
 uniform float uHigh;       /* 0 below ten degrees of sun .. 1 from about thirty */
+uniform vec3 uWB;          /* the eye's white balance (scene.js: whiteBalance) */
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -1770,6 +1784,7 @@ void main() {
   vec3 ambient = texture(uBloom, vec2(0.5, 0.6)).rgb + c * 0.3 + 0.03;
   c += ambient * pr * (snowy > 0.5 ? 0.9 : 0.22);
 
+  c *= uWB;
   c = aces(c);
   c = pow(c, vec3(1.0 / 2.2));
   /* A grey day is grey all the way down: mountains, city and water came out
@@ -1923,7 +1938,17 @@ void main() {
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) sh *= rainShade(rn.y);
   float ao = roof ? 1.0 : mix(0.4, 1.0, smoothstep(0.0, 9.0, vUV.y));
-  vec3 col = shade(alb, n, ao, sh);
+  /* Far off, where a house is a pixel or two, its white wall and dark roof
+     took turns from one pixel to the next and the far suburbs were a
+     speckle of white dots, read as noise (2026-12-21). There a building
+     goes toward the town's own grey and is lit more as the ground is, so
+     the settlement reads as a tone on the slope, as it does to the eye. */
+  float mpp = length(fwidth(vPos));
+  float far = smoothstep(2.5, 7.0, mpp);
+  alb = mix(alb, vec3(0.24, 0.235, 0.22), far * 0.75);
+  sh = mix(sh, 1.0, far * 0.5);
+  ao = mix(ao, 1.0, far);
+  vec3 col = shade(alb, normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.6)), ao, sh);
   /* Under a deck every wall saw the same sky, so a block's faces came out
      one flat tone and the city read as white boxes. Even through cloud the
      sky is brighter toward the sun, and a wall facing that way gets more. */

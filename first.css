@@ -257,13 +257,14 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
    (README, "The shade under the name"). None over the city. This one is as
    dark as the brightest moment of the year needs, for the stills; the live
    scene lays its own, only as dark as the frame behind the type asks
-   (renderer.js: drawShade, whose SCRIM copies these stops), and this one
+   (renderer.js: drawShade; SCRIM in shaders.js is the same shape, at .8 for
+   the foot and .5 over the name), and this one
    fades out as the live frame fades in. */
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .8) 0%, rgb(8 8 14 / .64) 16%, rgb(8 8 14 / .5) 28%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .32) 40.5%, rgb(8 8 14 / .14) 45%, rgb(8 8 14 / .04) 49%, rgb(8 8 14 / 0) 53%);
+    linear-gradient(to top, rgb(8 8 14 / .8) 16%, rgb(8 8 14 / .76) 18%, rgb(8 8 14 / .64) 20%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / .5) 30%, rgb(8 8 14 / .48) 33%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .35) 39%, rgb(8 8 14 / .26) 42%, rgb(8 8 14 / .18) 45%, rgb(8 8 14 / .1) 48%, rgb(8 8 14 / .03) 51%, rgb(8 8 14 / 0) 55%);
   pointer-events: none;
   transition: opacity 1.6s ease;
 }
@@ -369,24 +370,26 @@ h1 {
   .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
 /* Controls over the picture are glass: it is the one place they float over
-   something worth seeing. The glass takes most of the colour out of what is
-   behind it, so it is the same grey pane over a blue noon as over a mauve
-   dusk; at 180 % saturation it turned the fjord's blue into a stock button. */
+   something worth seeing. At 180 % saturation it turned the fjord's blue
+   into a stock button; at 45 % it was a flat grey that two reviewers in a
+   row took for disabled (2026-12-21). Now plain glass, the colour behind it
+   as it is, with a hairline edge and a lighter top, as a pane of glass has. */
 .hero-links > *, .golive, .hero .field-meta > a {
   display: inline-flex; align-items: center;
   min-height: 2.25rem;
   padding: 0 1rem;
   font-size: .875rem; font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
   color: #fff;
-  background: rgb(255 255 255 / .16);
-  -webkit-backdrop-filter: saturate(45%) blur(20px);
-  backdrop-filter: saturate(45%) blur(20px);
+  background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .12));
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), inset 0 1px 0 rgb(255 255 255 / .18);
   border: 0; border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color .24s var(--ease), transform .24s var(--ease);
 }
-.hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .26); text-decoration: none; }
+.hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .28); text-decoration: none; }
 .hero-links > *:active, .golive:active { transform: scale(.97); }
 .hero-links > [aria-expanded="true"] { background: #fff; color: #1d1d1f; }
 /* The switch appears when the live scene does; its place is kept from the

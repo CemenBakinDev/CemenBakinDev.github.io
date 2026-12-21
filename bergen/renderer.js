@@ -15,13 +15,14 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=38";
-import { ATTRS } from "./gl.js?v=38";
-import * as O from "./ocean.js?v=38";
-import * as RN from "./rain.js?v=38";
+import * as S from "./shaders.js?v=39";
+import { ATTRS } from "./gl.js?v=39";
+import * as O from "./ocean.js?v=39";
+import * as RN from "./rain.js?v=39";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
+const NO_WB = new Float32Array([1, 1, 1]);
 const NO_CARS = new Float32Array(18);
 const DRY = new Float32Array(4);
 /* Rockets in the air at once, and sparks per rocket. */
@@ -820,6 +821,7 @@ export class Renderer {
     gl.uniform1f(fin.u.uLens, f.lens);
     gl.uniform1f(fin.u.uNight, f.night);
     gl.uniform1f(fin.u.uHigh, f.high);
+    gl.uniform3fv(fin.u.uWB, f.wb || NO_WB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     /* 5. The shade under the page's type. */
