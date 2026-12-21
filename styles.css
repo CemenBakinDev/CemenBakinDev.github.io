@@ -276,6 +276,9 @@ figcaption { max-width: 40rem; margin-top: 1rem; font-size: .875rem; line-height
 .fact b { color: var(--ink); font-weight: 600; }
 .prose em { font-style: normal; color: var(--ink); }
 .prose a, .goal a, .colo section > p a, .sources a { color: var(--link); }
+/* Inside a sentence colour alone does not say "link". */
+:is(.prose, .goal, .colo section > p, .sources) a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.prose, .goal, .colo section > p, .sources) a:hover { text-decoration-color: currentColor; }
 .specs { margin: clamp(3rem, 5vw, 4.5rem) 0 0; }
 .specs > div { padding: .85rem 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; font-size: .875rem; line-height: 1.43; }
 .specs > div:last-child { border-bottom: 1px solid var(--line); }

@@ -360,6 +360,8 @@ Used: LC Pulverlakk 600 x 740 and 420 x 800, Leadbot 640 and 345 (there
 without its background glow, which stops at a hard edge on so narrow a page),
 Papercut 665 and 355, Daedalus 707 and 620 px of the right of the screen. Staged with
 `kind=tablet&w=520` and `w=500`, then cut just under the line.
+After any re-render, compare each `width`/`height` in the pages with the file:
+Lighthouse marks a page down for one per cent of difference.
 
 Blurt's phones are its web
 build on its built-in sample data (`npx expo start --web`, no `.env`).
