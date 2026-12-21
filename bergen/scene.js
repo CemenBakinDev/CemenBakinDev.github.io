@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=34";
-import * as W from "./weather.js?v=34";
-import * as C from "./calendar.js?v=34";
-import * as FB from "./floibanen.js?v=34";
-import * as O from "./ocean.js?v=34";
-import * as RN from "./rain.js?v=34";
-import { Renderer, FW_MAX } from "./renderer.js?v=34";
+import * as A from "./astro.js?v=35";
+import * as W from "./weather.js?v=35";
+import * as C from "./calendar.js?v=35";
+import * as FB from "./floibanen.js?v=35";
+import * as O from "./ocean.js?v=35";
+import * as RN from "./rain.js?v=35";
+import { Renderer, FW_MAX } from "./renderer.js?v=35";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -499,6 +499,7 @@ export async function start(canvas, opts = {}) {
   const cam0 = { ...CAMERAS.fjord, ...data.camera, ...(opts.camera || {}) };
   data.camera = cam0;
   const R = await new Renderer(canvas, data).init();
+  if (opts.shade) R.setShade(opts.shade);
   R.setStreets(streetLamps(data));
   data.roads = null;
   const funicular = data.floibanen ? FB.line(data.floibanen) : null;
@@ -1121,6 +1122,9 @@ export async function start(canvas, opts = {}) {
     },
     /* Take the reflection away while a panel lies over it, or give it back. */
     hushName(on) { state.nameHush = !!on; if (reduced || slow) api.redraw(); },
+    /* Where the page's lines of type lie, for the shade under them
+       (renderer.js: setShade). */
+    setShade(boxes) { R.setShade(boxes); if (reduced || slow) api.redraw(); },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },
     /* Render n frames back to back and wait for the GPU each time: the cost

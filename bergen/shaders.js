@@ -331,6 +331,160 @@ void main() {
 }`;
 
 /* ------------------------------------------------------------------------ */
+/* The shade under the page's type (renderer.js: drawShade). Its shape is
+   the one first.css gives .scene::after for the stills: from the foot up,
+   the share of each of its two strengths, sf at the foot and sn over the
+   name. Change both together. A phone on its side sets the line over the
+   name two thirds of the way up, past the reach of that shape: there it is
+   stretched (uReach) until the highest line is where it would be on a
+   laptop. */
+const SCRIM = /* glsl */ `
+const vec3 SCRIM = vec3(8.0, 8.0, 14.0) / 255.0;
+vec2 scrimAt(float y) {
+  if (y < 0.16) return vec2(mix(1.0, 0.8, y / 0.16), 0.0);
+  if (y < 0.28) return mix(vec2(0.8, 0.0), vec2(0.0, 1.0), (y - 0.16) / 0.12);
+  if (y < 0.36) return vec2(0.0, mix(1.0, 0.86, (y - 0.28) / 0.08));
+  if (y < 0.405) return vec2(0.0, mix(0.86, 0.64, (y - 0.36) / 0.045));
+  if (y < 0.45) return vec2(0.0, mix(0.64, 0.28, (y - 0.405) / 0.045));
+  if (y < 0.49) return vec2(0.0, mix(0.28, 0.08, (y - 0.45) / 0.04));
+  if (y < 0.53) return vec2(0.0, mix(0.08, 0.0, (y - 0.49) / 0.04));
+  return vec2(0.0);
+}`;
+
+/* For each sampled point, and each line of type it lies behind, the share
+   of the scrim that brings it down to what that line needs (uTop, an sRGB
+   grey). A point is taken as the grey of its own luminance, which is what
+   the scrim, a near-black, darkens. */
+export const SHADE_NEED_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec4 uBox[3];      /* in sample points: x0, y0, x1, y1 (past the end) */
+uniform float uTop[3];
+uniform int uBoxes;
+${SCRIM}
+float toLin(float c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+void main() {
+  vec3 c = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb;
+  float l = dot(vec3(toLin(c.r), toLin(c.g), toLin(c.b)), vec3(0.2126, 0.7152, 0.0722));
+  float v = l <= 0.0031308 ? l * 12.92 : 1.055 * pow(l, 1.0 / 2.4) - 0.055;
+  vec3 need = vec3(0.0);
+  for (int b = 0; b < 3; b++) {
+    vec4 r = uBox[b];
+    if (b < uBoxes && all(greaterThanEqual(gl_FragCoord.xy, r.xy)) && all(lessThan(gl_FragCoord.xy, r.zw)))
+      need[b] = max(v - uTop[b], 0.0) / max(v - SCRIM.g, 1e-3);
+  }
+  o = vec4(need, 1.0);
+}`;
+
+/* For each line (64 columns each) and each row of points behind it: how
+   many of the row's points need more than q / 64 of the scrim, q being the
+   column. Counted once, so that SHADE_SOLVE_FS can try a strength by adding
+   up a column of rows instead of looking at every point again. */
+export const SHADE_COUNT_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uNeed;
+uniform vec4 uBox[3];
+uniform int uBoxes;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int b = p.x / 64;
+  float q = float(p.x - b * 64) / 64.0, n = 0.0;
+  if (b < uBoxes) {
+    ivec4 r = ivec4(uBox[b]);
+    if (p.y >= r.y && p.y < r.w)
+      for (int x = r.x; x < r.z; x++) if (texelFetch(uNeed, ivec2(x, p.y), 0)[b] > q) n += 1.0;
+  }
+  o = vec4(n, 0.0, 0.0, 1.0);
+}`;
+
+/* One fragment for each strength over the name (x: 0 to 0.85 in steps of
+   0.025) and each line (y): the least strength at the foot, from 0.15 up,
+   that leaves no more than one point in twenty behind the line short of
+   what it needs. If not even 0.85 does, the line is served as well as it
+   can be: the least strength that leaves no more short than 0.85 would,
+   and 9 added to say so. A row's strength is rounded down to the count's 64
+   steps, which errs on the dark side, by a sixty-fourth at most. */
+export const SHADE_SOLVE_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uCount;
+uniform vec4 uBox[3];
+uniform int uBoxes;
+uniform float uH;
+uniform float uReach;
+${SCRIM}
+int misses(int b, ivec4 r, float sf, float sn) {
+  float m = 0.0;
+  for (int y = r.y; y < r.w; y++) {
+    int q = int(floor(dot(scrimAt((float(y) + 0.5) / uH / uReach), vec2(sf, sn)) * 64.0));
+    if (q < 64) m += texelFetch(uCount, ivec2(b * 64 + q, y), 0).r;
+  }
+  return int(m + 0.5);
+}
+void main() {
+  int b = int(gl_FragCoord.y);
+  float sn = floor(gl_FragCoord.x) * 0.025;
+  if (b >= uBoxes) { o = vec4(0.0); return; }
+  ivec4 r = ivec4(uBox[b]);
+  int allow = (r.z - r.x) * (r.w - r.y) / 20, most = misses(b, r, 0.85, sn);
+  int goal = max(allow, most);
+  float sf = 0.15;
+  if (misses(b, r, 0.15, sn) > goal) {
+    float lo = 0.15, hi = 0.85;
+    for (int i = 0; i < 6; i++) {
+      float m = 0.5 * (lo + hi);
+      if (misses(b, r, m, sn) <= goal) hi = m; else lo = m;
+    }
+    sf = hi;
+  }
+  o = vec4(sf + (most > allow ? 9.0 : 0.0), 0.0, 0.0, 1.0);
+}`;
+
+/* The lightest pair that serves every line (the darkness it lays on the
+   picture, roughly: the foot's band is about half the height of the
+   name's), eased toward from the last one; uRate is the share of the way
+   taken now, rising and falling, and 1 jumps. If some line cannot be
+   served, the most over the name, and at the foot what the lines ask. */
+export const SHADE_PICK_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uSolve;
+uniform sampler2D uPrev;
+uniform int uBoxes;
+uniform vec2 uRate;
+void main() {
+  vec2 best = vec2(0.85);
+  float cost = 1e9;
+  for (int k = 0; k < 35; k++) {
+    float sf = 0.15;
+    for (int b = 0; b < 3; b++) if (b < uBoxes) sf = max(sf, texelFetch(uSolve, ivec2(k, b), 0).r);
+    float sn = float(k) * 0.025, c = 0.16 * sf + 0.3 * sn;
+    if (sf <= 0.85 && c < cost) { cost = c; best = vec2(sf, sn); }
+  }
+  if (cost > 1e8) {
+    best.x = 0.15;
+    for (int b = 0; b < 3; b++) if (b < uBoxes) { float v = texelFetch(uSolve, ivec2(34, b), 0).r; best.x = max(best.x, v > 8.0 ? v - 9.0 : v); }
+  }
+  vec2 prev = texelFetch(uPrev, ivec2(0), 0).rg;
+  o = vec4(mix(prev, best, mix(vec2(uRate.y), vec2(uRate.x), step(prev, best))), 0.0, 1.0);
+}`;
+
+/* The scrim itself, over the finished frame (premultiplied, blended over). */
+export const SHADE_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uShade;
+uniform float uH;
+uniform float uReach;
+${SCRIM}
+void main() {
+  float a = dot(scrimAt(gl_FragCoord.y / uH / uReach), texelFetch(uShade, ivec2(0), 0).rg);
+  o = vec4(SCRIM * a, a);
+}`;
+
+/* ------------------------------------------------------------------------ */
 /* The fjord's waves (ocean.js says what goes into them). Two patches of
    128 x 128 waves side by side in one 256 x 128 float texture: the long
    one (61 m) on the left, the short one (7.9 m) on the right. Each frame

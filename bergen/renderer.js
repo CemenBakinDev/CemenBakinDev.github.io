@@ -15,10 +15,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=34";
-import { ATTRS } from "./gl.js?v=34";
-import * as O from "./ocean.js?v=34";
-import * as RN from "./rain.js?v=34";
+import * as S from "./shaders.js?v=35";
+import { ATTRS } from "./gl.js?v=35";
+import * as O from "./ocean.js?v=35";
+import * as RN from "./rain.js?v=35";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -73,6 +73,11 @@ export class Renderer {
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
+      shadeNeed: this.program(S.FULL_VS, S.SHADE_NEED_FS),
+      shadeCount: this.program(S.FULL_VS, S.SHADE_COUNT_FS),
+      shadeSolve: this.program(S.FULL_VS, S.SHADE_SOLVE_FS),
+      shadePick: this.program(S.FULL_VS, S.SHADE_PICK_FS),
+      shade: this.program(S.FULL_VS, S.SHADE_FS),
     };
 
     this.vaoEmpty = gl.createVertexArray();
@@ -788,6 +793,131 @@ export class Renderer {
     gl.uniform1f(fin.u.uNight, f.night);
     gl.uniform1f(fin.u.uHigh, f.high);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    /* 5. The shade under the page's type. */
+    if (this.shade) this.drawShade(f);
+  }
+
+  /* The shade under the page's type. The page says where its lines of type
+     lie on the canvas (0 to 1, from the bottom left) and the contrast each
+     needs against white; the scrim under them is then as dark as the frame
+     behind them asks, and no darker. It is decided here, on the graphics
+     processor, because reading a frame back into the page waits for it:
+     4 ms a time, and up to 50, on every browser tried (2026-12-21). Ten times
+     a second the finished frame is sampled at 192 x 120 points, SHADE_NEED_FS
+     says how much scrim each point behind a line needs, SHADE_COUNT_FS counts
+     them row by row, SHADE_SOLVE_FS finds
+     for each strength over the name the least at the foot that serves 95 %
+     of every line's points, and SHADE_PICK_FS takes the lightest pair and
+     eases toward it: up within a fifth of a second, when a glint comes,
+     down over a few, so the shade does not breathe with the waves. SHADE_FS
+     lays it over every frame. */
+  setShade(boxes) {
+    const first = !this.shade;
+    this.shade = boxes && boxes.length ? boxes.slice(0, 3) : null;
+    if (this.shade && first) this.shadeSnap = true;
+    this.shadeAt = -1;
+  }
+
+  shadeSetup(tall) {
+    const gl = this.gl, w = tall ? 120 : 192, h = tall ? 192 : 120;
+    const T = this.shadeT;
+    if (T) { this.free(T.src); this.free(T.need); this.free(T.count); }
+    const out = T ? T.out : [0, 1].map(() => {
+      const t = this.tex(1, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, new Float32Array([0.8, 0.5, 0, 1]), gl.NEAREST, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { t, fb };
+    });
+    this.shadeT = {
+      tall, w, h, out, cur: T ? T.cur : 0,
+      src: this.target(w, h, false, gl.RGBA8),
+      need: this.target(w, h, false),
+      count: this.target(64 * 3, h, false),
+      solve: T ? T.solve : this.target(35, 3, false),
+    };
+  }
+
+  drawShade(f) {
+    const gl = this.gl, cw = this.canvas.width, ch = this.canvas.height, tall = ch > cw;
+    if (!this.shadeT || this.shadeT.tall !== tall) this.shadeSetup(tall);
+    const T = this.shadeT, now = performance.now();
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    const snap = f.force || this.shadeSnap;
+    const reach = Math.max(1, Math.max(...this.shade.map((b) => b.y1)) / 0.45);
+    if (snap || this.shadeAt < 0 || now - this.shadeAt >= 100) {
+      const dt = this.shadeAt < 0 ? 0.1 : Math.min(1, (now - this.shadeAt) / 1000);
+      this.shadeAt = now;
+      this.shadeSnap = false;
+      const n = this.shade.length, box = new Float32Array(12), top = new Float32Array(3);
+      this.shade.forEach((b, i) => {
+        const cl = (v, m) => Math.max(0, Math.min(m, v));
+        box.set([cl(Math.floor(b.x0 * T.w), T.w), cl(Math.floor(b.y0 * T.h), T.h), cl(Math.ceil(b.x1 * T.w), T.w), cl(Math.ceil(b.y1 * T.h), T.h)], i * 4);
+        const l = 1.05 / b.ratio - 0.05;
+        top[i] = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
+      });
+
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.src.fb);
+      gl.blitFramebuffer(0, 0, cw, ch, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+      const pn = this.progs.shadeNeed;
+      gl.useProgram(pn.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.need.fb);
+      gl.viewport(0, 0, T.w, T.h);
+      this.bind(pn, "uSrc", T.src.t, 0);
+      gl.uniform4fv(pn.u.uBox, box);
+      gl.uniform1fv(pn.u.uTop, top);
+      gl.uniform1i(pn.u.uBoxes, n);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      const pc = this.progs.shadeCount;
+      gl.useProgram(pc.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.count.fb);
+      gl.viewport(0, 0, 64 * 3, T.h);
+      this.bind(pc, "uNeed", T.need.t, 0);
+      gl.uniform4fv(pc.u.uBox, box);
+      gl.uniform1i(pc.u.uBoxes, n);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      const ps = this.progs.shadeSolve;
+      gl.useProgram(ps.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.solve.fb);
+      gl.viewport(0, 0, 35, 3);
+      this.bind(ps, "uCount", T.count.t, 0);
+      gl.uniform4fv(ps.u.uBox, box);
+      gl.uniform1i(ps.u.uBoxes, n);
+      gl.uniform1f(ps.u.uH, T.h);
+      gl.uniform1f(ps.u.uReach, reach);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      const pp = this.progs.shadePick;
+      gl.useProgram(pp.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.out[1 - T.cur].fb);
+      gl.viewport(0, 0, 1, 1);
+      this.bind(pp, "uSolve", T.solve.t, 0);
+      this.bind(pp, "uPrev", T.out[T.cur].t, 1);
+      gl.uniform1i(pp.u.uBoxes, n);
+      gl.uniform2f(pp.u.uRate, snap ? 1 : 1 - Math.exp(-dt / 0.06), snap ? 1 : 1 - Math.exp(-dt / 1.6));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      T.cur = 1 - T.cur;
+    }
+
+    const pa = this.progs.shade;
+    gl.useProgram(pa.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, cw, ch);
+    this.bind(pa, "uShade", T.out[T.cur].t, 0);
+    gl.uniform1f(pa.u.uH, ch);
+    gl.uniform1f(pa.u.uReach, reach);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
   }
 
   drawWorld(f, mirror) {

@@ -251,17 +251,23 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
    cannot run for) the still is simply what is there. */
 .scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
 .hero.is-live canvas.live { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster, .scene::after { transition: none !important; } }
 
 /* One scrim, under the name at the bottom, and as little as the type needs
-   (measured: README, "The shade under the name"). None over the city. */
+   (README, "The shade under the name"). None over the city. This one is as
+   dark as the brightest moment of the year needs, for the stills; the live
+   scene lays its own, only as dark as the frame behind the type asks
+   (renderer.js: drawShade, whose SCRIM copies these stops), and this one
+   fades out as the live frame fades in. */
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
     linear-gradient(to top, rgb(8 8 14 / .8) 0%, rgb(8 8 14 / .64) 16%, rgb(8 8 14 / .5) 28%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .32) 40.5%, rgb(8 8 14 / .14) 45%, rgb(8 8 14 / .04) 49%, rgb(8 8 14 / 0) 53%);
   pointer-events: none;
+  transition: opacity 1.6s ease;
 }
+.hero.is-live .scene::after { opacity: 0; }
 
 
 /* The summit plaques' layer: here, as it is in the page from the start; the
@@ -292,7 +298,7 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
 h1 {
   margin: 0;
   font-weight: 600;
-  font-size: clamp(3.5rem, 9.4vw, 8.5rem);
+  font-size: clamp(3.5rem, 8.2vw, 7.5rem);
   line-height: 1;
   letter-spacing: -.022em;
   text-wrap: balance;

@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=34";
+import { context } from "./bergen/gl.js?v=35";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -347,6 +347,45 @@ function setInk(sun, wet, broken) {
   topbar.classList.toggle("is-broken", !!broken);
 }
 
+/* ---------------------------------------------- the shade under the type */
+
+/* The scrim under the name (first.css: .scene::after) was as dark as the
+   brightest moment of the year needs, the sun's path on the water right
+   behind the name in May, so on every other day the water went nearly black.
+   The live scene now lays its own, as dark as the frame behind each line of
+   type asks (renderer.js: drawShade): large type at 3:1 against white and
+   small type at 4.5:1, each with a little margin. This says where the lines
+   are on the canvas and which each is; first.css hides its own scrim once
+   the scene is live. */
+function shadeBoxes() {
+  const cv = canvas.getBoundingClientRect(), out = [];
+  if (!cv.width || !cv.height) return out;
+  const sub = [...hero.querySelectorAll(".affil")].find((e) => e.offsetWidth);
+  for (const el of [hero.querySelector("h1"), sub, hero.querySelector(".readout")]) {
+    if (!el) continue;
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const b = r.getBoundingClientRect();
+    if (!b.width) continue;
+    const cs = getComputedStyle(el), px = parseFloat(cs.fontSize);
+    const large = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 600);
+    out.push({
+      x0: (b.left - cv.left) / cv.width, x1: (b.right - cv.left) / cv.width,
+      y0: (cv.bottom - b.bottom) / cv.height, y1: (cv.bottom - b.top) / cv.height,
+      ratio: large ? 3.3 : 4.9,
+    });
+  }
+  return out;
+}
+/* Tells the scene again when a line has moved or changed its length. */
+function shadeSync(api) {
+  let last = "";
+  return () => {
+    const b = shadeBoxes(), key = b.map((o) => [o.x0, o.y0, o.x1, o.y1, o.ratio].map((v) => v.toFixed(3)).join()).join(";");
+    if (key !== last) { last = key; api.setShade(b); }
+  };
+}
+
 /* -------------------------------------------------------------- clock */
 
 /* Bergen's offset from UTC at ms, in minutes: 60 in winter, 120 in summer. */
@@ -530,11 +569,12 @@ function nameSheet(api) {
 async function go(gl) {
   if (!gl.ok) { hero.classList.add("is-still"); return; }
   hero.classList.add("is-loading");
-  let api, syncClock = () => {}, syncName = () => {};
+  let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=34");
+    const { start } = await import("./bergen/scene.js?v=35");
     api = await start(canvas, {
       still: reduced,
+      shade: shadeBoxes(),
       onFirstFrame() {
         hero.classList.remove("is-loading");
         hero.classList.add("is-live");
@@ -546,6 +586,7 @@ async function go(gl) {
       onState(s) {
         setInk(s.sun.apparent, s.wet, s.rain && s.rain.broken);
         syncName();
+        syncShade();
         lastSun = s.sun.apparent;
         if (readNb) writeLine(readNb, line(s, 0));
         if (readEn) writeLine(readEn, line(s, 1));
@@ -562,6 +603,7 @@ async function go(gl) {
   bergenApi = api;
   syncClock = timeControl(api);
   syncName = nameSheet(api);
+  syncShade = shadeSync(api);
 
   if (reduced) { setInterval(() => api.redraw(), 60000); return; }
 

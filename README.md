@@ -459,11 +459,24 @@ re-declared under `[data-theme="light"]` and under a light OS, and `.alt`
 changes what a card is on it. `--ink-3` carries the smallest type: keep it
 above 4.5:1 on every ground.
 
-**The shade under the name.** The scrim over the scene (`.scene::after`) is as
-light as the type allows, and there is none over the city. After a change to
-it, to the hero's type or to the scene's light, measure the contrast behind
-the name, the line over it and the bar at several hours of a December and a
-June day: the name needs 3:1, the small type 4.5:1.
+**The shade under the name.** Two scrims, one shape. `.scene::after` is the
+stills' one, as dark as the brightest moment of the year needs, since a still
+cannot know what lies behind the type. The live scene lays its own
+(`renderer.js: drawShade`), measured from each frame: large type at 3:1 and
+small type at 4.5:1 against white, for 95 % of the points behind each line,
+with a little margin; the CSS one fades out as the live frame fades in. Until
+2026-12-21 there was only the CSS one, and the lower half of the fjord was
+near black on every day but the brightest. Its shape (0 to 53 % from the
+bottom, two strengths) is written in both `first.css` and `SCRIM` in
+`shaders.js`: change both. It is decided on the GPU and never read back: a
+readback (`getBufferSubData`, even behind a fence) took 4 ms a time and up to
+50 in Chromium, enough to drop frames. On a phone on its side the type sits
+higher than the shape reaches, so the shape is stretched there (`uReach`).
+After a change to it, to the hero's type or to the scene's light, measure the
+contrast behind the name, the line over it and the bar at several hours of a
+December and a June day (`_evidence/shade/scripts/shade.mjs` and `shade.py`),
+and look at the shade over a few seconds of glints (`breathe.mjs`): it should
+rise at once and fall slowly, and not breathe.
 
 **The screens.** Every screenshot stands in a laptop, a tablet or a phone drawn
 by `tools/devices.html`: metal edge, shadow, transparent ground. What is on the
