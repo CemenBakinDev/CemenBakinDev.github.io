@@ -305,6 +305,9 @@ h1 {
 }
 .hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
 @media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 8.1); } }
+/* A phone's browser keeps its own bar near the bottom edge: the buttons stand
+   a little higher there. */
+@media (max-width: 40rem) { .hero { padding-bottom: max(clamp(2.25rem, 5.5vh, 3rem), calc(env(safe-area-inset-bottom) + 1rem)); } }
 .affil {
   margin: 0 0 clamp(.4rem, 1.2vh, .75rem);
   font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
@@ -366,7 +369,9 @@ h1 {
   .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
 /* Controls over the picture are glass: it is the one place they float over
-   something worth seeing. */
+   something worth seeing. The glass takes most of the colour out of what is
+   behind it, so it is the same grey pane over a blue noon as over a mauve
+   dusk; at 180 % saturation it turned the fjord's blue into a stock button. */
 .hero-links > *, .golive, .hero .field-meta > a {
   display: inline-flex; align-items: center;
   min-height: 2.25rem;
@@ -374,8 +379,8 @@ h1 {
   font-size: .875rem; font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
   color: #fff;
   background: rgb(255 255 255 / .16);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(45%) blur(20px);
+  backdrop-filter: saturate(45%) blur(20px);
   border: 0; border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;

@@ -110,7 +110,11 @@ missing the scene draws without it.
 **Decorations.** December gets lights (Bryggen's harbour gables, the quay of
 Vågen, the tree on Torgallmenningen), May gets flags, and 31 December 16:00 to
 5 January gets fireworks. `bergen/calendar.js` decides, in Europe/Oslo time;
-`decor.json` loads only when a month needs it. Rockets are a pure function of
+`decor.json` loads only when a month needs it. The lights are brighter than
+life so a string reads from two kilometres, but they add up where they crowd:
+Bryggen's gables at half a window a bulb, and the tree at 268 windows, bloomed
+into a white blob mid-city (2026-12-21); a quarter of that keeps the threads.
+Rockets are a pure function of
 the time (a hash per quarter second), so there is no state to keep. Re-bake
 `decor.json` with `tools/bake_decor.py` after `bake_bergen.py`; it caches its
 Overpass answer in `tools/.cache/vagen.json`.
@@ -195,6 +199,23 @@ soft edge of its glyphs (a blur of 2.5 % of the type size, home.js) were set
 on 2026-12-21, when the shade under the name lightened and the water began to
 show: at the old 32 % with hard edges a reviewer read its columns as broken
 type, a barcode.
+
+**Roofs.** OpenStreetMap gives outlines and the laser a height, but the scan's
+6.25 m grid cannot show a roof's shape. `roofOf` in scene.js chooses one from
+the outline: a nearly rectangular one (82 % of its smallest rectangle) under
+900 m2 and over 4 m tall gets a gable, or one in four a hip, 30 to 42 degrees
+over the short side, the ridge at the measured height and the eaves below it.
+One small house in eight and half the larger ones stay flat. Before
+2026-12-21 every roof was flat and reviewers saw a city of boxes. The same
+grid is why an outline under one cell (40 m2), or a sliver, is held to three
+storeys or three times its width: it took the height of a tree or a neighbour
+in its cell, and a 25 m2 bath house at Nordnes stood 14 m tall in the water.
+Pitched roofs are slate, red tile or grey (BUILD_FS); a wall's foot darkens
+and on a quay it is stone. The air is three times as thick as it was
+(`hazeK`), about 100 km of sight on a dry day: before, a town two kilometres
+off stood as hard as one close by. The colophon counts the roofs, the held
+heights and the windows; recount them (the scene's own code, run on
+buildings.bin) after a change here.
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

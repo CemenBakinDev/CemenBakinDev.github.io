@@ -78,10 +78,12 @@ float fbm(vec2 p) {
 /* How much thicker than the cleanest air the haze is, for the aerial
    perspective of land, water and lights alike. A dry clear day sees a
    hundred kilometres; air near saturation cuts that to tens. Rain has its
-   own place and its own veil (rained). */
+   own place and its own veil (rained). Until 2026-12-21 the dry day saw 250
+   km and the town two kilometres off stood as hard as one close by, a model
+   on a table; three times as thick gave the hills their layers. */
 float hazeK() {
   float hum = clamp(uWx2.w, 0.0, 1.0);
-  return 1.0 + hum * 2.5 + pow(hum, 8.0) * 14.0 + uWx.z * 12.0;
+  return 3.0 * (1.0 + hum * 2.5) + pow(hum, 8.0) * 14.0 + uWx.z * 12.0;
 }
 
 /* Rain where the radar has it (rain.js). It falls from the cloud deck, so a
@@ -1796,7 +1798,7 @@ void main() {
   bool roof = n.y > 0.5;
   /* Bergen's palette: white and cream timber, ochre, oxblood, grey stone,
      brick. Weighted toward white, as the city is. */
-  vec3 wall = h < 0.38 ? vec3(0.35, 0.34, 0.325)
+  vec3 wall = h < 0.38 ? vec3(0.56, 0.55, 0.52)
             : h < 0.52 ? vec3(0.50, 0.43, 0.32)
             : h < 0.62 ? vec3(0.50, 0.32, 0.12)
             : h < 0.72 ? vec3(0.32, 0.09, 0.07)
@@ -1806,8 +1808,12 @@ void main() {
   /* Painted timber weathers: at full strength the colours read as a model
      of a city rather than the city, so they are taken most of the way to
      grey. */
-  wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))), wall, 0.26);
+  wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))), wall, 0.42);
   vec3 alb = roof ? mix(vec3(0.05, 0.05, 0.055), vec3(0.18, 0.07, 0.05), step(0.7, h2)) : wall;
+  /* A pitched roof (scene.js: roofOf) is slate or black-painted steel, red
+     tile, or grey. */
+  if (roof && n.y < 0.98)
+    alb = h2 < 0.5 ? vec3(0.075, 0.075, 0.08) : h2 < 0.78 ? vec3(0.2, 0.088, 0.06) : vec3(0.15, 0.15, 0.155);
 
   float dist = length(vPos - uCam);
   float emit = 0.0;
@@ -1838,6 +1844,14 @@ void main() {
     alb = mix(alb, vec3(0.03, 0.035, 0.04), win * mix(pane, 0.85, uNight));
     /* Weather on the walls: faint streaks down them. */
     alb *= mix(0.9 + 0.2 * vnoise(vec2(vUV.x * 0.8, id * 37.0)), 1.0, far);
+    /* Where a block meets the ground it darkens: plinth stone, the street's
+       shade, grime splashed up. On a quay its foot is the quay's stone, so
+       no pale wall stands straight in the water. Heights here are above the
+       sea, the earth's curve (BUILD_VS) undone. */
+    alb *= mix(0.6, 1.0, smoothstep(-0.5, 3.5, vUV.y));
+    vec2 dc = vPos.xz - uCam.xz;
+    float y0 = vPos.y + dot(dc, dc) / (2.0 * 6371e3 / 0.87);
+    alb = mix(vec3(0.065, 0.066, 0.064), alb, smoothstep(1.4, 2.4, y0));
     /* Far off, the window points carry the light (see WIN_VS). */
     emit = win * on * (1.0 - smoothstep(0.25, 0.5, fw));
   } else {

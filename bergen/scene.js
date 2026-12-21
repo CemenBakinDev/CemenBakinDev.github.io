@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=36";
-import * as W from "./weather.js?v=36";
-import * as C from "./calendar.js?v=36";
-import * as FB from "./floibanen.js?v=36";
-import * as O from "./ocean.js?v=36";
-import * as RN from "./rain.js?v=36";
-import { Renderer, FW_MAX } from "./renderer.js?v=36";
+import * as A from "./astro.js?v=37";
+import * as W from "./weather.js?v=37";
+import * as C from "./calendar.js?v=37";
+import * as FB from "./floibanen.js?v=37";
+import * as O from "./ocean.js?v=37";
+import * as RN from "./rain.js?v=37";
+import { Renderer, FW_MAX } from "./renderer.js?v=37";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -109,7 +109,8 @@ async function buildingMesh(buf, cam) {
     if (performance.now() - t0 > 30) { await breathe(); t0 = performance.now(); }
     const n = dv.getUint8(o);
     let x = dv.getInt16(o + 1, true), z = dv.getInt16(o + 3, true);
-    const foot = dv.getInt16(o + 5, true) / 4, height = dv.getUint16(o + 7, true) / 4;
+    const foot = dv.getInt16(o + 5, true) / 4;
+    let height = dv.getUint16(o + 7, true) / 4;
     o += 9;
     const ring = [[x, z]];
     for (let i = 1; i < n; i++) {
@@ -123,10 +124,19 @@ async function buildingMesh(buf, cam) {
       area += x0 * z1 - x1 * z0;
     }
     if (area < 0) ring.reverse();
+    /* The laser grid is 6.25 m, so an outline smaller than a cell, or a
+       sliver, takes the height of whatever else is in its cell: a tree, a
+       neighbour's roof. The stub that stood in the water off Nordnes was a
+       25 m2 bath house given the park's trees, 14 m (2026-12-21). A sliver
+       is kept to three times its width, a one-cell outline to three storeys. */
+    let span = 0;
+    for (const [ax, az] of ring) for (const [bx, bz] of ring) span = Math.max(span, Math.hypot(ax - bx, az - bz));
+    height = Math.min(height, Math.max(4, 3 * Math.abs(area) / 2 / Math.max(span, 1)), Math.abs(area) < 80 ? 9 : 1e9);
     const top = foot + height, bottom = foot - 4;
     let sx = 0, sz = 0;
     for (const [rx, rz] of ring) { sx += rx; sz += rz; }
     sites.push(sx / n, sz / n, top);
+    const rf = roofOf(ring, area / 2, height, id), wallH = rf ? height - rf.rise : height, eave = foot + wallH;
     let along = 0;
     for (let i = 0; i < n; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
@@ -135,14 +145,31 @@ async function buildingMesh(buf, cam) {
       const b = verts.length / 9;
       verts.push(x0, bottom, z0, nx, 0, nz, along, -4, id,
                  x1, bottom, z1, nx, 0, nz, along + len, -4, id,
-                 x1, top, z1, nx, 0, nz, along + len, height, id,
-                 x0, top, z0, nx, 0, nz, along, height, id);
+                 x1, eave, z1, nx, 0, nz, along + len, wallH, id,
+                 x0, eave, z0, nx, 0, nz, along, wallH, id);
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      if (rf) {
+        /* The roof face over this wall: from the eaves up to the stretch of
+           ridge the wall's two ends rise to. Where both rise to one point it
+           is a triangle: a hip, or (upright) a gable end. */
+        const [a0, c0] = rf.ridge(x0, z0), [a1, c1] = rf.ridge(x1, z1);
+        const fx = (a0 + a1) / 2 - x0, fz = (c0 + c1) / 2 - z0, fy = rf.rise;
+        let ux = -dz * fy, uy = dz * fx - dx * fz, uz = dx * fy;
+        if (uy < -1e-4 || (Math.abs(uy) < 1e-4 && ux * nx + uz * nz < 0)) { ux = -ux; uy = -uy; uz = -uz; }
+        const ul = Math.hypot(ux, uy, uz) || 1;
+        const t = (ax, az) => along + Math.max(0, Math.min(len, ((ax - x0) * dx + (az - z0) * dz) / len));
+        const r = verts.length / 9;
+        verts.push(x0, eave, z0, ux / ul, uy / ul, uz / ul, along, wallH, id,
+                   x1, eave, z1, ux / ul, uy / ul, uz / ul, along + len, wallH, id,
+                   a1, top, c1, ux / ul, uy / ul, uz / ul, t(a1, c1), height, id,
+                   a0, top, c0, ux / ul, uy / ul, uz / ul, t(a0, c0), height, id);
+        idx.push(r, r + 1, r + 2, r, r + 2, r + 3);
+      }
       /* One point per window, on the same 2.7 m by 3 m grid the wall shader
          draws, so near and far agree on where the windows are. */
       /* A wall the camera can never see from its spot needs no windows. */
       const facing = nx * (cam.x - (x0 + x1) / 2) + nz * (cam.z - (z0 + z1) / 2);
-      const per = facing > 0 ? Math.floor(len / 2.7) : 0, floors = Math.floor((height - 0.6) / 3);
+      const per = facing > 0 ? Math.floor(len / 2.7) : 0, floors = Math.floor((wallH - 0.6) / 3);
       for (let k = 0; k < floors; k++)
         for (let j = 0; j < per; j++) {
           const u = (j + 0.5) * 2.7 / len;
@@ -151,12 +178,54 @@ async function buildingMesh(buf, cam) {
         }
       along += len;
     }
+    if (rf) continue;
     const b = verts.length / 9;
     for (const [rx, rz] of ring) verts.push(rx, top, rz, 0, 1, 0, 0, height, id);
     for (const t of earclip(ring)) idx.push(b + t);
   }
   return { verts: new Float32Array(verts), idx: new Uint32Array(idx), count: id, windows: new Float32Array(wins),
            sites: new Float32Array(sites) };
+}
+
+/* Most of Bergen's houses, and its older blocks, have pitched roofs, and a
+   city of flat lids read as a city of boxes (2026-12-21). The laser grid
+   (6.25 m) is too coarse to tell a roof's shape, so it is chosen from the
+   outline: one that nearly fills its smallest rectangle, under 900 m2 and
+   over 4 m tall, gets a gable or, one in four, a hip, at 30 to 42 degrees
+   across the short side. The ridge keeps the height the scan measured and
+   the eaves come down to meet it. Large, ragged or low ones stay flat, as
+   do one small house in eight and half the larger ones. Returns null for a
+   flat roof, or the rise and where a point on the eaves meets the ridge. */
+function roofOf(ring, area, height, id) {
+  area = Math.abs(area);
+  if (area > 900 || height < 4 || C.hash(id, 41) < (area < 400 ? 0.12 : 0.5)) return null;
+  let best = null;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 1e-6) continue;
+    const ax = (x1 - x0) / len, az = (z1 - z0) / len;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, z] of ring) {
+      const u = x * ax + z * az, v = z * ax - x * az;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const a = (u1 - u0) * (v1 - v0);
+    if (!best || a < best.a) best = { a, ax, az, u0, u1, v0, v1 };
+  }
+  if (!best || area / best.a < 0.82) return null;
+  const { ax, az, u0, u1, v0, v1 } = best, um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+  /* The centre back in the plane, and the long axis as the ridge's. */
+  const cx = um * ax - vm * az, cz = um * az + vm * ax;
+  const long = u1 - u0 >= v1 - v0, rx = long ? ax : -az, rz = long ? az : ax;
+  const hl = (long ? u1 - u0 : v1 - v0) / 2, hw = (long ? v1 - v0 : u1 - u0) / 2;
+  const rise = Math.min(hw * Math.tan((30 + 12 * C.hash(id, 43)) * D2R), height - 2.8, height * 0.45);
+  if (rise < 1) return null;
+  const lim = C.hash(id, 47) < 0.25 ? Math.max(0, hl - hw) : hl;
+  return { rise, ridge: (x, z) => {
+    const u = Math.max(-lim, Math.min(lim, (x - cx) * rx + (z - cz) * rz));
+    return [cx + rx * u, cz + rz * u];
+  } };
 }
 
 /* The surface height at grid point (x, z), bilinear. */
@@ -209,8 +278,11 @@ function streetLamps(data) {
 
 /* December's lights, as points: position, colour, phase, flux, twinkle.
    Flux is in lit windows (see GLOW in shaders.js). A real bulb on a string
-   is a fraction of one; these are brighter than life, about half a window
-   each, so that from two kilometres a string reads as a thread of light. */
+   is a fraction of one; these are brighter than life, so that from two
+   kilometres a string reads as a thread of light. Not too much brighter:
+   Bryggen's gables at half a window a bulb added up to two thousand windows
+   in a few pixels, and bloomed into a white blob (2026-12-21); a quarter of
+   that keeps the outlines and loses the blob. */
 function christmasLights(data, decor) {
   const out = [];
   const warm = [1.0, 0.74, 0.46], gold = [1.0, 0.6, 0.26];
@@ -231,10 +303,10 @@ function christmasLights(data, decor) {
     const eave = foot + (top - foot) * 0.6;
     const A0 = [x0 + nx, eave, z0 + nz], A1 = [x1 + nx, eave, z1 + nz];
     const peak = [(x0 + x1) / 2 + nx, top - 0.3, (z0 + z1) / 2 + nz];
-    line(A0, peak, 0.5, warm, 0.6, 0.15);
-    line(peak, A1, 0.5, warm, 0.6, 0.15);
-    line([x0 + nx, foot + 2.6, z0 + nz], A0, 0.5, warm, 0.6, 0.15);
-    line([x1 + nx, foot + 2.6, z1 + nz], A1, 0.5, warm, 0.6, 0.15);
+    line(A0, peak, 0.5, warm, 0.15, 0.15);
+    line(peak, A1, 0.5, warm, 0.15, 0.15);
+    line([x0 + nx, foot + 2.6, z0 + nz], A0, 0.5, warm, 0.15, 0.15);
+    line([x1 + nx, foot + 2.6, z1 + nz], A1, 0.5, warm, 0.15, 0.15);
   }
   /* The quay: a garland on posts every 14 m, sagging between them. From
   the boat its bulbs are closer together than a pixel, so whatever their
@@ -248,18 +320,22 @@ function christmasLights(data, decor) {
       const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
       const s = (run + L * t) % 14 / 14;
       const ground = Math.max(1.2, heightAt(data, x, z));
-      put(x, ground + 4.2 - 1.1 * Math.sin(Math.PI * s), z, rnd() < 0.2 ? gold : warm, 0.45, 0.5);
+      put(x, ground + 4.2 - 1.1 * Math.sin(Math.PI * s), z, rnd() < 0.2 ? gold : warm, 0.3, 0.5);
     }
     run += L;
   }
-  /* Torgallmenningen's tree: a spiral of lights up a cone, a star on top. */
+  /* Torgallmenningen's tree: a spiral of lights up a cone, a star on top.
+     From the boat the whole tree is a pixel or two, so its lights add up:
+     at half a window each it was 268 windows in one spot, and it bloomed
+     into a white blob mid-city (2026-12-21). Now about 65: the brightest
+     point in town, and still a point. */
   const [tx, tz, th] = decor.tree;
   const base = heightAt(data, tx, tz);
   for (let i = 0; i < 520; i++) {
     const t = i / 520, a = t * Math.PI * 2 * 11, r = (1 - t) * 4.6 + 0.25;
-    put(tx + r * Math.cos(a), base + 1.2 + t * (th - 2.2), tz + r * Math.sin(a), rnd() < 0.15 ? gold : warm, 0.5, 0.35);
+    put(tx + r * Math.cos(a), base + 1.2 + t * (th - 2.2), tz + r * Math.sin(a), rnd() < 0.15 ? gold : warm, 0.12, 0.35);
   }
-  put(tx, base + th, tz, [1.0, 0.86, 0.6], 8.0, 0.1);
+  put(tx, base + th, tz, [1.0, 0.86, 0.6], 2.5, 0.1);
   return new Float32Array(out);
 }
 
