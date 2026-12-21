@@ -1170,6 +1170,7 @@ uniform sampler2D uShadow;
 uniform sampler2D uL;
 uniform sampler2D uC;
 uniform float uMirror;
+uniform float uSeason;     /* 0 winter, 1 summer (scene.js: seasonAt) */
 uniform float uSnowLine;
 uniform float uDebug;
 
@@ -1197,14 +1198,27 @@ void main() {
   float wood = smoothstep(2.0, 7.0, can) * (1.0 - urban);
   float built = smoothstep(2.0, 6.0, can) * urban;
   /* December: the spruce is near black-green, the birch and oak bare and
-     grey-brown, the open hill dead grass and heather, the tops bare rock. */
+     grey-brown, the open hill dead grass and heather, the tops bare rock.
+     In summer (uSeason) the birch and oak are in leaf and the grass is
+     green; the heather and the spruce change little. Until 2026-12-21 the
+     December palette stood all year, and an August noon showed a dry,
+     sand-coloured city. */
   vec3 spruce = mix(vec3(0.016, 0.026, 0.019), vec3(0.028, 0.038, 0.026), n2);
   vec3 bare   = mix(vec3(0.045, 0.040, 0.034), vec3(0.062, 0.054, 0.045), n2);
-  vec3 forest = mix(spruce, bare, smoothstep(0.55, 0.78, n1) * smoothstep(250.0, 60.0, vH));
-  vec3 grass  = mix(vec3(0.075, 0.07, 0.045), vec3(0.11, 0.095, 0.06), n2);
-  vec3 heath  = mix(vec3(0.085, 0.072, 0.055), vec3(0.12, 0.10, 0.075), n2);
+  vec3 leaf   = mix(vec3(0.026, 0.038, 0.019), vec3(0.04, 0.054, 0.028), n2);
+  vec3 forest = mix(spruce, mix(bare, leaf, uSeason), smoothstep(0.55, 0.78, n1) * smoothstep(250.0, 60.0, vH));
+  vec3 grass  = mix(mix(vec3(0.075, 0.07, 0.045), vec3(0.11, 0.095, 0.06), n2),
+                    mix(vec3(0.05, 0.062, 0.034), vec3(0.072, 0.084, 0.048), n2), uSeason);
+  vec3 heath  = mix(mix(vec3(0.085, 0.072, 0.055), vec3(0.12, 0.10, 0.075), n2),
+                    mix(vec3(0.074, 0.072, 0.05), vec3(0.104, 0.098, 0.068), n2), uSeason);
   vec3 rock   = mix(vec3(0.13, 0.13, 0.125), vec3(0.19, 0.185, 0.175), n2);
-  vec3 town   = mix(vec3(0.08, 0.075, 0.072), vec3(0.16, 0.13, 0.11), hash12(floor(vPos.xz / 9.0)));
+  /* The town's ground: lots of 9 m, paved (asphalt, setts, the quays'
+     stone) or gardens, which follow the season. Paved was a warm beige,
+     which read as sand along every quay. */
+  float lot = hash12(floor(vPos.xz / 9.0));
+  vec3 paved  = mix(vec3(0.075, 0.074, 0.072), vec3(0.12, 0.115, 0.108), hash12(floor(vPos.xz / 9.0) + 17.0));
+  vec3 garden = mix(bare * 1.4, leaf * 1.25, uSeason);
+  vec3 town   = mix(paved, garden, step(0.58, lot) * smoothstep(2.0, 12.0, vH));
   vec3 alb = mix(grass, heath, smoothstep(150.0, 320.0, vH + n1 * 60.0));
   alb = mix(alb, rock, smoothstep(0.42, 0.7, slope + n1 * 0.25) * smoothstep(60.0, 200.0, vH));
   alb = mix(alb, rock * 0.9, smoothstep(480.0, 600.0, vH + n1 * 80.0) * 0.6);
@@ -1798,17 +1812,32 @@ void main() {
   float dist = length(vPos - uCam);
   float emit = 0.0;
   if (!roof) {
-    /* Windows. Their pattern fades to its average where a window would be
-       smaller than a pixel. */
-    vec2 cell = vec2(vUV.x / 2.7, (vUV.y - 0.6) / 3.0);
+    /* Windows. Every block had the same 2.7 m by 3 m grid, and the city read
+       as a model of one; now each has its own storey and pitch, and one of
+       three kinds: punched windows, ribbons along each storey (the newer
+       blocks), or few (sheds and warehouses). Their pattern fades to its
+       average where a window would be smaller than a pixel. */
+    float h3 = hash12(vec2(id, 5.3)), h4 = hash12(vec2(id, 7.9)), kind = hash12(vec2(id, 11.3));
+    vec2 size = vec2(2.1 + 1.6 * h4, 2.8 + 0.7 * h3);
+    vec2 cell = vec2(vUV.x / size.x, (vUV.y - 0.6) / size.y);
     vec2 f = fract(cell);
-    float win = step(0.28, f.x) * step(f.x, 0.72) * step(0.3, f.y) * step(f.y, 0.78) * step(0.0, cell.y);
-    float fw = max(fwidth(cell.x), fwidth(cell.y));
-    win = mix(win, 0.2, smoothstep(0.25, 0.9, fw));
+    float wx = kind < 0.62 ? mix(0.2, 0.34, h3) : kind < 0.82 ? 0.04 : 0.3;
+    float few = kind < 0.82 ? 1.0 : 0.45;
+    /* A shop along the street under a share of them: one tall pane a bay. */
+    bool shop = h2 > 0.55;
+    float win = step(wx, f.x) * step(f.x, 1.0 - wx) * step(0.3, f.y) * step(f.y, 0.78) * step(shop ? 1.0 : 0.0, cell.y);
+    if (kind >= 0.82) win *= step(0.55, hash12(floor(cell) + id * 3.1));
+    if (shop) win = max(win, step(0.5, vUV.y) * step(vUV.y, 3.3) * step(0.12, fract(vUV.x / 4.6)) * step(fract(vUV.x / 4.6), 0.88));
+    float fw = max(fwidth(cell.x), fwidth(cell.y)), far = smoothstep(0.25, 0.9, fw);
+    win = mix(win, (1.0 - 2.0 * wx) * 0.48 * few, far);
     float on = step(hash12(floor(cell) + id * 1.37), uLit);
     /* By day a window gives back the sky and reads only a little darker
-       than the wall; black panes made every block a grid of dots. */
-    alb = mix(alb, vec3(0.03, 0.035, 0.04), win * mix(0.45, 0.85, uNight));
+       than the wall; black panes made every block a grid of dots. Not every
+       pane alike: a curtain, a blind, a reflection. */
+    float pane = mix(mix(0.28, 0.62, hash12(floor(cell) + id * 5.7)), 0.45, far);
+    alb = mix(alb, vec3(0.03, 0.035, 0.04), win * mix(pane, 0.85, uNight));
+    /* Weather on the walls: faint streaks down them. */
+    alb *= mix(0.9 + 0.2 * vnoise(vec2(vUV.x * 0.8, id * 37.0)), 1.0, far);
     /* Far off, the window points carry the light (see WIN_VS). */
     emit = win * on * (1.0 - smoothstep(0.25, 0.5, fw));
   } else {

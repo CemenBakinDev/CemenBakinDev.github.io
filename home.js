@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=35";
+import { context } from "./bergen/gl.js?v=36";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -353,10 +353,27 @@ function setInk(sun, wet, broken) {
    brightest moment of the year needs, the sun's path on the water right
    behind the name in May, so on every other day the water went nearly black.
    The live scene now lays its own, as dark as the frame behind each line of
-   type asks (renderer.js: drawShade): large type at 3:1 against white and
-   small type at 4.5:1, each with a little margin. This says where the lines
-   are on the canvas and which each is; first.css hides its own scrim once
-   the scene is live. */
+   type asks (renderer.js: drawShade): large type at 3:1 and small type at
+   4.5:1, each with a little margin, against the type's own colour. This says
+   where the lines are on the canvas and how bright the picture may be behind
+   each; first.css hides its own scrim once the scene is live. */
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/* The brightest grey (sRGB, 0 to 1) a line in this colour can stand on at
+   this contrast. The line over the scene's foot is white at 82 %, so the
+   grey shows through it and takes some of its contrast. */
+function brightestUnder(color, ratio) {
+  const m = color.match(/[\d.]+/g) || ["255", "255", "255"], a = m[3] === undefined ? 1 : +m[3];
+  if (a < 0.05) return 1;
+  const c = m.slice(0, 3).map((v) => +v / 255);
+  const ok = (v) => {
+    const t = c.map((x) => a * x + (1 - a) * v);
+    return (0.2126 * lin(t[0]) + 0.7152 * lin(t[1]) + 0.0722 * lin(t[2]) + 0.05) / (lin(v) + 0.05) >= ratio;
+  };
+  if (!ok(0)) return 0;
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 14; k++) { const v = (lo + hi) / 2; if (ok(v)) lo = v; else hi = v; }
+  return lo;
+}
 function shadeBoxes() {
   const cv = canvas.getBoundingClientRect(), out = [];
   if (!cv.width || !cv.height) return out;
@@ -368,11 +385,12 @@ function shadeBoxes() {
     const b = r.getBoundingClientRect();
     if (!b.width) continue;
     const cs = getComputedStyle(el), px = parseFloat(cs.fontSize);
-    const large = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 600);
+    /* WCAG's large text: 24 px, or 18.66 px in bold (700). */
+    const large = px >= 23.99 || (px >= 18.66 && +cs.fontWeight >= 700);
     out.push({
       x0: (b.left - cv.left) / cv.width, x1: (b.right - cv.left) / cv.width,
       y0: (cv.bottom - b.bottom) / cv.height, y1: (cv.bottom - b.top) / cv.height,
-      ratio: large ? 3.3 : 4.9,
+      top: brightestUnder(cs.color, large ? 3.3 : 4.9),
     });
   }
   return out;
@@ -381,7 +399,7 @@ function shadeBoxes() {
 function shadeSync(api) {
   let last = "";
   return () => {
-    const b = shadeBoxes(), key = b.map((o) => [o.x0, o.y0, o.x1, o.y1, o.ratio].map((v) => v.toFixed(3)).join()).join(";");
+    const b = shadeBoxes(), key = b.map((o) => [o.x0, o.y0, o.x1, o.y1, o.top].map((v) => v.toFixed(3)).join()).join(";");
     if (key !== last) { last = key; api.setShade(b); }
   };
 }
@@ -539,13 +557,17 @@ function nameSheet(api) {
       return [m[0], r.getBoundingClientRect()];
     });
     if (!words.length) return;
-    const left = Math.min(...words.map(([, r]) => r.left)) - 2;
-    const right = Math.max(...words.map(([, r]) => r.right)) + 2;
-    const top = Math.min(...words.map(([, r]) => r.top));
+    /* Water is never a perfect mirror: the sheet's edges are softened a
+       little, so the columns the ripples make are light, not cut type. */
+    const soft = size * 0.025, pad = Math.ceil(soft * 2) + 2;
+    const left = Math.min(...words.map(([, r]) => r.left)) - pad;
+    const right = Math.max(...words.map(([, r]) => r.right)) + pad;
+    const top = Math.min(...words.map(([, r]) => r.top)) - pad;
     const base = Math.max(...words.map(([, r]) => r.top + asc));
     c.width = Math.ceil(right - left);
-    c.height = Math.ceil(base + size * 0.04 - top);
+    c.height = Math.ceil(base + size * 0.04 + pad - top);
     type();
+    g.filter = `blur(${soft.toFixed(1)}px)`;
     g.fillStyle = "#fff";
     for (const [w, r] of words) {
       g.save();
@@ -571,7 +593,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=35");
+    const { start } = await import("./bergen/scene.js?v=36");
     api = await start(canvas, {
       still: reduced,
       shade: shadeBoxes(),

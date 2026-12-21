@@ -304,11 +304,11 @@ h1 {
   text-wrap: balance;
 }
 .hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
-@media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 7.45); } }
+@media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 8.1); } }
 .affil {
   margin: 0 0 clamp(.4rem, 1.2vh, .75rem);
-  font-size: clamp(1.0625rem, 1.65vw, 1.5rem);
-  font-weight: 600; line-height: 1.25; letter-spacing: -.015em;
+  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+  font-weight: 400; line-height: 1.25; letter-spacing: -.01em;
   text-shadow: 0 0 1.6em rgb(0 0 0 / .42), 0 0 .5em rgb(0 0 0 / .22);
 }
 .affil a { color: inherit; }
@@ -464,6 +464,10 @@ h1 {
 }
 /* In full ink there: measured over skies, not over a flat ground. */
 .home .topbar:not(.is-scrolled, .menu-open) :is(.secnav a, .ghost) { opacity: 1; }
+/* Over the big name the bar carries the mark alone, so the name is not said
+   twice; it joins the mark when the bar turns solid, as the page scrolls. */
+.home .wordmark span { transition: opacity .24s var(--ease); }
+.home .topbar:not(.is-scrolled, .menu-open) .wordmark span { opacity: 0; }
 .home .topbar:not(.is-scrolled, .menu-open) .seg button { opacity: .92; }
 /* Over the scene the bar has no pane and no edge. Its type is light over a
    dark sky and dark over a bright one, each with a faint veil behind it that

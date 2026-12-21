@@ -190,7 +190,25 @@ depth writes on and outline the h1 in red (`-webkit-text-stroke`): the sheet's
 glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
 `wind_speed` in the browser (Playwright `page.route`); today's wind breaks it up
 too much to judge. With the waves (below) it is a mirror at 1 m/s,
-columns at 3, and gone by about 7.
+columns at 3, and gone by about 7. Its strength (`NAME_GAIN`, 22 %) and the
+soft edge of its glyphs (a blur of 2.5 % of the type size, home.js) were set
+on 2026-12-21, when the shade under the name lightened and the water began to
+show: at the old 32 % with hard edges a reviewer read its columns as broken
+type, a barcode.
+
+**The seasons.** The terrain's colours follow the calendar (`seasonAt` in
+scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from
+November to April, green from mid-May to the end of September, a month's turn
+at each end. Until 2026-12-21 December stood all year, and an August noon was a
+dry, sand-coloured city. The town's ground is lots of 9 m, grey paving or
+gardens that follow the season. The summer greens are muted on purpose: the
+first try was golf-course lime. After a change here, re-render the day still
+and the colophon's summer pictures (terrain, waves, midsummer).
+
+**The front page's bar** carries the mark alone while it lies over the big
+name, so the name is not said twice; the name joins the mark when the bar
+turns solid. The line over the name is regular weight and reaches 24 px on a
+laptop, which keeps it WCAG's large text and the shade under it light.
 
 **Valley fog.** MET's `fog_area_fraction` (`c.fog`, 0-1) drives a layer, not a
 global grey. `fogShape` (three octaves of value noise read with a smooth step
@@ -463,7 +481,8 @@ above 4.5:1 on every ground.
 stills' one, as dark as the brightest moment of the year needs, since a still
 cannot know what lies behind the type. The live scene lays its own
 (`renderer.js: drawShade`), measured from each frame: large type at 3:1 and
-small type at 4.5:1 against white, for 95 % of the points behind each line,
+small type at 4.5:1 against the type's own colour (the line at the foot is
+white at 82 %, and the picture shows through it), for 95 % of the points behind each line,
 with a little margin; the CSS one fades out as the live frame fades in. Until
 2026-12-21 there was only the CSS one, and the lower half of the fjord was
 near black on every day but the brightest. Its shape (0 to 53 % from the

@@ -15,10 +15,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=35";
-import { ATTRS } from "./gl.js?v=35";
-import * as O from "./ocean.js?v=35";
-import * as RN from "./rain.js?v=35";
+import * as S from "./shaders.js?v=36";
+import { ATTRS } from "./gl.js?v=36";
+import * as O from "./ocean.js?v=36";
+import * as RN from "./rain.js?v=36";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -799,8 +799,8 @@ export class Renderer {
   }
 
   /* The shade under the page's type. The page says where its lines of type
-     lie on the canvas (0 to 1, from the bottom left) and the contrast each
-     needs against white; the scrim under them is then as dark as the frame
+     lie on the canvas (0 to 1, from the bottom left) and the brightest grey
+     each can stand on (top, sRGB); the scrim under them is then as dark as the frame
      behind them asks, and no darker. It is decided here, on the graphics
      processor, because reading a frame back into the page waits for it:
      4 ms a time, and up to 50, on every browser tried (2026-12-21). Ten times
@@ -857,8 +857,7 @@ export class Renderer {
       this.shade.forEach((b, i) => {
         const cl = (v, m) => Math.max(0, Math.min(m, v));
         box.set([cl(Math.floor(b.x0 * T.w), T.w), cl(Math.floor(b.y0 * T.h), T.h), cl(Math.ceil(b.x1 * T.w), T.w), cl(Math.ceil(b.y1 * T.h), T.h)], i * 4);
-        const l = 1.05 / b.ratio - 0.05;
-        top[i] = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
+        top[i] = b.top;
       });
 
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -964,6 +963,7 @@ export class Renderer {
     gl.uniform1f(tp.u.uMirror, m);
     gl.uniform1f(tp.u.uFlat, 0);
     gl.uniform1f(tp.u.uSnowLine, f.snowLine);
+    gl.uniform1f(tp.u.uSeason, f.season || 0);
     gl.uniform1f(tp.u.uKeyMoon, f.keyMoon ? 1 : 0);
     gl.uniform1f(tp.u.uDebug, f.debug || 0);
     this.bind(tp, "uH", this.tHeight, 0);

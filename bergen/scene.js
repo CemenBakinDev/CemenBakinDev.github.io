@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=35";
-import * as W from "./weather.js?v=35";
-import * as C from "./calendar.js?v=35";
-import * as FB from "./floibanen.js?v=35";
-import * as O from "./ocean.js?v=35";
-import * as RN from "./rain.js?v=35";
-import { Renderer, FW_MAX } from "./renderer.js?v=35";
+import * as A from "./astro.js?v=36";
+import * as W from "./weather.js?v=36";
+import * as C from "./calendar.js?v=36";
+import * as FB from "./floibanen.js?v=36";
+import * as O from "./ocean.js?v=36";
+import * as RN from "./rain.js?v=36";
+import { Renderer, FW_MAX } from "./renderer.js?v=36";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -479,12 +479,26 @@ function litShare(ms) {
   return H[i] * (1 - f) + H[(i + 1) % 24] * f;
 }
 
+/* How green Bergen is, 0 to 1. The birch, the rowan and the grass come into
+   leaf over May and turn over October, and in between it is summer: from
+   the 10th of May to the 10th of June the green comes, from the 1st of
+   October to the 5th of November it goes. By the calendar, not the weather
+   of the year: a guess at a usual year. */
+function seasonAt(ms) {
+  const d = new Date(ms), y0 = Date.UTC(d.getUTCFullYear(), 0, 1), doy = (ms - y0) / 86400000;
+  const s = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return s(129, 160, doy) * (1 - s(273, 308, doy));
+}
+
 /* How bright the name's sheet is against the white type it stands behind.
    Full brightness made the reflection compete with the line under the name,
-   and at 45 % its ripples still did at night; this was chosen by eye at noon,
-   dusk and night on calm water. The small name of a phone is broken up more
-   by the same ripples, so nameAt gives it nearly twice as much. */
-const NAME_GAIN = 0.32;
+   and at 45 % its ripples still did at night; 32 % was chosen by eye at noon,
+   dusk and night on calm water, under a scrim that darkened the water too.
+   Since the shade under the name became only as dark as the type needs
+   (2026-12-21) the water shows, and the reflection with it: at 32 % its
+   columns read as broken type. The small name of a phone is broken up more
+   by the same ripples, so nameAt gives it half as much again. */
+const NAME_GAIN = 0.22;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -835,6 +849,7 @@ export async function start(canvas, opts = {}) {
       /* Snow lies above roughly where it would be falling as snow, and in
          Bergen almost never down by the water. A guess, and not claimed. */
       snowLine: Math.max(430, c.temperature / 0.0065 + 160),
+      season: seasonAt(ms),
       /* Adapted on the GPU (renderer.measure); this is a manual nudge. */
       exposure: opts.exposure || 1,
       exPrior: prior, exKey: key, exFence: fence, exRate: rate,
@@ -889,7 +904,7 @@ export async function start(canvas, opts = {}) {
     const want = state.nameHush ? 0 : 1, dt = Math.min(0.1, Math.max(0, tSec - (nm.t1 ?? tSec)));
     nm.t1 = tSec;
     nm.here = reduced || slow ? want : Math.min(1, Math.max(0, (nm.here ?? want) + Math.sign(want - (nm.here ?? want)) * dt * 3));
-    return { corners: nm.corners, gain: NAME_GAIN * (1 + 0.8 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
+    return { corners: nm.corners, gain: NAME_GAIN * (1 + 0.5 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
   }
 
   /* ------------------------------------------------------------- labels */
