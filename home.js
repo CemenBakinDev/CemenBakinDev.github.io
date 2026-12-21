@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=39";
+import { context } from "./bergen/gl.js?v=40";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -593,7 +593,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=39");
+    const { start } = await import("./bergen/scene.js?v=40");
     api = await start(canvas, {
       still: reduced,
       shade: shadeBoxes(),

@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=39">
-<link rel="stylesheet" href="first.css?v=39">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="fonts/fonts.css?v=40">
+<link rel="stylesheet" href="first.css?v=40">
+<link rel="stylesheet" href="styles.css?v=40">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -370,13 +370,13 @@
       <h3 lang="en">Sixty frames a second on a laptop without a graphics card</h3>
       <h3 lang="nb">Seksti bilder i sekundet på en bærbar uten skjermkort</h3>
       <div class="text">
-      <p lang="en">Measured on the built-in graphics of an ordinary laptop (Intel UHD Graphics, Alder Lake), rendering frames back to back and waiting for the GPU to finish each one. At 1440 × 900 a frame takes 12.9 ms by day and 13.7 ms at night, inside the 16.7 ms a 60 Hz screen allows. At 1920 × 1080 it is 17 to 18 ms, over it, so the page measures itself while it runs and lowers its resolution until the frame fits: on a 1920 × 1080 screen at 2× it starts at 1.5× and, in a headless Chromium on the same laptop, settled at 0.8× within ten seconds and drew 57 to 60 frames a second from then on. Frames that run late now and then do not show in an average but do on screen, so the page also counts the frames that miss the screen’s own beat, whatever its rate: more than three in two seconds and it steps down a little more and stays there for five minutes. With fog at night on the laptop that took late frames from 83 to 13 in 40 seconds, at 0.97×.</p>
+      <p lang="en">Measured on the built-in graphics of an ordinary laptop (Intel UHD Graphics, Alder Lake), rendering frames back to back and waiting for the GPU to finish each one. At 1440 × 900 a frame takes 12.9 ms by day and 13.7 ms at night, inside the 16.7 ms a 60 Hz screen allows. At 1920 × 1080 it is 17 to 18 ms, over it, so the page measures itself while it runs and lowers its resolution until the frame fits: on a 1920 × 1080 screen at 2× it starts at 1.5× and, in a headless Chromium on the same laptop, settled at 0.8× within ten seconds and drew 57 to 60 frames a second from then on. Frames that run late now and then do not show in an average but do on screen, so the page also counts the frames that miss the screen’s own beat, whatever its rate: more than three in two seconds and it steps down a little more and stays there for five minutes. With fog at night on the laptop that took late frames from 83 to 13 in 40 seconds, at 0.97×. Where the GPU can say how long its own work took (Chrome on a desktop can), a screen of ordinary density is drawn at up to twice its resolution for the browser to average down, so edges are not staircases, but only while the next step would still take under half the screen’s beat.</p>
       <p lang="nb">Målt på den innebygde grafikken i en vanlig bærbar (Intel UHD Graphics, Alder Lake), med bilder tegnet etter hverandre og venting på at grafikkprosessoren blir ferdig med hvert. I 1440 × 900 tar et bilde 12,9 ms om dagen og 13,7 ms om natta, innenfor de 16,7 ms en 60 Hz-skjerm gir.</p>
       <details>
         <summary><span lang="en">Details</span><span lang="nb">Detaljer</span></summary>
         <div>
       <p lang="en">The terrain mesh is also cut to the screen’s field of view: 390 000 triangles on a wide screen and 220 000 on a phone held upright, against 920 000 for a fan that covers every view.</p>
-      <p lang="nb">I 1920 × 1080 er det 17 til 18 ms, over grensen, så siden måler seg selv mens den går og senker oppløsningen til bildet får plass: på en 1920 × 1080-skjerm med 2× starter den på 1,5×, og i en Chromium uten vindu på den samme bærbare la den seg på 0,8× innen ti sekunder og tegnet 57 til 60 bilder i sekundet derfra. Bilder som kommer for sent av og til, syns ikke i et gjennomsnitt, men de syns på skjermen, så siden teller også bildene som bommer på skjermens egen takt, uansett frekvens: flere enn tre på to sekunder, og den går litt ned til og blir der i fem minutter. Med tåke om natta på den bærbare tok det sene bilder fra 83 til 13 på 40 sekunder, ved 0,97×. Terrengnettet er også skåret til skjermens synsfelt: 390 000 trekanter på en bred skjerm og 220 000 på en mobil holdt på høykant, mot 920 000 for en vifte som dekker alle synsvinkler.</p>
+      <p lang="nb">I 1920 × 1080 er det 17 til 18 ms, over grensen, så siden måler seg selv mens den går og senker oppløsningen til bildet får plass: på en 1920 × 1080-skjerm med 2× starter den på 1,5×, og i en Chromium uten vindu på den samme bærbare la den seg på 0,8× innen ti sekunder og tegnet 57 til 60 bilder i sekundet derfra. Bilder som kommer for sent av og til, syns ikke i et gjennomsnitt, men de syns på skjermen, så siden teller også bildene som bommer på skjermens egen takt, uansett frekvens: flere enn tre på to sekunder, og den går litt ned til og blir der i fem minutter. Med tåke om natta på den bærbare tok det sene bilder fra 83 til 13 på 40 sekunder, ved 0,97×. Der grafikkprosessoren kan si hvor lang tid dens eget arbeid tok (Chrome på en datamaskin kan det), tegnes en skjerm med vanlig tetthet i opptil dobbel oppløsning som nettleseren tar snittet av, så kantene ikke blir trapper, men bare så lenge neste steg fortsatt ville tatt under halvparten av skjermens takt. Terrengnettet er også skåret til skjermens synsfelt: 390 000 trekanter på en bred skjerm og 220 000 på en mobil holdt på høykant, mot 920 000 for en vifte som dekker alle synsvinkler.</p>
         </div>
       </details>
       </div>
@@ -556,7 +556,7 @@
   </div>
 </section>
 
-<script src="main.js?v=39" defer></script>
-<script type="module" src="kolofon.js?v=39"></script>
+<script src="main.js?v=40" defer></script>
+<script type="module" src="kolofon.js?v=40"></script>
 </body>
 </html>

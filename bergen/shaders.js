@@ -1421,9 +1421,13 @@ void main() {
      (q): a light breeze smears the reflection, cat's paws come and go
      across it, and by a moderate breeze it is gone. Far off a patch is a few
      pixels high, and a lull there held a sharp piece of a dark hill between
-     two ruled edges: the gusts even out with the distance. */
-  float gn = vnoiseS((vPos.xz - uGust) / 120.0);
-  float u = uSea.w * (0.45 + 1.1 * mix(gn, 0.5, 0.8 * smoothstep(400.0, 1600.0, dist)));
+     two ruled edges: the gusts even out with the distance. They did from
+     400 m, and between there and the shore the patches, a dozen pixels high,
+     lay on the water as light and dark smears, a bright one under a dusk
+     sky: two reviews running took them for seams (2026-12-21). Now from
+     150 m, wholly by 700, so the cat's paws are near, where they are big. */
+  float gn = mix(vnoiseS((vPos.xz - uGust) / 120.0), 0.5, smoothstep(150.0, 700.0, dist));
+  float u = uSea.w * (0.45 + 1.1 * gn);
   float gs = sqrt(u / max(uSea.w, 0.1));
   float qT = smoothstep(0.7, 2.0, u) * gs, q = smoothstep(2.5, 5.0, u) * gs;
 

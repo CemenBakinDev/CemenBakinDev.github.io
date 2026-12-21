@@ -319,7 +319,8 @@ and a 1-pixel pass (FOAM_CTL_FS) reads the share of the patch under visible
 foam from its top mipmap and moves the threshold until that share is Monahan
 and O'Muircheartaigh's whitecap cover for the wind; drawing it in the shader
 is a step held in the surface's alpha. Gusts (`uGust`, noise drifting
-downwind at 0.8 U) set where the short waves' shapes show (from 0.7 m/s), where
+downwind at 0.8 U; evened out from 150 m and wholly by 700 m, since further
+off a patch is a smear a dozen pixels high that reads as a seam) set where the short waves' shapes show (from 0.7 m/s), where
 their blur and the tail come in (2.5 to 5 m/s: a harbour's slicks keep light
 air glassy) and how much foam there is ((u/U)^3.41). What is drawn is less than
 that, on purpose: a texel of the patch is half a metre, so foam comes as round
@@ -441,6 +442,19 @@ seconds after the first frame are not judged: shaders compile on first draw
 and frames run 33-50 ms there, which dropped the resolution on load in 4 of 6
 runs before. Test it with `_lab.html` without `scale=`, sampling
 `__state.scale` every few seconds, with fog at night (`wx=...,0.7,...`).
+
+Above the screen's own density it goes only on the GPU's timer
+(`EXT_disjoint_timer_query_webgl2`, renderer.js `gpuMs`, the median of the
+last thirty frames at this size). A screen under 1.5 device pixels to the
+CSS pixel may be drawn at up to 2x, for the browser to average down, while a
+step up would still take under half the beat, and steps back the moment a
+frame takes over two thirds of it. Without a timer (Safari, Firefox) it stays
+at the screen's density. At 1x every edge was a staircase and a reviewer's
+first complaint; guessed from the frame rate it would climb until it
+stuttered. To test the logic on a slow machine, set `__api.renderer.gpuMs`
+in a 640 x 400 lab page to a function that returns 2 and sample the scale,
+then make it return 13: on 2026-12-21 it climbed from 1.00 to 1.59 in twelve
+seconds and stepped back to 1.00, not below.
 
 **Pages, not templates.** The shell (head, top bar, contact field) is repeated
 in each file rather than templated; a change to the bar has to be made in all

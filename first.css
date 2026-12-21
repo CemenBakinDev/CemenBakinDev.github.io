@@ -316,6 +316,11 @@ h1 {
   text-shadow: 0 0 1.6em rgb(0 0 0 / .42), 0 0 .5em rgb(0 0 0 / .22);
 }
 .affil a { color: inherit; }
+/* On a phone the name is under three times the line over it, which then
+   read as a second headline (two reviews, 2026-12-21): a size down, so the
+   name leads as it does on a wide screen. Smaller, it fit on one line wider
+   than the name: the place keeps its own line. */
+@media (max-width: 40rem) { .affil { font-size: .9375rem; } .affil .nw { display: block; } }
 .nw { display: inline-block; white-space: nowrap; }
 
 /* What you are looking at, said plainly, and the two things you can do. */
@@ -334,10 +339,12 @@ h1 {
 .readout { display: flex; gap: .5rem; align-items: baseline; }
 @media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
 /* On a phone the two lines are centred and rarely as long as each other: once
-   they are there the dot stands in the first, by its text, taking no room. */
+   they are there the dot stands in the first, by its text, and is centred
+   with it. Hung outside the text it took no room, and the line, dot and
+   all, sat visibly left of the one under it and of the buttons (2026-12-21). */
 @media (max-width: 40rem) {
   .readout:has(.rd-lead) .dot { display: none; }
-  .rd-lead::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 -16px; border-radius: 50%; background: var(--dot, var(--ink-2)); transform: translateY(-.05rem); }
+  .rd-lead::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 0; border-radius: 50%; background: var(--dot, var(--ink-2)); transform: translateY(-.05rem); }
 }
 .readout > span { text-wrap: balance; }
 /* The moment on its own line, then the conditions. They wrap only between

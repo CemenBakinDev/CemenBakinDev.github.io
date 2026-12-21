@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=39";
-import * as W from "./weather.js?v=39";
-import * as C from "./calendar.js?v=39";
-import * as FB from "./floibanen.js?v=39";
-import * as O from "./ocean.js?v=39";
-import * as RN from "./rain.js?v=39";
-import { Renderer, FW_MAX } from "./renderer.js?v=39";
+import * as A from "./astro.js?v=40";
+import * as W from "./weather.js?v=40";
+import * as C from "./calendar.js?v=40";
+import * as FB from "./floibanen.js?v=40";
+import * as O from "./ocean.js?v=40";
+import * as RN from "./rain.js?v=40";
+import { Renderer, FW_MAX } from "./renderer.js?v=40";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -1154,8 +1154,21 @@ export async function start(canvas, opts = {}) {
       if (frames >= 30 || (frames >= 4 && acc > 1500)) {
         const avg = (acc - worst) / (frames - 1); acc = 0; frames = 0; worst = 0;
         if (t - lastScaleChange > 1200) {
-          const cap = Math.min(window.devicePixelRatio || 1, 2);
-          if (avg > 50 && state.scale > 0.45) { state.scale = 0.45; lastScaleChange = t; }
+          /* Under one and a half device pixels to the CSS pixel every edge
+             is a stair and the far town's windows crawl. There the scene may
+             draw up to twice as many rows and columns, for the browser to
+             average down, as a high-density screen's does, but only on the
+             GPU's own timer: a step up only while it would still take under
+             half the beat, and a step back as soon as it takes over two
+             thirds. Guessed from the frame rate, it would climb until it
+             stuttered. */
+          const native = Math.min(window.devicePixelRatio || 1, 2), gpu = R.gpuMs();
+          const extra = native < 1.5 && gpu !== null;
+          const lim = extra && gpu * 1.13 < avg * 0.5 ? 2 : native;
+          if (extra && state.scale > native && gpu > avg * 0.67) {
+            state.scale = Math.max(native, state.scale * 0.92); lastScaleChange = t;
+          }
+          else if (avg > 50 && state.scale > 0.45) { state.scale = 0.45; lastScaleChange = t; }
           else if (avg > 50) {
             slow = true;
             setInterval(() => api.redraw(), 60000);
@@ -1170,9 +1183,9 @@ export async function start(canvas, opts = {}) {
             ceiling = state.scale; ceilingUntil = t + 300000;
             state.scale *= 0.92; lastScaleChange = t;
           }
-          else if (avg < 17.5 && state.scale < cap) {
-            const top = t < ceilingUntil ? ceiling * 0.97 : cap;
-            if (state.scale < top) { state.scale = Math.min(cap, top, state.scale * 1.06); lastScaleChange = t; }
+          else if (avg < 17.5 && state.scale < lim) {
+            const top = t < ceilingUntil ? ceiling * 0.97 : lim;
+            if (state.scale < top) { state.scale = Math.min(lim, top, state.scale * 1.06); lastScaleChange = t; }
           }
         }
         if (recent.length >= 120 || lastScaleChange === t) recent = [];

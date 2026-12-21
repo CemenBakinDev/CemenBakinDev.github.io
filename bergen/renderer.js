@@ -15,10 +15,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=39";
-import { ATTRS } from "./gl.js?v=39";
-import * as O from "./ocean.js?v=39";
-import * as RN from "./rain.js?v=39";
+import * as S from "./shaders.js?v=40";
+import { ATTRS } from "./gl.js?v=40";
+import * as O from "./ocean.js?v=40";
+import * as RN from "./rain.js?v=40";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -36,7 +36,13 @@ export class Renderer {
     if (!gl) throw new Error("no webgl2");
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("no float render targets");
     this.floatLinear = !!gl.getExtension("OES_texture_float_linear");
+    /* The GPU's own time for a frame, where the browser gives it (Chrome on
+       a desktop does): the scene goes above the screen's resolution on what
+       this says, never on a guess (scene.js: the scaler). Read a few frames
+       late, never waited for. */
     this.timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+    this.timing = [];
+    this.gpuTimes = [];
     this.gl = gl;
     this.canvas = canvas;
     this.data = data;
@@ -615,6 +621,7 @@ export class Renderer {
   resize(w, h) {
     if (this.size[0] === w && this.size[1] === h) return;
     this.size = [w, h];
+    this.gpuTimes = [];
     this.free(this.scene);
     (this.streak || []).forEach((t) => this.free(t));
     (this.bloom || []).forEach((b) => this.free(b));
@@ -681,8 +688,32 @@ export class Renderer {
     gl.depthFunc(gl.LEQUAL);
   }
 
+  /* Milliseconds of GPU time a frame, the median of the last thirty at this
+     size; null where there is no timer or not enough frames yet. */
+  gpuMs() {
+    if (this.gpuTimes.length < 20) return null;
+    const s = this.gpuTimes.slice().sort((a, b) => a - b);
+    return s[s.length >> 1];
+  }
+
   render(f) {
     if (this.lost) return;
+    const gl = this.gl, T = this.timer;
+    let q = null;
+    if (T && this.timing.length < 4) { q = gl.createQuery(); gl.beginQuery(T.TIME_ELAPSED_EXT, q); }
+    this.drawFrame(f);
+    if (q) { gl.endQuery(T.TIME_ELAPSED_EXT); this.timing.push([q, this.gpuTimes]); }
+    while (this.timing.length && gl.getQueryParameter(this.timing[0][0], gl.QUERY_RESULT_AVAILABLE)) {
+      const [done, at] = this.timing.shift(), ns = gl.getQueryParameter(done, gl.QUERY_RESULT);
+      gl.deleteQuery(done);
+      /* A frame of the size before the last resize says nothing of this one. */
+      if (gl.getParameter(T.GPU_DISJOINT_EXT) || at !== this.gpuTimes) continue;
+      this.gpuTimes.push(ns / 1e6);
+      if (this.gpuTimes.length > 30) this.gpuTimes.shift();
+    }
+  }
+
+  drawFrame(f) {
     const gl = this.gl;
     const [w, h] = this.size;
 
