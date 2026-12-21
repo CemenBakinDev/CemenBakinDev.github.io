@@ -928,6 +928,7 @@ uniform vec4 uWx;          /* cloud, low, fog, rain mm/h */
 uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
 uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
 uniform float uNight;
+uniform float uHigh;       /* 0 below ten degrees of sun .. 1 from about thirty */
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -1057,7 +1058,8 @@ void main() {
      one murk. Under a thick deck by day the midtones are pulled apart a
      little, as a printer grades an overcast photograph; night is left alone. */
   float grade = 0.55 * smoothstep(0.45, 0.9, max(uWx.x, uWx.y)) * (1.0 - uNight);
-  c = mix(c, c * c * (3.0 - 2.0 * c), grade);
+  c = mix(c, c * c * (3.0 - 2.0 * c), max(grade, 0.3 * uHigh));
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * uHigh), 0.0);
   /* Vignette and grain, slight. */
   vec2 q = uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.35;
@@ -1153,8 +1155,8 @@ void main() {
      one flat tone and the city read as white boxes. Even through cloud the
      sky is brighter toward the sun, and a wall facing that way gets more. */
   if (!roof) col *= 1.0 + 0.2 * dot(normalize(n.xz + 1e-5), normalize(uSunDir.xz + vec2(1e-4, 0.0)));
-  vec3 lamp = mix(vec3(1.0, 0.68, 0.36), vec3(1.0, 0.85, 0.68), hash12(vec2(id, 1.3)));
-  col += lamp * emit * 3.6e-4 * uWinGain;
+  vec3 lamp = mix(vec3(1.0, 0.5, 0.18), vec3(1.0, 0.76, 0.48), hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 1.3));
+  col += lamp * emit * 3.6e-4 * uWinGain * mix(0.25, 2.0, pow(hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 2.71), 2.0));
   col = fogged(col, vPos);
   o = vec4(col, 1.0);
 }`;
@@ -1240,11 +1242,15 @@ void main() {
   float s0 = s;
   s *= grow;
   gl_PointSize = s;
+  /* No two rooms are lit alike: most are dim, a few are bright. Given the
+     same light they read as a grid of dots, not as a city. */
+  float room = mix(0.1, 3.0, pow(fract(seed * 7.3), 3.0));
   /* Close enough that the wall draws its own windows: hand over. */
   float hand = 1.0 - smoothstep(2.0, 4.0, wpx);
-  vI = on * hand * min(1.0, wpx * wpx / (s0 * s0) * 2.2) * 3.6e-4 * uWinGain * (0.6 + 0.8 * fract(seed * 7.3))
+  vI = on * hand * min(1.0, wpx * wpx / (s0 * s0) * 2.2) * 3.6e-4 * uWinGain * room
      * (fogT + 0.35 * (1.0 - fogT)) / (grow * grow);
-  vCol = mix(vec3(1.0, 0.66, 0.34), vec3(1.0, 0.86, 0.7), fract(seed * 3.1));
+  /* The dim ones are the warm ones: a lamp in a corner, not a ceiling. */
+  vCol = mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.74, 0.44), 0.3 * fract(seed * 3.1) + 0.7 * smoothstep(0.0, 2.0, room));
   if (on < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 

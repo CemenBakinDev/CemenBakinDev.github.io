@@ -4,7 +4,7 @@
    and day. Times are cut to the minute the same way on both sides, as in
    tools/check_astro.mjs. If MET does not answer, the box says so. */
 
-import * as A from "./bergen/astro.js?v=29";
+import * as A from "./bergen/astro.js?v=30";
 
 const LAT = 60.3913, LON = 5.3221;
 const box = document.querySelector("[data-livecheck]");
@@ -65,8 +65,16 @@ async function run() {
     tr.innerHTML = `<th><span lang="nb"></span><span lang="en"></span></th><td></td><td></td><td><span lang="nb"></span><span lang="en"></span></td>`;
     tr.querySelector("th [lang=nb]").textContent = NAMES[k][0];
     tr.querySelector("th [lang=en]").textContent = NAMES[k][1];
-    tr.children[1].textContent = a || "–";
-    tr.children[2].textContent = b || "–";
+    /* Norwegian writes 09.44, English 09:44. */
+    [a, b].forEach((t, i) => {
+      if (!t) { tr.children[i + 1].textContent = "–"; return; }
+      for (const lang of ["nb", "en"]) {
+        const span = document.createElement("span");
+        span.lang = lang;
+        span.textContent = lang === "nb" ? t.replace(":", ".") : t;
+        tr.children[i + 1].append(span);
+      }
+    });
     tr.querySelector("td:last-child [lang=nb]").textContent = diff[0];
     tr.querySelector("td:last-child [lang=en]").textContent = diff[1];
     rows.appendChild(tr);

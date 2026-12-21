@@ -1,19 +1,15 @@
 /* ==========================================================================
    Alexander Fomin, portfolio
 
-   Five rules this stylesheet keeps:
-   1. The page has no accent colour of its own. Every colour you see belongs
-      to the work: the screenshots, and the city at the top, whose colours are
-      the sky's. Emphasis is contrast, an underline, or a dot.
-   2. Dark is the ground the page was designed on; light is a proper
-      inversion of it, not an afterthought. The opening scene is the one
-      exception: it is a picture of the sky, so its type is always light.
-   3. Depth is spent on the evidence: the stage a screenshot sits on, and the
-      screenshot that follows the pointer down the index.
-   4. The serif is for names and numbers: the name, section titles, project
-      names, the figures, the address. Everything else is the grotesque.
-   5. Motion carries information or follows the pointer. It never hides
-      content: nothing starts invisible and waits for an animation.
+   Rules this stylesheet keeps (README, "The look", has all twelve):
+   1. One typeface. Rank comes from size and weight: 600 for what leads, 400
+      for what explains, never a second face, capitals or a tint.
+   2. The work is the hero: a project is its picture first, a name and one
+      sentence with it, and the detail behind a button.
+   3. One accent, and it always means "you can press this".
+   4. Grounds are neutral and alternate; space parts things, not rules.
+   5. Motion is short and answers something. Nothing waits for it: without
+      scroll timelines, or with reduced motion, everything is simply there.
 
    This file is the first screen: the tokens, the bar and the opening scene.
    styles.css has the rest. The front page carries a copy of this file
@@ -26,276 +22,106 @@
    under an explicit choice or a light OS. */
 
 :root {
-  --ground:   #0a0a0b;
-  --raise:    #141416;   /* the stage the evidence sits on */
-  /* The closing field: the mountains a faint fill under a hairline ridge,
-     the same in the light (where both are a step darker than the page). */
-  --field:    #121213;
-  --ridge:    #f5f5f61c;
-  --card:     #141416;   /* a card or panel: the stage in dark, white in light */
-  --card-line: transparent;   /* panels are told apart by their fill */
-  --shot-filter: brightness(.88);   /* a white page in a screenshot, on a dark page */
-  --card-shadow: none;
-  --ink:      #f5f5f6;
-  --ink-2:    #b0b0b6;
-  --ink-3:    #8e8e96;   /* 6.1:1 on --ground, 5.6:1 on --raise */
-  --line:     #f5f5f61f;
-  --line-2:   #f5f5f610;
-  --bar:      #0a0a0bf2;
-  --lift:     0 2px 8px #00000066, 0 28px 60px -24px #000000cc;
-  --sheen:    radial-gradient(120% 80% at 50% -10%, #ffffff12, transparent 60%);
+  --ground: #000;
+  --alt:    #161617;   /* every other band */
+  --card:   #1d1d1f;   /* a tile or panel, on either ground */
+  --card-2: #2a2a2d;   /* a control on a card */
+  --ink:    #f5f5f7;
+  --ink-2:  #a1a1a6;
+  --ink-3:  #98989d;
+  --line:   #424245;
+  --link:   #2997ff;
+  --fill:   #0071e3;   /* a button that leads, white on it 4.7:1 */
+  --fill-2: #0077ed;
+  --bar:    rgb(22 22 23 / .8);
+  --ridge:  #ffffff24;
+  --crest:  #3a3d45;   /* the top of the mountains a page ends under */
 
-  --serif: "Instrument Serif", "Instrument Serif Fallback", "Iowan Old Style", Palatino, Georgia, serif;
-  --sans:  "Schibsted Grotesk", "Schibsted Grotesk Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  --mono:  "IBM Plex Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --measure: 36rem;
-  --sheet:   64rem;
-  --gutter:  clamp(1.25rem, 5vw, 3.5rem);
-  --bar-h:   3.5rem;
-
-  /* Static film grain. It is a texture, not an animation — the hero has
-     depth without anything on it moving. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sheet:  84rem;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --bar-h:  3rem;
+  --round:  1.75rem;
+  --air: clamp(6rem, 11vw, 10rem);   /* between one section and the next */
+  --ease:   cubic-bezier(.4, 0, .6, 1);   /* a state changes */
+  --out:    cubic-bezier(0, 0, .2, 1);    /* something arrives */
 
   color-scheme: dark light;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --ground: #f7f7f8;
-    --raise:  #eaeaec;
-    --field:  var(--raise);
+    --ground: #fff;
+    --alt:    #f5f5f7;
+    --card:   #f5f5f7;
+    --card-2: #e8e8ed;
+    --ink:    #1d1d1f;
+    --ink-2:  #6e6e73;   /* 5.1:1 on white, 4.7:1 on --alt */
+    --ink-3:  #6e6e73;
+    --line:   #d2d2d7;
+    --link:   #06c;
+    --bar:    rgb(255 255 255 / .8);
     --ridge:  #0000001f;
-    --card:   #ffffff;
-    --card-line: transparent;
-    --shot-filter: none;
-    --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
-    --ink:    #0a0a0b;
-    --ink-2:  #4a4a50;
-    --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
-    --line:   #0a0a0b20;
-    --line-2: #0a0a0b0d;
-    --bar:    #f7f7f8f2;
-    --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
-    --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
+    --crest:  #ccd1da;
   }
 }
-
 :root[data-theme="light"] {
-  --ground: #f7f7f8;
-  --raise:  #eaeaec;
-  --field:  var(--raise);
+  --ground: #fff;
+  --alt:    #f5f5f7;
+  --card:   #f5f5f7;
+  --card-2: #e8e8ed;
+  --ink:    #1d1d1f;
+  --ink-2:  #6e6e73;   /* 5.1:1 on white, 4.7:1 on --alt */
+  --ink-3:  #6e6e73;
+  --line:   #d2d2d7;
+  --link:   #06c;
+  --bar:    rgb(255 255 255 / .8);
   --ridge:  #0000001f;
-  --card:   #ffffff;
-  --card-line: transparent;
-  --shot-filter: none;
-  --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
-  --ink:    #0a0a0b;
-  --ink-2:  #4a4a50;
-  --ink-3:  #66666d;   /* 5.3:1 on --ground, 4.7:1 on --raise */
-  --line:   #0a0a0b20;
-  --line-2: #0a0a0b0d;
-  --bar:    #f7f7f8f2;
-  --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
-  --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
+  --crest:  #ccd1da;
 }
 
 /* --- reset --------------------------------------------------------------- */
 
 *, *::before, *::after { box-sizing: border-box; }
-
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--bar-h) + 1.5rem);
+  scroll-padding-top: var(--bar-h);
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-
 body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font-family: var(--sans);
-  font-size: 1.0625rem;
-  line-height: 1.65;
-  font-feature-settings: "kern", "liga";
+  font: 400 1.0625rem/1.47 var(--sans);
+  letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;   /* the full-bleed stages measure against the viewport */
+  overflow-x: clip;
 }
-
 img { max-width: 100%; height: auto; display: block; }
+button { font: inherit; letter-spacing: inherit; }
 [hidden] { display: none !important; }
-/* No accent hue: a link is marked by the underline and by being full-ink. */
-a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: .22em; }
-a:hover { text-decoration-thickness: 2px; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .15em; }
 
-/* --- language switching --------------------------------------------------
-   Both languages ship in the markup; CSS reveals one. No JS needed to read
+/* Both languages ship in the markup; CSS reveals one. No JS needed to read
    the page, and view-source stays legible. */
-
 [data-lang="en"] [lang="nb"] { display: none; }
 [data-lang="nb"] [lang="en"] { display: none; }
 
-
-/* --- selection -----------------------------------------------------------
-   The page never defined this, so a drag got the browser's system highlight —
-   usually a saturated blue — laid over a near-black ground, and over the grain
-   layer, which composites with mix-blend-mode and dirties it further. On a
-   page with no accent colour that reads as a rendering fault rather than a
-   selection. Ink on paper, inverted, in both themes. */
-
-::selection {
-  background: var(--ink);
-  color: var(--ground);
-  text-shadow: none;
-}
-::-moz-selection {
-  background: var(--ink);
-  color: var(--ground);
-  text-shadow: none;
-}
-/* The grain sits above the text and blends; excluding it keeps a selection
-   crisp instead of tinting it. */
-.hero::after, .field::after { user-select: none; }
-
-/* --- focus & skip -------------------------------------------------------- */
-
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-  border-radius: 3px;
-}
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 6px; }
 
 .skip {
   position: fixed; top: 0; left: 0; z-index: 100;
   padding: .7rem 1.1rem;
-  background: var(--ink); color: var(--ground);
-  font: 500 .85rem/1 var(--sans);
-  text-decoration: none;
+  background: var(--fill); color: #fff;
+  font-size: .875rem;
   transform: translateY(-120%);
 }
 .skip:focus { transform: none; }
-
-/* --- the bar -------------------------------------------------------------
-   It starts invisible over the opening field and materialises once the hero
-   is behind you, so the first screen is only the name. */
-
-.topbar {
-  position: fixed; inset: 0 0 auto;
-  z-index: 50;
-  height: var(--bar-h);
-  background: transparent;
-  border-bottom: 1px solid transparent;
-  transition: background-color .35s ease, border-color .35s ease, backdrop-filter .35s ease;
-}
-.topbar.is-scrolled {
-  background: var(--bar);
-  border-bottom-color: var(--line);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-}
-@media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
-
-.bar {
-  max-width: var(--sheet);
-  height: 100%;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-  display: flex; align-items: center; gap: 1.25rem;
-}
-
-/* The bar carries the mark, not just the name. The glyph is the favicon's —
-   the same open C — inlined rather than linked so it takes currentColor and
-   follows the theme; as an <img> it would have stayed the favicon's fixed
-   near-black on a light bar. Set apart from the name by a hairline, which is
-   what makes the pair read as a logotype rather than as two words. */
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  font-weight: 600;
-  font-size: .95rem;
-  letter-spacing: -.015em;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-  margin-right: auto;
-}
-.wordmark .mark {
-  width: 1.65rem; height: 1.65rem;
-  flex: none;
-  padding-right: .5rem;
-  border-right: 1px solid var(--line);
-  overflow: visible;
-}
-@media (max-width: 26rem) {
-  .wordmark .mark { padding-right: .4rem; }
-  .wordmark { gap: .4rem; }
-}
-
-.secnav { display: flex; gap: clamp(.8rem, 2.2vw, 1.6rem); }
-.secnav a {
-  position: relative;
-  padding: .25rem 0;
-  font-size: .85rem;
-  font-weight: 500;
-  color: var(--ink-3);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color .2s ease;
-}
-.secnav a:hover { color: var(--ink); }
-/* the one moving mark: a hairline that grows under the section you are in */
-.secnav a::after {
-  content: "";
-  position: absolute; left: 0; right: 0; bottom: -.15rem;
-  height: 1.5px; border-radius: 1px;
-  background: currentColor;
-  transform: scaleX(0); transform-origin: left;
-  transition: transform .34s cubic-bezier(.22,.61,.36,1);
-}
-.secnav a[aria-current="true"],
-.secnav a[aria-current="page"] { color: var(--ink); }
-.secnav a[aria-current="true"]::after,
-.secnav a[aria-current="page"]::after { transform: scaleX(1); }
-@media (prefers-reduced-motion: reduce) { .secnav a::after { transition: none; } }
-
-/* Below the breakpoint the section links would crowd the switches out; the
-   wordmark still returns you to the top. */
-@media (max-width: 53.999rem) { .secnav { display: none; } }
-
-/* The switches are type and a glyph, not boxes: the language you are in at
-   full ink, the other one quiet, and the theme as a sun or a moon. */
-.controls {
-  display: flex; gap: .35rem; align-items: center;
-  margin-left: clamp(.75rem, 2.2vw, 1.75rem);
-}
-.controls button {
-  font: 500 .85rem/1 var(--sans);
-  color: var(--ink-3);
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color .15s, background-color .15s;
-}
-.controls button:hover { color: var(--ink); }
-.seg { display: flex; }
-.seg button { padding: .5rem .3rem; }
-/* Brand, links and languages share one baseline: centred boxes of three
-   sizes put them up to 1.7 px apart. */
-@media (min-width: 54rem) { .secnav > a { top: .12em; } .seg button { position: relative; top: .09em; } }
-.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-.ghost {
-  display: grid; place-items: center;
-  width: 2rem; height: 2rem;
-  padding: 0;
-  margin-right: -.47rem;   /* the icon's edge, not the round button's, on the column */
-}
-@media (hover: hover) { .ghost:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } }
-.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
 .vh {
   position: absolute !important;
   width: 1px; height: 1px;
@@ -303,8 +129,67 @@ a:hover { text-decoration-thickness: 2px; }
   white-space: nowrap;
 }
 
-/* The button names the theme it will switch *to*, not the one you are in.
-   Dark is the default ground, so it offers Light until told otherwise. */
+/* --- the bar -------------------------------------------------------------
+   Clear over the opening scene, a pane of glass once there is a page under
+   it: 80 % of the ground, the colours behind it blurred and lifted. */
+
+.topbar {
+  position: fixed; inset: 0 0 auto;
+  z-index: 50;
+  height: var(--bar-h);
+  transition: background-color .24s var(--ease);
+}
+.topbar.is-scrolled {
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.bar {
+  max-width: var(--sheet);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex; align-items: center;
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: .45rem;
+  margin-right: auto;
+  font-weight: 600; font-size: 1.0625rem; letter-spacing: -.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wordmark:hover { text-decoration: none; }
+.wordmark .mark { width: 1.15rem; height: 1.15rem; margin-left: -.18rem; flex: none; }
+.secnav { display: flex; gap: clamp(1.1rem, 2.4vw, 2rem); }
+.secnav a {
+  padding: .4rem 0;
+  font-size: .8125rem; letter-spacing: -.006em;
+  color: var(--ink); opacity: .84;
+  white-space: nowrap;
+  transition: opacity .24s var(--ease);
+}
+.secnav a:hover { opacity: 1; text-decoration: none; }
+/* Heavier without growing wider, so the bar stands still between pages. */
+.secnav a[aria-current] { opacity: 1; -webkit-text-stroke: .4px currentColor; }
+@media (max-width: 53.999rem) { .secnav { display: none; } }
+
+.controls { display: flex; gap: .3rem; align-items: center; margin-left: clamp(1rem, 2.4vw, 2rem); }
+.controls button {
+  font-size: .8125rem; line-height: 1;
+  color: var(--ink);
+  background: none; border: 0; border-radius: 999px;
+  cursor: pointer;
+  transition: opacity .24s var(--ease), background-color .24s var(--ease);
+}
+.seg { display: flex; }
+.seg button { padding: .4rem .3rem; line-height: 1.47; opacity: .72; }
+.seg button:hover { opacity: 1; }
+.seg button[aria-pressed="true"] { opacity: 1; font-weight: 600; }
+.ghost { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; margin-right: -.47rem; opacity: .8; }
+.ghost:hover { opacity: 1; }
+.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
+
+/* The button names the theme it will switch *to*, not the one you are in. */
 .to-dark { display: none; }
 .to-dark, .to-light { line-height: 0; }
 :root[data-theme="light"] .to-dark  { display: inline; }
@@ -313,36 +198,35 @@ a:hover { text-decoration-thickness: 2px; }
   :root:not([data-theme="dark"]) .to-dark  { display: inline; }
   :root:not([data-theme="dark"]) .to-light { display: none; }
 }
+.menu-btn, .secnav .sheet-lang { display: none !important; }
+@media (max-width: 53.999rem) {
+  .menu-btn { display: inline-grid !important; }
+  .controls > .seg { display: none; }
+  .controls #theme { margin-right: 0; }
+  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+}
 
 /* --- the opening: Bergen, now --------------------------------------------
    A full screen of the city as it is this minute. Whatever the page's theme,
-   the scene is a picture of the sky, so the type on it is always light ink
-   over a scrim, never the theme's ink. */
+   the scene is a picture of the sky, so the type on it is always light. */
 
 .hero {
-  --ink:   #f6f6f8;
-  --ink-2: #dcdce4;
-  --ink-3: #b9b9c6;
-  --line:  #ffffff38;
+  --ink: #fff; --ink-2: rgb(255 255 255 / .82);
   position: relative;
   min-height: 100vh;
-  min-height: 100svh;   /* the mobile browser chrome must not crop the name */
-  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(2.25rem, 6vh, 3.5rem), env(safe-area-inset-bottom));
+  min-height: 100svh;
+  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(1.5rem, 4vh, 2.5rem), env(safe-area-inset-bottom));
   display: grid;
   grid-template-rows: 1fr auto;
-  gap: clamp(2rem, 7vh, 4.5rem);
+  gap: clamp(1.5rem, 5vh, 3rem);
   color: var(--ink);
   background: #2a2838;
   isolation: isolate;
   overflow: hidden;
+  touch-action: pan-y;
 }
-
 .scene { position: absolute; inset: 0; z-index: -1; }
-.poster, .scene canvas.live {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%;
-  display: block;
-}
+.poster, .scene canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Four stills, one for each kind of light: light.js picks one in the head
    by the sun over Bergen, and fades it in over its blurred copy once it can
    be drawn. Without JavaScript the page shows dusk, at once. */
@@ -369,13 +253,13 @@ a:hover { text-decoration-thickness: 2px; }
 .hero.is-live canvas.live { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster { transition: none !important; } }
 
-/* One scrim, under the name at the bottom; the top of the sky is darkened
-   by the scene itself. Nothing in the middle, where the mountains are. */
+/* One scrim, under the name at the bottom, and as little as the type needs
+   (measured: README, "The shade under the name"). None over the city. */
 .scene::after {
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .62) 24%, rgb(8 8 14 / .48) 40%, rgb(8 8 14 / .22) 54%, rgb(8 8 14 / .06) 64%, rgb(8 8 14 / 0) 70%);
+    linear-gradient(to top, rgb(8 8 14 / .8) 0%, rgb(8 8 14 / .64) 16%, rgb(8 8 14 / .5) 28%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .32) 40.5%, rgb(8 8 14 / .14) 45%, rgb(8 8 14 / .04) 49%, rgb(8 8 14 / 0) 53%);
   pointer-events: none;
 }
 
@@ -388,104 +272,57 @@ a:hover { text-decoration-thickness: 2px; }
   pointer-events: none;
 }
 
-/* The name and the caption keep the same column as the bar and the page
-   below them: the sheet less its gutters. */
+/* The name in the middle of the picture, what it does above it; the band of
+   water under it is where its reflection falls, so nothing is set there. */
 .hero-in {
+  position: relative;
   align-self: end;
-  max-width: calc(var(--sheet) - 2 * var(--gutter));
-  width: 100%;
-  margin: 0 auto;
+  text-align: center;
   text-shadow: 0 1px 24px rgb(0 0 0 / .28);
 }
-
-.kicker {
-  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
-  font: 400 .72rem/1 var(--mono);
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(3.5rem, 12.5vw, 10.25rem);
-  line-height: .9;
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
-/* On a phone the name spans the column, as it does on a wide screen. Here,
-   not in styles.css, so it is the size from the first paint. */
-@media (max-width: 40rem) { .hero h1 { font-size: calc((100vw - 2 * var(--gutter)) / 5.75); } }
-
-.affil {
-  margin: clamp(.8rem, 2vh, 1.2rem) 0 0;
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-  color: var(--ink-2);
-}
-/* On the front page the line stands over the name, and the name stands
-   alone on the water: the band under it is where its reflection falls, so
-   nothing is set there and the foot keeps clear of it. */
-.hero-in > .affil:not(.plain) {
-  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
-  /* It stands on the city's lights in the water at night: a close, dark
-     halo keeps it readable without a box behind it. */
-  text-shadow: 0 0 .7em rgb(0 0 0 / .6), 0 0 .15em rgb(0 0 0 / .5);
-}
-.hero-in > h1:not(.missing) { margin-bottom: .42em; }
-/* After dark the city's lights and their reflections lie right behind the
-   line over the name: a wide, soft shade sits behind the type then, and
-   fades away again by day. */
-.hero-in { position: relative; }
+/* After dark the city's lights lie right behind the line over the name: a
+   wide, soft shade sits behind the type then, and fades away again by day. */
 .hero-in::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: -40% -12% -20% -12%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / .38), rgb(0 0 0 / .16) 60%, transparent);
+  inset: -40% 0 -20%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .4), rgb(0 0 0 / .16) 60%, transparent);
   opacity: 0; transition: opacity 1.2s ease;
 }
 .hero[data-ink="light"] .hero-in::before { opacity: 1; }
-.affil a {
-  color: var(--ink);
-  text-decoration: none;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: .1em;
-  transition: border-color .2s ease;
+h1 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(3.5rem, 9.4vw, 8.5rem);
+  line-height: 1;
+  letter-spacing: -.022em;
+  text-wrap: balance;
 }
-.affil a:hover { border-bottom-color: var(--ink); }
-.affil .nw { white-space: nowrap; }
+.hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
+@media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 7.45); } }
+.affil {
+  margin: 0 0 clamp(.4rem, 1.2vh, .75rem);
+  font-size: clamp(1.0625rem, 1.65vw, 1.5rem);
+  font-weight: 600; line-height: 1.25; letter-spacing: -.015em;
+  text-shadow: 0 0 1.6em rgb(0 0 0 / .42), 0 0 .5em rgb(0 0 0 / .22);
+}
+.affil a { color: inherit; }
+.nw { display: inline-block; white-space: nowrap; }
 
-/* The 404 borrows .affil for its explanation. */
-.affil.plain { font-size: .98rem; line-height: 1.55; }
-
-/* What you are looking at, said plainly, along the bottom edge: one
-   sentence, the measurements under it a step quieter, and the two things you
-   can do on the right. */
+/* What you are looking at, said plainly, and the two things you can do. */
 .hero-foot {
+  position: relative;
   max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
-  display: grid;
-  grid-template-areas: "read" "links";
-  gap: .3rem 2.5rem;
-  font: 400 .82rem/1.5 var(--sans);
+  display: grid; justify-items: center;
+  gap: 1rem 2.5rem;
+  font-size: .8125rem; line-height: 1.45;
   color: var(--ink-2);
 }
-@media (min-width: 60rem) {
-  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read links"; align-items: baseline; }
-}
-.hero-foot p { margin: 0; text-wrap: pretty; }
-/* The sentence that says what the picture is now opens the readout line
-   (home.js), so the foot is one line and the two links. */
+.hero-foot p { margin: 0; }
 .whatis { display: none; }
-.readout {
-  grid-area: read;
-  display: flex; gap: .55rem; align-items: baseline;
-  font-size: .82rem;
-  /* Quieter than the line over it: the name leads, this is a footnote. */
-  color: rgb(246 246 248 / .72);
-}
-@media (max-width: 40rem) { .readout .minor { display: none; } }
+.readout { display: flex; gap: .5rem; align-items: baseline; }
+@media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
 .readout > span { text-wrap: balance; }
 /* The moment on its own line, then the conditions. They wrap only between
    facts, and the dot in front of a fact that starts a line falls outside
@@ -496,121 +333,126 @@ h1 {
 .rd-facts > span { position: relative; padding-left: 1.1em; }
 .rd-facts > span.nw { white-space: nowrap; }
 .rd-facts > span::before { content: "\00b7"; position: absolute; left: .45em; }
-.hero-links {
-  grid-area: links;
-  align-self: end;
-  display: flex; flex-wrap: wrap; gap: .4rem 1.5rem;
-  margin-top: .45rem !important;
+/* Centred on a phone, a line of facts cannot hide its first dot past the
+   edge: half the dot's room goes on either side, and the first has none. */
+@media (max-width: 40rem) {
+  .rd-facts { justify-content: center; margin-left: 0; }
+  .rd-facts > span:first-child { padding-left: 0; }
+  .rd-facts > span:first-child::before { content: none; }
 }
-@media (min-width: 60rem) { .hero-links { margin-top: 0 !important; } }
-.hero-links a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: .3em; white-space: nowrap; }
-.hero-links a:hover { text-decoration-color: var(--ink); }
-.hero-foot .field-meta { justify-content: flex-start; }
 .readout .dot {
   flex: none;
-  width: .45rem; height: .45rem;
+  width: 8px; height: 8px;
   border-radius: 50%;
-  background: var(--ink-3);
+  background: var(--ink-2);
   transform: translateY(-.05rem);
 }
-/* Live: the dot breathes, no ring around it. */
-.hero.is-live .readout .dot { background: #7ee2a8; animation: live 2.8s ease-in-out infinite; }
-@keyframes live { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
-.time-toggle, .time-back { white-space: nowrap; }
-/* Moving through time: a quiet link in the caption opens the dial and the
-   moments, on a pane of the same glass as the summit plaques' text. */
-.time-toggle, .time-back {
-  padding: 0;
-  font: inherit;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: .3em;
-  cursor: pointer;
+.hero.is-live .readout .dot { background: #30d158; }
+.hero.is-storm .readout .dot, .hero.is-pinned .readout .dot { background: #ffd60a; }
+.hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+@media (min-width: 60rem) {
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
+/* Controls over the picture are glass: it is the one place they float over
+   something worth seeing. */
+.hero-links > *, .golive, .hero .field-meta > a {
+  display: inline-flex; align-items: center;
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  font-size: .875rem; font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
+  color: #fff;
+  background: rgb(255 255 255 / .16);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 0; border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .24s var(--ease), transform .24s var(--ease);
+}
+.hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .26); text-decoration: none; }
+.hero-links > *:active, .golive:active { transform: scale(.97); }
+.hero-links > [aria-expanded="true"] { background: #fff; color: #1d1d1f; }
 /* The switch appears when the live scene does; its place is kept from the
    start, so the caption and the name above it do not jump when it comes. */
-.time-toggle[hidden] { display: inline-block !important; visibility: hidden; }
-.time-toggle:hover, .time-back:hover { text-decoration-color: var(--ink); }
-.time-toggle[aria-expanded="true"] { text-decoration-color: var(--ink); }
-.time-back { color: #f3cf8f; }
-.hero { touch-action: pan-y; }
+.time-toggle[hidden] { display: inline-flex !important; visibility: hidden; }
+/* On a phone the way back takes the link's place, so the row stays one row. */
+@media (max-width: 40rem) { .hero-links:has(.time-back:not([hidden])) > a { display: none; } }
 .hero.is-scrubbing { cursor: ew-resize; user-select: none; }
 .hero.is-live .scene { cursor: grab; }
-.hero.is-storm .readout .dot,
-.hero.is-pinned .readout .dot { background: #f3cf8f; box-shadow: none; animation: none; }
 
 .time-panel {
   position: absolute;
   z-index: 3;
-  right: var(--gutter);
+  right: 0;
   bottom: calc(100% + .8rem);
-  width: min(26rem, calc(100vw - 2 * var(--gutter)));
-  padding: 1rem 1.1rem 1.05rem;
-  background: rgb(12 12 20 / .62);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  font: 400 .82rem/1.5 var(--sans);
-  color: var(--ink-2);
+  width: min(26rem, 100%);
+  padding: 1.25rem;
+  background: rgb(30 30 34 / .74);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  border-radius: 1.4rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
 }
-.time-panel[hidden] { display: none; }
-.hero-foot { position: relative; }
 .dial { display: grid; gap: .55rem; }
-.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); }
-.dial-head output { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial-head { display: flex; justify-content: space-between; }
+.dial-head output { color: #fff; font-weight: 600; font-feature-settings: "tnum"; }
 .dial input {
-  width: 100%;
-  margin: 0;
-  accent-color: #f3cf8f;
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 1.25rem; margin: 0;
+  background: linear-gradient(90deg, #fff var(--at, 50%), rgb(255 255 255 / .28) 0) center / 100% .25rem no-repeat;
+  border-radius: 999px;
   cursor: ew-resize;
 }
-.moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .95rem; }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.dial input::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: #fff; }
+.moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
 .moments button {
-  font: 500 .78rem/1 var(--sans);
-  letter-spacing: 0;
-  color: var(--ink);
-  background: rgb(255 255 255 / .07);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: .5rem .72rem;
+  min-height: 2rem;
+  padding: 0 .8rem;
+  font-size: .8125rem;
+  color: #fff;
+  background: rgb(255 255 255 / .14);
+  border: 0; border-radius: 999px;
   cursor: pointer;
-  transition: background-color .15s, border-color .15s;
+  transition: background-color .24s var(--ease);
 }
-.moments button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .5); }
-.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .76rem; line-height: 1.55; }
-@media (max-width: 40rem) {
-  .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
+.moments button:hover { background: rgb(255 255 255 / .28); }
+.moments button[aria-pressed="true"] { background: #fff; color: #1d1d1f; }
+.hero-foot .time-note { margin-top: 1rem; font-size: .75rem; }
+/* The panel has its own way back to now. */
+.hero-foot:has(.time-panel:not([hidden])) .hero-links > :not(.time-toggle) { display: none; }
+/* With room for it the open panel is a dock in the foot itself, so neither
+   the name nor the city is covered while the hours go by. */
+@media (min-width: 60rem) {
+  .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: 14rem minmax(0, 1fr) auto; column-gap: 1.5rem; }
+  .time-panel:not([hidden]) {
+    position: static; order: 1; justify-self: center;
+    display: flex; flex-direction: column; gap: .75rem;
+    width: auto; max-width: 42rem;
+    /* It stands up from the foot without making it taller: the name stays. */
+    margin-top: -8rem;
+    padding: .9rem 1.25rem 1.1rem;
+  }
+  .hero-foot:has(.time-panel:not([hidden])) .hero-links { order: 2; justify-self: end; }
+  .hero-foot:has(.time-panel:not([hidden])) .readout .minor { display: none; }
+  /* The pressed moment says what this line would: two lines, as before. */
+  .hero-foot:has(.time-panel:not([hidden])) .rd-pre { display: none; }
+  .time-panel .moments { margin: 0; justify-content: center; }
+  .time-panel .time-note { display: none; }
 }
+@media (min-width: 76rem) { .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
 
 /* Offered over the sky, out of the text's way, so its arrival moves nothing. */
-.golive {
-  position: absolute; z-index: 3;
-  top: calc(var(--bar-h) + 1.2rem);
-  left: max(var(--gutter), calc((100% - var(--sheet)) / 2 + var(--gutter)));
-  max-width: calc(100% - 2 * var(--gutter));
-  text-align: left;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  font: 500 .82rem/1.35 var(--sans);
-  color: var(--ink);
-  background: rgb(8 8 14 / .45);
-  border: 1px solid var(--line);
-  border-radius: 1.3rem;
-  padding: .6rem .9rem;
-  cursor: pointer;
-}
+.golive { position: absolute; z-index: 3; top: calc(var(--bar-h) + 1.2rem); left: 50%; translate: -50% 0; }
 
 /* Over the scene the bar is light ink whatever the theme, until it has a
    ground of its own to sit on. */
 .home .topbar:not(.is-scrolled) {
-  --ink: #f6f6f8; --ink-2: #ececf2; --ink-3: #dcdce4; --line: #ffffff4d;
-  --ground: #0a0a0b;
+  --ink: #fff;
 }
+/* In full ink there: measured over skies, not over a flat ground. */
+.home .topbar:not(.is-scrolled, .menu-open) :is(.secnav a, .ghost) { opacity: 1; }
+.home .topbar:not(.is-scrolled, .menu-open) .seg button { opacity: .92; }
 /* Over the scene the bar has no pane and no edge. Its type is light over a
    dark sky and dark over a bright one, each with a faint veil behind it that
    fades out below the bar: a shade under light type, a haze of white under
@@ -620,7 +462,7 @@ h1 {
    shows dusk. Past 8 px of scroll the ordinary bar takes over. */
 .home .topbar::before {
   content: "";
-  position: absolute; inset: 0 0 -8rem;
+  position: absolute; inset: 0 0 -6rem;
   z-index: -1;
   pointer-events: none;
   /* Eased out over three times the bar's height, so it reads as the sky
@@ -628,48 +470,20 @@ h1 {
   background: linear-gradient(rgb(var(--veil) / calc(.4 * var(--va))), rgb(var(--veil) / calc(.37 * var(--va))) 22%, rgb(var(--veil) / calc(.26 * var(--va))) 42%, rgb(var(--veil) / calc(.13 * var(--va))) 62%, rgb(var(--veil) / calc(.045 * var(--va))) 81%, transparent);
   transition: opacity .4s ease;
 }
-.home .topbar { --veil: 0 0 0; --va: 1; }
+.home .topbar { --veil: 0 0 0; --va: .4; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
 :root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
-  --veil: 255 255 255; --va: .7;
-  --ink: #111113; --ink-2: #1d1d20; --ink-3: #2a2a2e; --line: #0000002e;
+  --veil: 255 255 255; --va: .44;
+  --ink: #111113;
 }
 
 /* --- arriving on a page --------------------------------------------------
-   Cross-document view transitions where the browser has them (the
-   @view-transition rule sits in each page's head), and this as the floor
-   everywhere else. No fill mode: if the animation never runs, the content is
-   simply there — the same rule the panel reveal learned the hard way. */
-
-/* Transform only, never opacity — the same rule the panel reveal and the
-   introduction lines already keep, and this was the one place that broke it.
-   It ran on `main` and the whole hero, so a first frame that stalls would have
-   left the entire page present, laid out, and invisible, with no error
-   anywhere. That is the bug this rule exists because of; it had simply been
-   applied everywhere except the largest element on the site. */
-@keyframes page-in {
-  from { transform: translateY(10px); }
-}
-main, .hero-in, .hero-foot {
-  animation: page-in .55s cubic-bezier(.22, .61, .36, 1);
-}
+   Position only, never opacity: an animation that stalls on its first frame
+   must not be able to hide the page. */
+@keyframes page-in { from { transform: translateY(12px); } }
+main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 @media (prefers-reduced-motion: reduce) {
   main, .hero-in, .hero-foot { animation: none; }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
-}
-
-/* The menu button: shown where the section links do not fit (its sheet is
-   in styles.css, needed only once it is opened). */
-.menu-btn, .secnav .sheet-lang { display: none !important; }
-@media (max-width: 53.999rem) {
-  .menu-btn { display: inline-grid !important; }
-  /* The language moves into the menu, so the bar holds the name, the theme
-     and the menu, nothing else. */
-  .controls > .seg { display: none; }
-  .wordmark { font-weight: 500; }
-  .controls #theme { margin-right: 0; }
-  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

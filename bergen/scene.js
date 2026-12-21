@@ -10,11 +10,11 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=29";
-import * as W from "./weather.js?v=29";
-import * as C from "./calendar.js?v=29";
-import * as FB from "./floibanen.js?v=29";
-import { Renderer, FW_MAX } from "./renderer.js?v=29";
+import * as A from "./astro.js?v=30";
+import * as W from "./weather.js?v=30";
+import * as C from "./calendar.js?v=30";
+import * as FB from "./floibanen.js?v=30";
+import { Renderer, FW_MAX } from "./renderer.js?v=30";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -480,7 +480,8 @@ function litShare(ms) {
 /* How bright the name's sheet is against the white type it stands behind.
    Full brightness made the reflection compete with the line under the name,
    and at 45 % its ripples still did at night; this was chosen by eye at noon,
-   dusk and night on calm water. */
+   dusk and night on calm water. The small name of a phone is broken up more
+   by the same ripples, so nameAt gives it nearly twice as much. */
 const NAME_GAIN = 0.32;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -644,9 +645,11 @@ export async function start(canvas, opts = {}) {
     const aspect = w / h;
     /* The camera looks a little down, a tall screen more: the shore sits
        clear above the text, with less empty sky over the city and more of
-       the fjord under the name. */
-    const tilt = 1.5 + 5.5 * smooth(0.95, 0.5, aspect);
-    const heading = (cam0.heading + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
+       the fjord under the name. It also turns a little left, so Ulriken
+       stands whole in the picture and Fløyen closes it. */
+    const tall = smooth(0.95, 0.5, aspect);
+    const tilt = 1.5 + 5.5 * tall;
+    const heading = (cam0.heading - 4.5 * tall + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
     const pitch = (cam0.pitch - tilt + Math.sin(drift * 0.017) * 0.3 - state.pointerS[1] * 0.8 - state.scroll * 2.5) * D2R;
     const eye = [cam0.x + Math.sin(drift * 0.013) * 40, cam0.y + state.scroll * 60 + Math.sin(drift * 0.03) * 1.5, cam0.z + Math.cos(drift * 0.011) * 30];
     const dir = [Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), -Math.cos(heading) * Math.cos(pitch)];
@@ -660,7 +663,7 @@ export async function start(canvas, opts = {}) {
     const fovY = Math.min(2 * Math.atan(Math.tan(cam0.fov * D2R / 2) / aspect), 48 * D2R);
     /* The terrain fan only needs to cover what this screen can see, plus
        the drift and the pointer's reach. */
-    R.setSpan(2 * Math.atan(Math.tan(fovY / 2) * aspect) / D2R + 16);
+    R.setSpan(2 * Math.atan(Math.tan(fovY / 2) * aspect) / D2R + 16 + 9 * tall);
     const proj = perspective(fovY, aspect, 4, 60000);
     const view = lookDir(eye, dir);
     const name = nameAt(eye, dir, fovY, aspect, tSec);
@@ -684,7 +687,11 @@ export async function start(canvas, opts = {}) {
        is rendered as grey is not a night). The old curve is the prior and the
        fence: adaptation may move a stop and a half either side of it. */
     const prior = exposureFor(s.apparent);
-    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent));
+    /* Mid-grey is what a low sun gives; under a high one a picture exposed for
+       it looks like evening, so noon in summer is let up half a stop, and the
+       last pass gives it the contrast and colour that would cost. */
+    const high = smooth(10, 32, s.apparent);
+    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent) + 0.09 * high);
     const fence = 0.8 - 0.45 * night;
     const rate = state.exT == null ? 1 : Math.min(1, Math.max(0, tSec - state.exT) * 1.5);
     state.exT = tSec;
@@ -700,7 +707,7 @@ export async function start(canvas, opts = {}) {
       starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
       wx: [c.cloud, c.cloudLow, fog, c.rain],
       wx2: [c.temperature, windTo, c.wind, c.humidity],
-      mie, kp: opts.kp ?? kpNow, night,
+      mie, kp: opts.kp ?? kpNow, night, high,
       /* Snow lies above roughly where it would be falling as snow, and in
          Bergen almost never down by the water. A guess, and not claimed. */
       snowLine: Math.max(430, c.temperature / 0.0065 + 160),
@@ -753,7 +760,12 @@ export async function start(canvas, opts = {}) {
     });
     if (nm.t0 == null) nm.t0 = tSec;
     const fade = reduced || slow ? 1 : smooth(0, 2.5, tSec - nm.t0);
-    return { corners: nm.corners, gain: NAME_GAIN * fade };
+    /* Something stands on the water where it lies: it gives way, and comes
+       back, in a third of a second. */
+    const want = state.nameHush ? 0 : 1, dt = Math.min(0.1, Math.max(0, tSec - (nm.t1 ?? tSec)));
+    nm.t1 = tSec;
+    nm.here = reduced || slow ? want : Math.min(1, Math.max(0, (nm.here ?? want) + Math.sign(want - (nm.here ?? want)) * dt * 3));
+    return { corners: nm.corners, gain: NAME_GAIN * (1 + 0.8 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
   }
 
   /* ------------------------------------------------------------- labels */
@@ -973,9 +985,11 @@ export async function start(canvas, opts = {}) {
        (the baseline). It is reflected in the fjord. null takes it away. */
     setName(img, box, base) {
       R.setName(img);
-      state.name = img ? { box, base, corners: new Float32Array(12), t0: state.name ? state.name.t0 : null } : null;
+      state.name = img ? { box, base, corners: new Float32Array(12), t0: state.name ? state.name.t0 : null, here: state.name ? state.name.here : undefined } : null;
       if (reduced || slow) api.redraw();
     },
+    /* Take the reflection away while a panel lies over it, or give it back. */
+    hushName(on) { state.nameHush = !!on; if (reduced || slow) api.redraw(); },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },
     /* Render n frames back to back and wait for the GPU each time: the cost

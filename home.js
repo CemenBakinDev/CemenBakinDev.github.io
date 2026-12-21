@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=29";
+import { context } from "./bergen/gl.js?v=30";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -103,7 +103,7 @@ function line(s, i) {
   const head = storm ? (i ? "An imagined aurora: " : "Et tenkt nordlys: ")
     : s.pinned ? (i ? "A moment other than now: " : "Et annet øyeblikk: ")
     : (i ? "Not a picture: " : "Ikke et bilde: ");
-  const parts = [head + when];
+  const parts = [{ pre: head, t: when }];
   const wx = s.pinned ? s.wx : s.conditions.wx;
   const src = src0 === "storm" ? "storm" : s.pinned ? s.wxSource : (wx ? "now" : null);
   if (src === "storm") {
@@ -138,13 +138,19 @@ function line(s, i) {
    (first.css sets the dots between them). A fact marked minor is left out on
    a phone. Short facts do not break inside. Rewritten only when it changed. */
 function writeLine(el, parts) {
-  const key = parts.map((p) => (p.t || p)).join(" · ");
+  const key = parts.map((p) => (p.pre || "") + (p.t || p)).join(" · ");
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.textContent = "";
   const lead = document.createElement("span");
   lead.className = "rd-lead";
-  lead.textContent = parts[0].t || parts[0];
+  if (parts[0].pre) {
+    const pre = document.createElement("span");
+    pre.className = "rd-pre";
+    pre.textContent = parts[0].pre;
+    lead.append(pre);
+  }
+  lead.append(parts[0].t || parts[0]);
   el.append(lead);
   if (parts.length < 2) return;
   const clip = document.createElement("span"), row = document.createElement("span");
@@ -240,7 +246,7 @@ function placePeaks(list) {
   const span = new Map();
   for (const p of shown) {
     const px = p.x * w, half = marks.get(p.name).offsetWidth / 2;
-    const flag = px - half < 20 ? "l" : px + half > w - 20 ? "r" : "";
+    const flag = px - half < 8 ? "l" : px + half > w - 8 ? "r" : "";
     const nudge = flag === "l" ? half : flag === "r" ? -half : 0;
     span.set(p.name, { px, nudge, flag, l: px + nudge - half, r: px + nudge + half });
   }
@@ -304,19 +310,17 @@ function placePeaks(list) {
    the moment the sun is 4.5 degrees below the horizon, whatever the weather:
    measured on renders of December and June mornings and evenings, clear,
    broken and raining, where the bar's second ink then held at least 4.9:1
-   either way. Within 0.75 degrees of that the ink holds, so a sun on the
+   either way. Within half a degree of that the ink holds, so a sun on the
    line does not flicker it. Before the scene is live the still decides.
    The summit plaques below the bar take the same ink, and under a dark sky
    the name gets a soft shade behind it (first.css). */
 const topbar = document.querySelector(".topbar");
-const INK_SUN = -4.5, INK_HOLD = 0.75;
+const INK_SUN = -4.5, INK_HOLD = 0.5;
 function setInk(sun) {
   const light = document.documentElement.dataset.light;
   const now = topbar.dataset.ink || (light === "blue" || light === "night" ? "light" : "dark");
   const next = now === "dark" ? (sun < INK_SUN - INK_HOLD ? "light" : "dark") : (sun > INK_SUN + INK_HOLD ? "dark" : "light");
-  if (topbar.dataset.ink !== next) topbar.dataset.ink = next;
-  if (peaksEl && peaksEl.dataset.ink !== next) peaksEl.dataset.ink = next;
-  if (hero.dataset.ink !== next) hero.dataset.ink = next;
+  for (const el of [topbar, peaksEl, hero]) if (el && el.dataset.ink !== next) el.dataset.ink = next;
 }
 
 /* -------------------------------------------------------------- clock */
@@ -365,12 +369,15 @@ function timeControl(api) {
   const back = hero.querySelector("[data-time-back]");
   if (!toggle || !panel || !range) return () => {};
   toggle.hidden = false;
-  const open = (on) => { panel.hidden = !on; toggle.setAttribute("aria-expanded", String(on)); };
+  const open = (on) => { panel.hidden = !on; toggle.setAttribute("aria-expanded", String(on)); if (api.hushName) api.hushName(on); };
   toggle.addEventListener("click", () => open(panel.hidden));
   panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { open(false); toggle.focus(); } });
 
-  const show = (ms, jump) => {
+  const picks = [...panel.querySelectorAll("[data-moment]")];
+  const show = (ms, jump, pick) => {
     api.setTime(ms, jump);
+    if (ms == null) pick = "now";
+    for (const b of picks) b.setAttribute("aria-pressed", String(b.dataset.moment === pick));
     /* A summit's temperature was for the time it was asked at. */
     for (const el of hero.querySelectorAll(".peak.open, .peak.asked")) el.classList.remove("open", "asked");
     hero.classList.toggle("is-pinned", ms != null);
@@ -381,8 +388,10 @@ function timeControl(api) {
     const t = wallClock(api.time), v = +range.value;
     show(bergenTime(t.year, t.month, t.day, Math.floor(v / 60), v % 60), false);
   });
-  for (const b of panel.querySelectorAll("[data-moment]"))
-    b.addEventListener("click", () => show(moment(b.dataset.moment), true));
+  for (const b of picks) {
+    b.setAttribute("aria-pressed", String(b.dataset.moment === "now"));
+    b.addEventListener("click", () => show(moment(b.dataset.moment), true, b.dataset.moment));
+  }
   if (back) back.addEventListener("click", () => { api.storm(false); show(null, true); });
 
   /* Type "nordlys" (or "aurora") anywhere for an imagined storm; again to
@@ -427,7 +436,8 @@ function timeControl(api) {
   function sync() {
     const t = wallClock(api.time);
     if (document.activeElement !== range) range.value = String(t.hour * 60 + t.minute - (t.minute % 5));
-    if (out) out.textContent = String(t.hour).padStart(2, "0") + ":" + String(t.minute).padStart(2, "0");
+    range.style.setProperty("--at", (range.value / range.max * 100).toFixed(1) + "%");
+    if (out) out.textContent = String(t.hour).padStart(2, "0") + (document.documentElement.dataset.lang === "en" ? ":" : ".") + String(t.minute).padStart(2, "0");
     for (const el of hero.querySelectorAll("[data-live]"))
       el.textContent = api.storming ? el.dataset.storm : api.pinned ? el.dataset.pinned : el.dataset.live;
     if (back) back.hidden = !api.pinned && !api.storming;
@@ -498,7 +508,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=29");
+    const { start } = await import("./bergen/scene.js?v=30");
     api = await start(canvas, {
       still: reduced,
       onFirstFrame() {
@@ -589,33 +599,4 @@ if (hero && canvas) {
     const kick = () => idle(begin, { timeout: 1200 });
     if (document.readyState === "complete") kick(); else addEventListener("load", kick, { once: true });
   }
-}
-
-/* ------------------------------------------------------- the work index */
-
-/* The screenshot that follows a hovering pointer down the index. It sits to
-   the right of the pointer and eases after it; the row stays the link. */
-const peek = document.querySelector(".peek");
-if (peek && matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  const img = peek.querySelector("img");
-  let x = 0, y = 0, px = 0, py = 0, raf = 0, shown = false;
-  const step = () => {
-    px += (x - px) * 0.18; py += (y - py) * 0.18;
-    const s = shown ? 1 : 0.92;
-    peek.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-10%, -50%) scale(${s})`;
-    raf = Math.abs(x - px) + Math.abs(y - py) > 0.5 || !shown ? requestAnimationFrame(step) : 0;
-  };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-  for (const a of document.querySelectorAll(".index a[data-shot]")) {
-    a.addEventListener("pointerenter", (e) => {
-      if (img.getAttribute("src") !== a.dataset.shot) img.src = a.dataset.shot;
-      if (!shown) { px = x = e.clientX + 40; py = y = e.clientY; }
-      shown = true; peek.classList.add("on"); kick();
-    });
-    a.addEventListener("pointerleave", () => { shown = false; peek.classList.remove("on"); });
-  }
-  addEventListener("pointermove", (e) => { x = e.clientX + 40; y = e.clientY; if (shown) kick(); }, { passive: true });
-  /* Warm the cache so the first hover is not an empty frame. */
-  const warm = () => document.querySelectorAll(".index a[data-shot]").forEach((a) => { const i = new Image(); i.src = a.dataset.shot; });
-  (window.requestIdleCallback || setTimeout)(warm, { timeout: 4000 });
 }

@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Alexander Fomin over Bergen i skumringen, tegnet av sidens egen renderer.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="fonts/instrument-serif-normal-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- first-screen:start -->
 <script>
 /* light.js, copied by tools/first_screen.py */
@@ -58,296 +58,185 @@
 /* fonts/fonts.css and first.css, copied without their comments by
    tools/first_screen.py: edit those files, then run it. */
 @font-face {
+  font-family: "Inter";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2197, U+2212, U+2215, U+2248, U+2260, U+2264-2265;
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-cyrillic.woff2") format("woff2");
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
   font-family: "IBM Plex Mono";
-  font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url("/fonts/ibm-plex-mono-normal-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/ibm-plex-mono-normal-500.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/instrument-serif-italic-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/instrument-serif-normal-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Schibsted Grotesk";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/schibsted-grotesk-normal-400-700.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Instrument Serif Fallback";
-  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos");
-  size-adjust: 81.63%; ascent-override: 121.28%; descent-override: 37.98%; line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Schibsted Grotesk Fallback";
+  font-family: "Inter Fallback";
   font-weight: 400;
   src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
-  size-adjust: 103.54%; ascent-override: 94.36%; descent-override: 24.92%; line-gap-override: 0%;
+  size-adjust: 104.48%; ascent-override: 90.08%; descent-override: 22.52%; line-gap-override: 0%;
 }
 @font-face {
-  font-family: "Schibsted Grotesk Fallback";
-  font-weight: 700;
+  font-family: "Inter Fallback";
+  font-weight: 600 700;
   src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
-  size-adjust: 103.54%; ascent-override: 94.36%; descent-override: 24.92%; line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/noto-serif-display-cyrillic.woff2") format("woff2");
-  unicode-range: U+0400-045F;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/noto-serif-display-one.woff2") format("woff2");
-  unicode-range: U+0031;
+  size-adjust: 93.83%; ascent-override: 103.38%; descent-override: 25.58%; line-gap-override: 0%;
 }
 :root {
-  --ground:   #0a0a0b;
-  --raise:    #141416;
-  --field:    #121213;
-  --ridge:    #f5f5f61c;
-  --card:     #141416;
-  --card-line: transparent;
-  --shot-filter: brightness(.88);
-  --card-shadow: none;
-  --ink:      #f5f5f6;
-  --ink-2:    #b0b0b6;
-  --ink-3:    #8e8e96;
-  --line:     #f5f5f61f;
-  --line-2:   #f5f5f610;
-  --bar:      #0a0a0bf2;
-  --lift:     0 2px 8px #00000066, 0 28px 60px -24px #000000cc;
-  --sheen:    radial-gradient(120% 80% at 50% -10%, #ffffff12, transparent 60%);
-  --serif: "Instrument Serif", "Instrument Serif Fallback", "Iowan Old Style", Palatino, Georgia, serif;
-  --sans:  "Schibsted Grotesk", "Schibsted Grotesk Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  --mono:  "IBM Plex Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  --measure: 36rem;
-  --sheet:   64rem;
-  --gutter:  clamp(1.25rem, 5vw, 3.5rem);
-  --bar-h:   3.5rem;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ground: #000;
+  --alt:    #161617;
+  --card:   #1d1d1f;
+  --card-2: #2a2a2d;
+  --ink:    #f5f5f7;
+  --ink-2:  #a1a1a6;
+  --ink-3:  #98989d;
+  --line:   #424245;
+  --link:   #2997ff;
+  --fill:   #0071e3;
+  --fill-2: #0077ed;
+  --bar:    rgb(22 22 23 / .8);
+  --ridge:  #ffffff24;
+  --crest:  #3a3d45;
+  --sans: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sheet:  84rem;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --bar-h:  3rem;
+  --round:  1.75rem;
+  --air: clamp(6rem, 11vw, 10rem);
+  --ease:   cubic-bezier(.4, 0, .6, 1);
+  --out:    cubic-bezier(0, 0, .2, 1);
   color-scheme: dark light;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --ground: #f7f7f8;
-    --raise:  #eaeaec;
-    --field:  var(--raise);
+    --ground: #fff;
+    --alt:    #f5f5f7;
+    --card:   #f5f5f7;
+    --card-2: #e8e8ed;
+    --ink:    #1d1d1f;
+    --ink-2:  #6e6e73;
+    --ink-3:  #6e6e73;
+    --line:   #d2d2d7;
+    --link:   #06c;
+    --bar:    rgb(255 255 255 / .8);
     --ridge:  #0000001f;
-    --card:   #ffffff;
-    --card-line: transparent;
-    --shot-filter: none;
-    --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
-    --ink:    #0a0a0b;
-    --ink-2:  #4a4a50;
-    --ink-3:  #66666d;
-    --line:   #0a0a0b20;
-    --line-2: #0a0a0b0d;
-    --bar:    #f7f7f8f2;
-    --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
-    --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
+    --crest:  #ccd1da;
   }
 }
 :root[data-theme="light"] {
-  --ground: #f7f7f8;
-  --raise:  #eaeaec;
-  --field:  var(--raise);
+  --ground: #fff;
+  --alt:    #f5f5f7;
+  --card:   #f5f5f7;
+  --card-2: #e8e8ed;
+  --ink:    #1d1d1f;
+  --ink-2:  #6e6e73;
+  --ink-3:  #6e6e73;
+  --line:   #d2d2d7;
+  --link:   #06c;
+  --bar:    rgb(255 255 255 / .8);
   --ridge:  #0000001f;
-  --card:   #ffffff;
-  --card-line: transparent;
-  --shot-filter: none;
-  --card-shadow: 0 1px 2px #0a0a0b0a, 0 8px 24px #0a0a0b0a;
-  --ink:    #0a0a0b;
-  --ink-2:  #4a4a50;
-  --ink-3:  #66666d;
-  --line:   #0a0a0b20;
-  --line-2: #0a0a0b0d;
-  --bar:    #f7f7f8f2;
-  --lift:   0 1px 2px #0a0a0b0f, 0 22px 48px -22px #0a0a0b3d;
-  --sheen:  radial-gradient(120% 80% at 50% -10%, #0a0a0b0a, transparent 60%);
+  --crest:  #ccd1da;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--bar-h) + 1.5rem);
+  scroll-padding-top: var(--bar-h);
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font-family: var(--sans);
-  font-size: 1.0625rem;
-  line-height: 1.65;
-  font-feature-settings: "kern", "liga";
+  font: 400 1.0625rem/1.47 var(--sans);
+  letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 img { max-width: 100%; height: auto; display: block; }
+button { font: inherit; letter-spacing: inherit; }
 [hidden] { display: none !important; }
-a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: .22em; }
-a:hover { text-decoration-thickness: 2px; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .15em; }
 [data-lang="en"] [lang="nb"] { display: none; }
 [data-lang="nb"] [lang="en"] { display: none; }
-::selection {
-  background: var(--ink);
-  color: var(--ground);
-  text-shadow: none;
-}
-::-moz-selection {
-  background: var(--ink);
-  color: var(--ground);
-  text-shadow: none;
-}
-.hero::after, .field::after { user-select: none; }
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-  border-radius: 3px;
-}
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 6px; }
 .skip {
   position: fixed; top: 0; left: 0; z-index: 100;
   padding: .7rem 1.1rem;
-  background: var(--ink); color: var(--ground);
-  font: 500 .85rem/1 var(--sans);
-  text-decoration: none;
+  background: var(--fill); color: #fff;
+  font-size: .875rem;
   transform: translateY(-120%);
 }
 .skip:focus { transform: none; }
-.topbar {
-  position: fixed; inset: 0 0 auto;
-  z-index: 50;
-  height: var(--bar-h);
-  background: transparent;
-  border-bottom: 1px solid transparent;
-  transition: background-color .35s ease, border-color .35s ease, backdrop-filter .35s ease;
-}
-.topbar.is-scrolled {
-  background: var(--bar);
-  border-bottom-color: var(--line);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-}
-@media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
-.bar {
-  max-width: var(--sheet);
-  height: 100%;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-  display: flex; align-items: center; gap: 1.25rem;
-}
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  font-weight: 600;
-  font-size: .95rem;
-  letter-spacing: -.015em;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-  margin-right: auto;
-}
-.wordmark .mark {
-  width: 1.65rem; height: 1.65rem;
-  flex: none;
-  padding-right: .5rem;
-  border-right: 1px solid var(--line);
-  overflow: visible;
-}
-@media (max-width: 26rem) {
-  .wordmark .mark { padding-right: .4rem; }
-  .wordmark { gap: .4rem; }
-}
-.secnav { display: flex; gap: clamp(.8rem, 2.2vw, 1.6rem); }
-.secnav a {
-  position: relative;
-  padding: .25rem 0;
-  font-size: .85rem;
-  font-weight: 500;
-  color: var(--ink-3);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color .2s ease;
-}
-.secnav a:hover { color: var(--ink); }
-.secnav a::after {
-  content: "";
-  position: absolute; left: 0; right: 0; bottom: -.15rem;
-  height: 1.5px; border-radius: 1px;
-  background: currentColor;
-  transform: scaleX(0); transform-origin: left;
-  transition: transform .34s cubic-bezier(.22,.61,.36,1);
-}
-.secnav a[aria-current="true"],
-.secnav a[aria-current="page"] { color: var(--ink); }
-.secnav a[aria-current="true"]::after,
-.secnav a[aria-current="page"]::after { transform: scaleX(1); }
-@media (prefers-reduced-motion: reduce) { .secnav a::after { transition: none; } }
-@media (max-width: 53.999rem) { .secnav { display: none; } }
-.controls {
-  display: flex; gap: .35rem; align-items: center;
-  margin-left: clamp(.75rem, 2.2vw, 1.75rem);
-}
-.controls button {
-  font: 500 .85rem/1 var(--sans);
-  color: var(--ink-3);
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color .15s, background-color .15s;
-}
-.controls button:hover { color: var(--ink); }
-.seg { display: flex; }
-.seg button { padding: .5rem .3rem; }
-@media (min-width: 54rem) { .secnav > a { top: .12em; } .seg button { position: relative; top: .09em; } }
-.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-.ghost {
-  display: grid; place-items: center;
-  width: 2rem; height: 2rem;
-  padding: 0;
-  margin-right: -.47rem;
-}
-@media (hover: hover) { .ghost:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } }
-.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
 .vh {
   position: absolute !important;
   width: 1px; height: 1px;
   overflow: hidden; clip-path: inset(50%);
   white-space: nowrap;
 }
+.topbar {
+  position: fixed; inset: 0 0 auto;
+  z-index: 50;
+  height: var(--bar-h);
+  transition: background-color .24s var(--ease);
+}
+.topbar.is-scrolled {
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.bar {
+  max-width: var(--sheet);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex; align-items: center;
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: .45rem;
+  margin-right: auto;
+  font-weight: 600; font-size: 1.0625rem; letter-spacing: -.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wordmark:hover { text-decoration: none; }
+.wordmark .mark { width: 1.15rem; height: 1.15rem; margin-left: -.18rem; flex: none; }
+.secnav { display: flex; gap: clamp(1.1rem, 2.4vw, 2rem); }
+.secnav a {
+  padding: .4rem 0;
+  font-size: .8125rem; letter-spacing: -.006em;
+  color: var(--ink); opacity: .84;
+  white-space: nowrap;
+  transition: opacity .24s var(--ease);
+}
+.secnav a:hover { opacity: 1; text-decoration: none; }
+.secnav a[aria-current] { opacity: 1; -webkit-text-stroke: .4px currentColor; }
+@media (max-width: 53.999rem) { .secnav { display: none; } }
+.controls { display: flex; gap: .3rem; align-items: center; margin-left: clamp(1rem, 2.4vw, 2rem); }
+.controls button {
+  font-size: .8125rem; line-height: 1;
+  color: var(--ink);
+  background: none; border: 0; border-radius: 999px;
+  cursor: pointer;
+  transition: opacity .24s var(--ease), background-color .24s var(--ease);
+}
+.seg { display: flex; }
+.seg button { padding: .4rem .3rem; line-height: 1.47; opacity: .72; }
+.seg button:hover { opacity: 1; }
+.seg button[aria-pressed="true"] { opacity: 1; font-weight: 600; }
+.ghost { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; margin-right: -.47rem; opacity: .8; }
+.ghost:hover { opacity: 1; }
+.ghost svg { display: block; width: 1.05rem; height: 1.05rem; }
 .to-dark { display: none; }
 .to-dark, .to-light { line-height: 0; }
 :root[data-theme="light"] .to-dark  { display: inline; }
@@ -356,29 +245,30 @@ a:hover { text-decoration-thickness: 2px; }
   :root:not([data-theme="dark"]) .to-dark  { display: inline; }
   :root:not([data-theme="dark"]) .to-light { display: none; }
 }
+.menu-btn, .secnav .sheet-lang { display: none !important; }
+@media (max-width: 53.999rem) {
+  .menu-btn { display: inline-grid !important; }
+  .controls > .seg { display: none; }
+  .controls #theme { margin-right: 0; }
+  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+}
 .hero {
-  --ink:   #f6f6f8;
-  --ink-2: #dcdce4;
-  --ink-3: #b9b9c6;
-  --line:  #ffffff38;
+  --ink: #fff; --ink-2: rgb(255 255 255 / .82);
   position: relative;
   min-height: 100vh;
   min-height: 100svh;
-  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(2.25rem, 6vh, 3.5rem), env(safe-area-inset-bottom));
+  padding: calc(var(--bar-h) + 1.5rem) var(--gutter) max(clamp(1.5rem, 4vh, 2.5rem), env(safe-area-inset-bottom));
   display: grid;
   grid-template-rows: 1fr auto;
-  gap: clamp(2rem, 7vh, 4.5rem);
+  gap: clamp(1.5rem, 5vh, 3rem);
   color: var(--ink);
   background: #2a2838;
   isolation: isolate;
   overflow: hidden;
+  touch-action: pan-y;
 }
 .scene { position: absolute; inset: 0; z-index: -1; }
-.poster, .scene canvas.live {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%;
-  display: block;
-}
+.poster, .scene canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .poster { background: url("assets/bergen/poster-dusk-wide.webp") center / cover no-repeat; }
 [data-light="day"] .poster { background-image: url("assets/bergen/poster-day-wide.webp"); }
 [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-wide.webp"); }
@@ -402,7 +292,7 @@ a:hover { text-decoration-thickness: 2px; }
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .82) 0%, rgb(8 8 14 / .62) 24%, rgb(8 8 14 / .48) 40%, rgb(8 8 14 / .22) 54%, rgb(8 8 14 / .06) 64%, rgb(8 8 14 / 0) 70%);
+    linear-gradient(to top, rgb(8 8 14 / .8) 0%, rgb(8 8 14 / .64) 16%, rgb(8 8 14 / .5) 28%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .32) 40.5%, rgb(8 8 14 / .14) 45%, rgb(8 8 14 / .04) 49%, rgb(8 8 14 / 0) 53%);
   pointer-events: none;
 }
 .peaks {
@@ -411,79 +301,50 @@ a:hover { text-decoration-thickness: 2px; }
   pointer-events: none;
 }
 .hero-in {
+  position: relative;
   align-self: end;
-  max-width: calc(var(--sheet) - 2 * var(--gutter));
-  width: 100%;
-  margin: 0 auto;
+  text-align: center;
   text-shadow: 0 1px 24px rgb(0 0 0 / .28);
 }
-.kicker {
-  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
-  font: 400 .72rem/1 var(--mono);
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(3.5rem, 12.5vw, 10.25rem);
-  line-height: .9;
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
-@media (max-width: 40rem) { .hero h1 { font-size: calc((100vw - 2 * var(--gutter)) / 5.75); } }
-.affil {
-  margin: clamp(.8rem, 2vh, 1.2rem) 0 0;
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-  color: var(--ink-2);
-}
-.hero-in > .affil:not(.plain) {
-  margin: 0 0 clamp(.6rem, 1.6vh, 1rem);
-  text-shadow: 0 0 .7em rgb(0 0 0 / .6), 0 0 .15em rgb(0 0 0 / .5);
-}
-.hero-in > h1:not(.missing) { margin-bottom: .42em; }
-.hero-in { position: relative; }
 .hero-in::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: -40% -12% -20% -12%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / .38), rgb(0 0 0 / .16) 60%, transparent);
+  inset: -40% 0 -20%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .4), rgb(0 0 0 / .16) 60%, transparent);
   opacity: 0; transition: opacity 1.2s ease;
 }
 .hero[data-ink="light"] .hero-in::before { opacity: 1; }
-.affil a {
-  color: var(--ink);
-  text-decoration: none;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: .1em;
-  transition: border-color .2s ease;
+h1 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(3.5rem, 9.4vw, 8.5rem);
+  line-height: 1;
+  letter-spacing: -.022em;
+  text-wrap: balance;
 }
-.affil a:hover { border-bottom-color: var(--ink); }
-.affil .nw { white-space: nowrap; }
-.affil.plain { font-size: .98rem; line-height: 1.55; }
+.hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
+@media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 7.45); } }
+.affil {
+  margin: 0 0 clamp(.4rem, 1.2vh, .75rem);
+  font-size: clamp(1.0625rem, 1.65vw, 1.5rem);
+  font-weight: 600; line-height: 1.25; letter-spacing: -.015em;
+  text-shadow: 0 0 1.6em rgb(0 0 0 / .42), 0 0 .5em rgb(0 0 0 / .22);
+}
+.affil a { color: inherit; }
+.nw { display: inline-block; white-space: nowrap; }
 .hero-foot {
+  position: relative;
   max-width: calc(var(--sheet) - 2 * var(--gutter));
   width: 100%;
   margin: 0 auto;
-  display: grid;
-  grid-template-areas: "read" "links";
-  gap: .3rem 2.5rem;
-  font: 400 .82rem/1.5 var(--sans);
+  display: grid; justify-items: center;
+  gap: 1rem 2.5rem;
+  font-size: .8125rem; line-height: 1.45;
   color: var(--ink-2);
 }
-@media (min-width: 60rem) {
-  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read links"; align-items: baseline; }
-}
-.hero-foot p { margin: 0; text-wrap: pretty; }
+.hero-foot p { margin: 0; }
 .whatis { display: none; }
-.readout {
-  grid-area: read;
-  display: flex; gap: .55rem; align-items: baseline;
-  font-size: .82rem;
-  color: rgb(246 246 248 / .72);
-}
-@media (max-width: 40rem) { .readout .minor { display: none; } }
+.readout { display: flex; gap: .5rem; align-items: baseline; }
+@media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
 .readout > span { text-wrap: balance; }
 .rd-lead, .rd-clip { display: block; }
 .rd-clip { overflow: hidden; }
@@ -491,159 +352,142 @@ h1 {
 .rd-facts > span { position: relative; padding-left: 1.1em; }
 .rd-facts > span.nw { white-space: nowrap; }
 .rd-facts > span::before { content: "\00b7"; position: absolute; left: .45em; }
-.hero-links {
-  grid-area: links;
-  align-self: end;
-  display: flex; flex-wrap: wrap; gap: .4rem 1.5rem;
-  margin-top: .45rem !important;
+@media (max-width: 40rem) {
+  .rd-facts { justify-content: center; margin-left: 0; }
+  .rd-facts > span:first-child { padding-left: 0; }
+  .rd-facts > span:first-child::before { content: none; }
 }
-@media (min-width: 60rem) { .hero-links { margin-top: 0 !important; } }
-.hero-links a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: .3em; white-space: nowrap; }
-.hero-links a:hover { text-decoration-color: var(--ink); }
-.hero-foot .field-meta { justify-content: flex-start; }
 .readout .dot {
   flex: none;
-  width: .45rem; height: .45rem;
+  width: 8px; height: 8px;
   border-radius: 50%;
-  background: var(--ink-3);
+  background: var(--ink-2);
   transform: translateY(-.05rem);
 }
-.hero.is-live .readout .dot { background: #7ee2a8; animation: live 2.8s ease-in-out infinite; }
-@keyframes live { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .hero.is-live .readout .dot { animation: none; } }
-.time-toggle, .time-back { white-space: nowrap; }
-.time-toggle, .time-back {
-  padding: 0;
-  font: inherit;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: .3em;
-  cursor: pointer;
+.hero.is-live .readout .dot { background: #30d158; }
+.hero.is-storm .readout .dot, .hero.is-pinned .readout .dot { background: #ffd60a; }
+.hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+@media (min-width: 60rem) {
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
-.time-toggle[hidden] { display: inline-block !important; visibility: hidden; }
-.time-toggle:hover, .time-back:hover { text-decoration-color: var(--ink); }
-.time-toggle[aria-expanded="true"] { text-decoration-color: var(--ink); }
-.time-back { color: #f3cf8f; }
-.hero { touch-action: pan-y; }
+.hero-links > *, .golive, .hero .field-meta > a {
+  display: inline-flex; align-items: center;
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  font-size: .875rem; font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
+  color: #fff;
+  background: rgb(255 255 255 / .16);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 0; border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .24s var(--ease), transform .24s var(--ease);
+}
+.hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .26); text-decoration: none; }
+.hero-links > *:active, .golive:active { transform: scale(.97); }
+.hero-links > [aria-expanded="true"] { background: #fff; color: #1d1d1f; }
+.time-toggle[hidden] { display: inline-flex !important; visibility: hidden; }
+@media (max-width: 40rem) { .hero-links:has(.time-back:not([hidden])) > a { display: none; } }
 .hero.is-scrubbing { cursor: ew-resize; user-select: none; }
 .hero.is-live .scene { cursor: grab; }
-.hero.is-storm .readout .dot,
-.hero.is-pinned .readout .dot { background: #f3cf8f; box-shadow: none; animation: none; }
 .time-panel {
   position: absolute;
   z-index: 3;
-  right: var(--gutter);
+  right: 0;
   bottom: calc(100% + .8rem);
-  width: min(26rem, calc(100vw - 2 * var(--gutter)));
-  padding: 1rem 1.1rem 1.05rem;
-  background: rgb(12 12 20 / .62);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  font: 400 .82rem/1.5 var(--sans);
-  color: var(--ink-2);
+  width: min(26rem, 100%);
+  padding: 1.25rem;
+  background: rgb(30 30 34 / .74);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  border-radius: 1.4rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
 }
-.time-panel[hidden] { display: none; }
-.hero-foot { position: relative; }
 .dial { display: grid; gap: .55rem; }
-.dial-head { display: flex; justify-content: space-between; color: var(--ink-3); }
-.dial-head output { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial-head { display: flex; justify-content: space-between; }
+.dial-head output { color: #fff; font-weight: 600; font-feature-settings: "tnum"; }
 .dial input {
-  width: 100%;
-  margin: 0;
-  accent-color: #f3cf8f;
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 1.25rem; margin: 0;
+  background: linear-gradient(90deg, #fff var(--at, 50%), rgb(255 255 255 / .28) 0) center / 100% .25rem no-repeat;
+  border-radius: 999px;
   cursor: ew-resize;
 }
-.moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .95rem; }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.dial input::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: #fff; }
+.moments { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
 .moments button {
-  font: 500 .78rem/1 var(--sans);
-  letter-spacing: 0;
-  color: var(--ink);
-  background: rgb(255 255 255 / .07);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: .5rem .72rem;
+  min-height: 2rem;
+  padding: 0 .8rem;
+  font-size: .8125rem;
+  color: #fff;
+  background: rgb(255 255 255 / .14);
+  border: 0; border-radius: 999px;
   cursor: pointer;
-  transition: background-color .15s, border-color .15s;
+  transition: background-color .24s var(--ease);
 }
-.moments button:hover { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .5); }
-.time-note { margin: .9rem 0 0; color: var(--ink-3); font-size: .76rem; line-height: 1.55; }
-@media (max-width: 40rem) {
-  .time-panel { left: var(--gutter); right: var(--gutter); width: auto; }
+.moments button:hover { background: rgb(255 255 255 / .28); }
+.moments button[aria-pressed="true"] { background: #fff; color: #1d1d1f; }
+.hero-foot .time-note { margin-top: 1rem; font-size: .75rem; }
+.hero-foot:has(.time-panel:not([hidden])) .hero-links > :not(.time-toggle) { display: none; }
+@media (min-width: 60rem) {
+  .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: 14rem minmax(0, 1fr) auto; column-gap: 1.5rem; }
+  .time-panel:not([hidden]) {
+    position: static; order: 1; justify-self: center;
+    display: flex; flex-direction: column; gap: .75rem;
+    width: auto; max-width: 42rem;
+    margin-top: -8rem;
+    padding: .9rem 1.25rem 1.1rem;
+  }
+  .hero-foot:has(.time-panel:not([hidden])) .hero-links { order: 2; justify-self: end; }
+  .hero-foot:has(.time-panel:not([hidden])) .readout .minor { display: none; }
+  .hero-foot:has(.time-panel:not([hidden])) .rd-pre { display: none; }
+  .time-panel .moments { margin: 0; justify-content: center; }
+  .time-panel .time-note { display: none; }
 }
-.golive {
-  position: absolute; z-index: 3;
-  top: calc(var(--bar-h) + 1.2rem);
-  left: max(var(--gutter), calc((100% - var(--sheet)) / 2 + var(--gutter)));
-  max-width: calc(100% - 2 * var(--gutter));
-  text-align: left;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  font: 500 .82rem/1.35 var(--sans);
-  color: var(--ink);
-  background: rgb(8 8 14 / .45);
-  border: 1px solid var(--line);
-  border-radius: 1.3rem;
-  padding: .6rem .9rem;
-  cursor: pointer;
-}
+@media (min-width: 76rem) { .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+.golive { position: absolute; z-index: 3; top: calc(var(--bar-h) + 1.2rem); left: 50%; translate: -50% 0; }
 .home .topbar:not(.is-scrolled) {
-  --ink: #f6f6f8; --ink-2: #ececf2; --ink-3: #dcdce4; --line: #ffffff4d;
-  --ground: #0a0a0b;
+  --ink: #fff;
 }
+.home .topbar:not(.is-scrolled, .menu-open) :is(.secnav a, .ghost) { opacity: 1; }
+.home .topbar:not(.is-scrolled, .menu-open) .seg button { opacity: .92; }
 .home .topbar::before {
   content: "";
-  position: absolute; inset: 0 0 -8rem;
+  position: absolute; inset: 0 0 -6rem;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(rgb(var(--veil) / calc(.4 * var(--va))), rgb(var(--veil) / calc(.37 * var(--va))) 22%, rgb(var(--veil) / calc(.26 * var(--va))) 42%, rgb(var(--veil) / calc(.13 * var(--va))) 62%, rgb(var(--veil) / calc(.045 * var(--va))) 81%, transparent);
   transition: opacity .4s ease;
 }
-.home .topbar { --veil: 0 0 0; --va: 1; }
+.home .topbar { --veil: 0 0 0; --va: .4; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
 :root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
-  --veil: 255 255 255; --va: .7;
-  --ink: #111113; --ink-2: #1d1d20; --ink-3: #2a2a2e; --line: #0000002e;
+  --veil: 255 255 255; --va: .44;
+  --ink: #111113;
 }
-@keyframes page-in {
-  from { transform: translateY(10px); }
-}
-main, .hero-in, .hero-foot {
-  animation: page-in .55s cubic-bezier(.22, .61, .36, 1);
-}
+@keyframes page-in { from { transform: translateY(12px); } }
+main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 @media (prefers-reduced-motion: reduce) {
   main, .hero-in, .hero-foot { animation: none; }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
-}
-.menu-btn, .secnav .sheet-lang { display: none !important; }
-@media (max-width: 53.999rem) {
-  .menu-btn { display: inline-grid !important; }
-  .controls > .seg { display: none; }
-  .wordmark { font-weight: 500; }
-  .controls #theme { margin-right: 0; }
-  .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of each still, until the still itself arrives. */
 .scene { background: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAADwBACdASogABIAPtFapE0oJSOiMBgIAQAaCWcAxNgRD+OEySzqXBUEkPuzLr+I64AA/dz5ummaSbnZ7cjuFnLu0QYGo23v94+Zx+qsSMnUayb9+hT/MVVUKM+l69msAsV+Iysvn21DT+p6eg3JMOwisAp6Y5xBzPTheIlGddAAAA==") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAACwBACdASogABIAPtFYpE0oJKOiMBgIAQAaCWUAwoAQ7DhmyStqljJyG7omorIAAMpyccrZ0ZHoIk+ma6mCwXL1Fyn2JO49mZxLGipNJ1kNv7n0ijXGQKsLOIbiUf4VfDij+awnj9nOJbJoe1qbEfwgxLJeF5HAAAA="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACQBACdASogABIAPtFaqU4oJSQiKAqpABoJYwAAKds3EnOqXNpglGCZjKAHeAAA/qJT1GZaWMHj5EpY65xznhki0yNy+p1/hrl6L2fg9X5rVRe1dhTKunNZABStR2uzxVSbgAFtMhso8cAA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAAAQBACdASogABIAPtFWpEuoJKOhsAgBABoJZwDJECHez/C7RtVlxbBlgAD+9WmkCsGPCTw2/aJUUoOb1v+C422GbbpROwJEHGlJwB3NZpgAAA=="); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAABQBACdASogABIAPtFYpE0oJKMosBgIARAaCWUAxNgQ70J0bvs5C9ZdnH+gAP3eFTLiVfULTU754KRBfL0U0W7VQu3byLBwhu9aIiUJmWPCIPEIi54F/GChkJqhpDgbZURRpLUgiA0+tK1OjoWICD70FNMUOOe6NZaEy7HugAA="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAAAQBACdASogABIAPtFaqU2oJSQiKAqpABoJYwAAKds5BnePjP5PqitcQAD+olPUZlpYwePkW6Oot5eTGUCkQXr/DXL0Xs/B6vzYJEDs7ocAHIew4+MRabfwZs05yZ3vK73RRKgA"); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAQBACdASogABIAPtFWo0uoJKMhsAgBABoJZwDDNCHfA3xXJzFbQaOSAAD+9WmkCsXODMqo59PiA56yHy9SxVUvuzIFZclYv+eDh3n2w//IYw3VVAAAAA=="); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAwBACdASoQACIAPsFMnkunpCKhtUgA8BgJZQDE2CznzEYmv0BoiJd8xYAA/owhaUcYoG8BLjMy33aCx5orvxbmvUk2sjVdoePL7U1byMkKJqPt0EKKewAA"); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACwAwCdASoQACIAPr1MnkunJCKhtUgA4BeJQBOmUACLvqPGPsaJaAD8f4D+x9a1yZwYcHMjCWCrdGTFKsGh6oP/Q7C5zY8mfpJCzQ8N92bKNz/XGCAAAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAABwAwCdASoQACIAPslWoUunpSMhtVgIAPAZCUAToALMqpEGCIAA/m5JCH0rzDtK8Ha9mriKWFKgTuztFRK1Ue5Y2l89z3/6DKPf/9BnI1YH1XOBl45qQ8fNQ34AAA=="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACQAwCdASoQACIAPsFMn0unpCKhtUgA8BgJZwDKtCzavIiozJgAAP73ciIODa98KzLZccavuN+hBLA/F+/cvRTXbBA2IAAA"); }
+.scene { background-image: url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAADQAwCdASoQACIAPr1MnkunJCKhtUgA4BeJZQCw7Ch9CcQLcVodo0AA/o03nAbV3emwK4AFxtWaxAAqxU6UhJZukKp7HK00nbKekl4obqgkjr1FZEHjENfodW46GygAAAA="); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAABwBACdASoQACIAPr1KnkunJCKhtUgA4BeJQBOmUJBTBvvIYZI9NzALiiI4AAD+yLMN+ftzonyb/ZCEurnAbLqyoMou9mFozi6ktiW3V9PiGhc7UNpT3PcLRZNE/zigbxAwAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQBACdASoQACIAPslWoUunpSMhtVgIAPAZCUAToAKDbAtJSOfGPw9TAAD+cVz9vhzvBvRF1Whr5aTxyOwgnfTde5Y2l8PL6Sj8+8D2A+SEjHAtZ/f2KFAA"); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJZQDKACza1Uvv1B9gAAD+93IjvHVmXeHvGibvgG+G37k87pfWdJbby/CN2DViAAA="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=29" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=29"></noscript>
+<link rel="stylesheet" href="styles.css?v=30" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=30"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -745,7 +589,7 @@ main, .hero-in, .hero-foot {
         <button type="button" data-moment="may17"><span lang="nb">17. mai</span><span lang="en">17 May</span></button>
         <button type="button" data-moment="midsummer"><span lang="nb">Midtsommernatt</span><span lang="en">Midsummer night</span></button>
       </div>
-      <p class="time-note"><span lang="nb">Du kan også dra sidelengs over byen. Lyset regnes ut for øyeblikket du velger. Været er METs varsel når øyeblikket er innenfor det, ellers en vanlig dag for måneden.</span><span lang="en">You can also drag sideways across the city. The light is computed for the moment you choose. The weather is MET’s forecast when the moment falls within it, otherwise an ordinary day for the month.</span></p>
+      <p class="time-note"><span lang="nb">Du kan også dra sidelengs over byen. Været er METs varsel når øyeblikket er innenfor det, ellers en vanlig dag for måneden.</span><span lang="en">You can also drag sideways across the city. The weather is MET’s forecast when the moment falls within it, otherwise an ordinary day for the month.</span></p>
     </div>
   </div>
 </section>
@@ -758,136 +602,143 @@ main, .hero-in, .hero-foot {
 <section id="tongues" class="wrap" aria-label="Språk" data-l10n="tongues">
   <p class="tongue" lang="nb">Jeg bygger nettsider som gjør jobben.</p>
   <div class="bio" id="bio-nb" lang="nb" role="region">
-    <p><span>Jeg heter Alexander Fomin.</span></p>
-    <p><span>Jeg studerer medisinsk vitenskap ved OsloMet og bor mellom Oslo og Bergen.</span></p>
-    <p><span>Jeg er programvareingeniør i SoulScaler, der jeg bygger nettsider for norske bedrifter, og verktøy som må gå videre når ingen ser på.</span></p>
-    <p><span>Du kan se det jeg har bygget nedenfor.</span></p>
+    <p>Jeg er programvareingeniør i SoulScaler, der jeg bygger nettsider for norske bedrifter, og verktøy som må gå videre når ingen ser på. Ved siden av studerer jeg medisinsk vitenskap ved OsloMet.</p>
   </div>
 
   <p class="tongue" lang="en">I build websites that do the job.</p>
   <div class="bio" id="bio-en" lang="en" role="region">
-    <p><span>My name is Alexander Fomin.</span></p>
-    <p><span>I study medical science at OsloMet and live between Oslo and Bergen.</span></p>
-    <p><span>I am a software engineer at SoulScaler, where I build websites for Norwegian businesses, and tools that have to keep running when nobody is watching.</span></p>
-    <p><span>You can see what I have built below.</span></p>
+    <p>I am a software engineer at SoulScaler, where I build websites for Norwegian businesses, and tools that have to keep running when nobody is watching. Alongside it I study medical science at OsloMet.</p>
   </div>
 
   <p class="tongue" lang="ru">Я делаю сайты, которые работают.</p>
   <div class="bio" id="bio-ru" lang="ru" role="region">
-    <p><span>Меня зовут Александр Фомин.</span></p>
-    <p><span>Я изучаю медицинские науки в OsloMet и живу между Осло и Бергеном.</span></p>
-    <p><span>Я инженер-программист в SoulScaler: делаю сайты для норвежских компаний и инструменты, которые продолжают работать, когда никто не смотрит.</span></p>
-    <p><span>Ниже можно посмотреть, что я сделал.</span></p>
+    <p>Я инженер-программист в SoulScaler: делаю сайты для норвежских компаний и инструменты, которые продолжают работать, когда никто не смотрит. Параллельно изучаю медицинские науки в OsloMet.</p>
   </div>
-
+  <p class="do"><a class="btn" href="#work"><span lang="nb">Se arbeidet</span><span lang="en">See the work</span></a><a class="go" href="#contact"><span lang="nb">Ta kontakt</span><span lang="en">Get in touch</span></a></p>
 </section>
 
-<!-- The work as an index, not a gallery: eight rows, each a link to the
-     write-up with the screenshots, the counts and the reasoning. A pointer
-     that can hover gets the screenshot following it; everyone else gets the
-     row, which is the part that carries the information anyway. -->
-<section id="work" class="wrap work" aria-labelledby="work-h">
-  <header class="sec-head">
-    <h2 id="work-h"><span lang="en">Work</span><span lang="nb">Arbeid</span></h2>
-    <p lang="en">Three websites in production and five pieces of software. Each has its own write-up with screenshots, numbers and the reasoning behind it.</p>
-    <p lang="nb">Tre nettsider i drift og fem programvareprosjekter. Hvert har sin egen gjennomgang med skjermbilder, tall og resonnementet bak.</p>
+<!-- The work as a wall of pictures: each tile is one link to the write-up
+     with the screenshots, the counts and the reasoning. -->
+<section id="work" class="band" aria-label="Arbeid" data-l10n="work">
+<div class="wrap">
+  <header class="head">
+    <h2><span lang="en">Websites. <span>Three in production.</span></span><span lang="nb">Nettsider. <span>Tre i drift.</span></span></h2>
+    <a class="go" href="nettsider.html"><span lang="en">All websites</span><span lang="nb">Alle nettsider</span></a>
   </header>
-
-  <div class="index-group">
-    <h3 class="index-label"><a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a></h3>
-    <ol class="index">
-      <li><a href="nettsider.html#d-soulscaler" data-shot="assets/soulscaler.webp">
-        <span class="ix-name">SoulScaler</span>
-        <span class="ix-line" lang="en">The studio’s own site, with its product running in the corner.</span>
-        <span class="ix-line" lang="nb">Byråets egen side, med produktet kjørende i hjørnet.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Web studio</span><span class="tag">Bergen</span></span><span lang="nb"><span class="tag">Webdesignbyrå</span><span class="tag">Bergen</span></span></span>
-      </a></li>
-      <li><a href="nettsider.html#d-eltervaag" data-shot="assets/eltervaag.webp">
-        <span class="ix-name">Eltervåg Gruppen</span>
-        <span class="ix-line" lang="en">A haulage firm whose phone number is a button on every screen width.</span>
-        <span class="ix-line" lang="nb">Et transportfirma der telefonnummeret er en knapp på hver skjermbredde.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Transport &amp; staffing</span><span class="tag">Sandnes</span></span><span lang="nb"><span class="tag">Transport og bemanning</span><span class="tag">Sandnes</span></span></span>
-      </a></li>
-      <li><a href="nettsider.html#d-lcpulverlakk" data-shot="assets/lcpulverlakk.webp">
-        <span class="ix-name">LC Pulverlakk</span>
-        <span class="ix-line" lang="en">A coating shop with the corrosion class in the first paragraph.</span>
-        <span class="ix-line" lang="nb">Et lakkeringsverksted med korrosjonsklassen i første avsnitt.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Surface treatment</span><span class="tag">Tjelta</span></span><span lang="nb"><span class="tag">Overflatebehandling</span><span class="tag">Tjelta</span></span></span>
-      </a></li>
-    </ol>
+  <div class="tiles">
+    <a class="tile wide duo" href="nettsider.html#d-soulscaler">
+      <span class="tile-text">
+        <strong class="tile-name">SoulScaler</strong>
+        <span class="tile-line"><span lang="en"><span class="nw">The studio’s own site.</span> <span class="nw">One argument, one action.</span></span><span lang="nb"><span class="nw">Byråets egen side.</span> <span class="nw">Ett argument, én handling.</span></span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><img class="desk" src="assets/on-soulscaler-s.webp" srcset="assets/on-soulscaler-s.webp 1160w, assets/on-soulscaler.webp 2082w" sizes="(max-width: 40rem) 1px, (max-width: 80rem) 66vw, 840px" width="2082" height="1304" alt="" loading="lazy" decoding="async"><img class="mob" src="assets/on-soulscaler-m.webp" width="800" height="1554" alt="" loading="lazy" decoding="async"></span>
+    </a>
+    <a class="tile" href="nettsider.html#d-eltervaag">
+      <span class="tile-text">
+        <strong class="tile-name">Eltervåg Gruppen</strong>
+        <span class="tile-line"><span lang="en">The phone number is a button on every screen width.</span><span lang="nb">Telefonnummeret er en knapp på hver skjermbredde.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><img class="mob" src="assets/on-eltervaag-m.webp" width="800" height="1554" alt="" loading="lazy" decoding="async"></span>
+    </a>
+    <a class="tile own gold" href="nettsider.html#d-lcpulverlakk">
+      <span class="tile-text">
+        <strong class="tile-name">LC Pulverlakk</strong>
+        <span class="tile-line"><span lang="en">The corrosion class is in the first paragraph.</span><span lang="nb">Korrosjonsklassen står i første avsnitt.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 30rem)" srcset="assets/on-lcpulverlakk-ts.webp" width="1100" height="1397"><img class="tab" src="assets/on-lcpulverlakk-t.webp" width="1144" height="1019" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
   </div>
 
-  <div class="index-group">
-    <h3 class="index-label"><a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a></h3>
-    <ol class="index">
-      <li><a href="programvare.html#d-leadbot" data-shot="assets/leadbot.webp">
-        <span class="ix-name">Leadbot</span>
-        <span class="ix-line" lang="en">Finds businesses that need a website and rules out the ones that do not. 405 tests.</span>
-        <span class="ix-line" lang="nb">Finner bedrifter som trenger nettside og utelukker dem som ikke gjør det. 405 tester.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Sales tooling</span><span class="tag">Python</span></span><span lang="nb"><span class="tag">Salgsverktøy</span><span class="tag">Python</span></span></span>
-      </a></li>
-      <li><a href="programvare.html#d-timeheist" data-shot="assets/timeheist.webp">
-        <span class="ix-name">Time Heist</span>
-        <span class="ix-line" lang="en">A Roblox world built entirely from source: 28 islands, 41 700 lines of Luau.</span>
-        <span class="ix-line" lang="nb">En Roblox-verden bygget helt fra kildekode: 28 øyer, 41 700 linjer Luau.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Roblox world</span><span class="tag">Luau</span></span><span lang="nb"><span class="tag">Roblox-verden</span><span class="tag">Luau</span></span></span>
-      </a></li>
-      <li><a href="programvare.html#d-blurt" data-shot="assets/blurt.webp">
-        <span class="ix-name">Blurt</span>
-        <span class="ix-line" lang="en">One prompt a day, the same moment for everyone, two minutes to answer.</span>
-        <span class="ix-line" lang="nb">Ett spørsmål om dagen, samtidig for alle, to minutter på å svare.</span>
-        <span class="ix-meta">iOS · Android · Web</span>
-      </a></li>
-      <li><a href="programvare.html#d-daedalus" data-shot="assets/daedalus.webp">
-        <span class="ix-name">Daedalus</span>
-        <span class="ix-line" lang="en">A desktop written from the ground up, coloured by the picture on the wall.</span>
-        <span class="ix-line" lang="nb">Et skrivebord skrevet fra grunnen av, farget av bildet på veggen.</span>
-        <span class="ix-meta"><span lang="en"><span class="tag">Arch Linux desktop</span><span class="tag">QML</span></span><span lang="nb"><span class="tag">Skrivebord på Arch Linux</span><span class="tag">QML</span></span></span>
-      </a></li>
-      <li><a href="programvare.html#d-papercut" data-shot="assets/papercut.webp">
-        <span class="ix-name">Papercut Labs</span>
-        <span class="ix-line" lang="en">Three very small tools, each for one recurring chore.</span>
-        <span class="ix-line" lang="nb">Tre svært små verktøy, hvert for én gjentakende oppgave.</span>
-        <span class="ix-meta"><span lang="en">Browser tools</span><span lang="nb">Nettleserverktøy</span></span>
-      </a></li>
-    </ol>
+  <header class="head">
+    <h2><span lang="en">Software. <span>Five projects.</span></span><span lang="nb">Programvare. <span>Fem prosjekter.</span></span></h2>
+    <a class="go" href="programvare.html"><span lang="en">All software</span><span lang="nb">All programvare</span></a>
+  </header>
+  <div class="tiles">
+    <a class="tile wide sea" href="programvare.html#d-timeheist">
+      <span class="tile-text">
+        <strong class="tile-name">Time Heist</strong>
+        <span class="tile-line"><span lang="en"><span class="nw">A Roblox world built from source.</span> <span class="nw">28 islands, 41 700 lines of Luau.</span></span><span lang="nb"><span class="nw">En Roblox-verden bygget fra kildekode.</span> <span class="nw">28 øyer, 41 700 linjer Luau.</span></span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 40rem)" srcset="assets/on-timeheist-xs.webp" width="780" height="900"><img src="assets/on-timeheist-s.webp" width="2480" height="940" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
+    <a class="tile" href="programvare.html#d-leadbot">
+      <span class="tile-text">
+        <strong class="tile-name">Leadbot</strong>
+        <span class="tile-line"><span lang="en">Finds the businesses that need a website.</span><span lang="nb">Finner bedriftene som trenger nettside.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 30rem)" srcset="assets/on-leadbot-ts.webp" width="1100" height="1397"><img class="tab" src="assets/on-leadbot-t.webp" width="1144" height="1019" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
+    <a class="tile own sun" href="programvare.html#d-blurt">
+      <span class="tile-text">
+        <strong class="tile-name">Blurt</strong>
+        <span class="tile-line"><span lang="en">One prompt a day, answered in words.</span><span lang="nb">Ett spørsmål om dagen, svar med ord.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><img class="mob" src="assets/on-blurt-2-m.webp" width="800" height="1554" alt="" loading="lazy" decoding="async"></span>
+    </a>
+    <a class="tile own monet" href="programvare.html#d-daedalus">
+      <span class="tile-text">
+        <strong class="tile-name">Daedalus</strong>
+        <span class="tile-line"><span lang="en">A desktop coloured by the picture on the wall.</span><span lang="nb">Et skrivebord farget av bildet på veggen.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 30rem)" srcset="assets/on-daedalus-ts.webp" width="1100" height="1397"><img class="tab" src="assets/on-daedalus-t.webp" width="1144" height="1019" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
+    <a class="tile" href="programvare.html#d-papercut">
+      <span class="tile-text">
+        <strong class="tile-name">Papercut Labs</strong>
+        <span class="tile-line"><span lang="en">Three small tools, each for one chore.</span><span lang="nb">Tre små verktøy, hvert for én oppgave.</span></span>
+        <span class="go"><span lang="en">Learn more</span><span lang="nb">Les mer</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 30rem)" srcset="assets/on-papercut-ts.webp" width="1100" height="1397"><img class="tab" src="assets/on-papercut-t.webp" width="1144" height="1019" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
   </div>
-  <div class="peek" aria-hidden="true"><img alt="" decoding="async"></div>
+</div>
 </section>
 
 <!-- What the opening is, in numbers that were measured rather than chosen.
      The colophon has the method behind each one and the goals that failed. -->
-<section id="made" class="wrap made" aria-labelledby="made-h">
-  <header class="sec-head">
-    <h2 id="made-h"><span lang="en">The city at the top</span><span lang="nb">Byen øverst på siden</span></h2>
-    <p lang="en">It is not a video and not a photograph. Your browser draws it from the same data a surveyor would use, with the sun, the moon and the stars where they stand over Bergen this minute and the weather MET Norway reports for it. Every number below was measured, and the colophon says how.</p>
-    <p lang="nb">Det er ikke en video og ikke et foto. Nettleseren din tegner det fra de samme dataene en landmåler ville brukt, med sola, månen og stjernene der de står over Bergen akkurat nå, og været Meteorologisk institutt melder. Hvert tall under er målt, og kolofonen forteller hvordan.</p>
+<section id="made" class="band made" aria-labelledby="made-h">
+<div class="wrap">
+  <header class="center">
+    <h2 id="made-h"><span lang="en">Not a video.<br>Not a photograph.</span><span lang="nb">Ikke en video.<br>Ikke et foto.</span></h2>
+    <p lang="en">The city at the top is drawn by your browser from survey data, with the sun, the moon and the weather as they are over Bergen right now.</p>
+    <p lang="nb">Byen øverst tegnes av nettleseren din fra oppmålingsdata, med sola, månen og været slik de er over Bergen akkurat nå.</p>
   </header>
+
+  <ul class="lights">
+    <li><img src="assets/bergen/poster-day-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Day</span><span lang="nb">Dag</span></b><span class="when"><span lang="en">20 August, 14:00</span><span lang="nb">20. august kl. 14.00</span></span></li>
+    <li><img src="assets/bergen/poster-dusk-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Dusk</span><span lang="nb">Skumring</span></b><span class="when"><span lang="en">12 December, 15:45</span><span lang="nb">12. desember kl. 15.45</span></span></li>
+    <li><img src="assets/bergen/poster-blue-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Blue hour</span><span lang="nb">Blåtime</span></b><span class="when"><span lang="en">12 December, 16:50</span><span lang="nb">12. desember kl. 16.50</span></span></li>
+    <li><img src="assets/bergen/poster-night-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Night</span><span lang="nb">Natt</span></b><span class="when"><span lang="en">12 December, 21:30</span><span lang="nb">12. desember kl. 21.30</span></span></li>
+  </ul>
 
   <dl class="figures">
     <div>
+      <dt>11&nbsp;491</dt>
+      <dd><span lang="en">buildings, nearly all at the height a laser measured</span><span lang="nb">bygninger, nesten alle i høyden laseren målte</span></dd>
+    </div>
+    <div>
+      <dt>5&nbsp;080</dt>
+      <dd><span lang="en">stars, each where it stands in the sky tonight</span><span lang="nb">stjerner, hver der den står på himmelen i natt</span></dd>
+    </div>
+    <div>
       <dt><span lang="en">0.3′</span><span lang="nb">0,3′</span></dt>
-      <dd lang="en">Median error in the sun’s position against astropy: a hundredth of its width.</dd>
-      <dd lang="nb">Medianavvik i solas posisjon mot astropy: en hundredel av solas bredde.</dd>
+      <dd><span lang="en">median error in the sun’s position, a hundredth of its width</span><span lang="nb">medianavvik for sola, en hundredel av bredden dens</span></dd>
     </div>
     <div>
-      <dt>11&#8239;491</dt>
-      <dd lang="en">Buildings from OpenStreetMap, nearly all at the height Kartverket’s laser measured.</dd>
-      <dd lang="nb">Bygninger fra OpenStreetMap, nesten alle i høyden Kartverkets laser målte.</dd>
-    </div>
-    <div>
-      <dt>5&#8239;080</dt>
-      <dd lang="en">Stars from the Yale Bright Star Catalogue, each where it stands tonight.</dd>
-      <dd lang="nb">Stjerner fra Yale Bright Star Catalogue, hver der den står i natt.</dd>
-    </div>
-    <div>
-      <dt data-fig="ms"><span lang="en">14 ms</span><span lang="nb">14 ms</span></dt>
-      <dd lang="en">Per frame at 1440 × 900 on an ordinary laptop’s built-in graphics.</dd>
-      <dd lang="nb">Per bilde i 1440 × 900 på en vanlig bærbar PCs innebygde grafikk.</dd>
+      <dt data-fig="ms">14 ms</dt>
+      <dd><span lang="en">a frame, on an ordinary laptop’s built-in graphics</span><span lang="nb">per bilde, på en vanlig bærbars innebygde grafikk</span></dd>
     </div>
   </dl>
 
-  <p class="more"><a href="kolofon.html"><span lang="en">The colophon: every goal, how it was tested, and the ones that could not be done</span><span lang="nb">Kolofonen: hvert mål, hvordan det ble testet, og de som ikke lot seg gjøre</span> <span aria-hidden="true">→</span></a></p>
+  <p class="center"><a class="btn" href="kolofon.html"><span lang="en">How it was made</span><span lang="nb">Slik ble den laget</span></a></p>
+</div>
 </section>
 
 </main>
@@ -898,12 +749,8 @@ main, .hero-in, .hero-foot {
     <p class="field-status live"><span lang="en">Taking work now</span><span lang="nb">Tar oppdrag nå</span></p>
     <a class="mailto" href="mailto:kontakt@alexanderfomin.no">kontakt@alexanderfomin.no</a>
     <p class="field-meta">
-      <span>Oslo &amp; Bergen</span>
-      <span aria-hidden="true">·</span>
       <a href="https://www.linkedin.com/in/cemen-bakin/" rel="me noopener">LinkedIn</a>
-      <span aria-hidden="true">·</span>
       <a href="https://github.com/CemenBakinDev" rel="me noopener">GitHub</a>
-      <span aria-hidden="true">·</span>
       <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
     </p>
     <p class="credits" lang="en">Terrain © Kartverket and weather from MET Norway, CC BY 4.0. Buildings and summits © OpenStreetMap contributors, ODbL. Stars from the Yale Bright Star Catalogue.</p>
@@ -911,7 +758,7 @@ main, .hero-in, .hero-foot {
   </div>
 </section>
 
-<script src="main.js?v=29" defer></script>
-<script type="module" src="home.js?v=29"></script>
+<script src="main.js?v=30" defer></script>
+<script type="module" src="home.js?v=30"></script>
 </body>
 </html>

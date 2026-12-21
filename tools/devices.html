@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Device studio</title>
+<!-- Sets a screenshot in a laptop, a tablet or a phone, drawn here in CSS, to be captured
+     with a transparent ground (Playwright: omitBackground, element #d, at 2x).
+       ?kind=laptop&src=...&w=1000[&ratio=1.6][&pos=50%]    w is the lid's width in px
+       ?kind=tablet&src=...&w=1000&ratio=.8                 w is the whole width
+       ?kind=phone&src=...&w=390&bar=%23000&ink=light       bar is the page's own top colour
+     The devices are nobody's product: a lid, a hinge, a frame and an island. -->
+<style>
+  @font-face { font-family: Inter; src: url(../fonts/inter-latin.woff2) format("woff2"); font-weight: 400 700; }
+  html, body { margin: 0; background: none; }
+  #d { display: inline-block; box-sizing: border-box; font-family: Inter, sans-serif; }
+  .laptop { --w: 1000px; padding: 0 calc(var(--w) * .078) calc(var(--w) * .058); }
+  .laptop .lid {
+    position: relative; width: var(--w); box-sizing: border-box; margin: 0 auto;
+    padding: calc(var(--w) * .0032);
+    border-radius: calc(var(--w) * .026) calc(var(--w) * .026) 0 0;
+    background: linear-gradient(#f2f3f5, #b4b7bc 6%, #8d9096 60%, #6f7278);
+  }
+  .laptop .glass { padding: calc(var(--w) * .0145) calc(var(--w) * .0145) calc(var(--w) * .019); background: #0a0a0b; border-radius: calc(var(--w) * .0232) calc(var(--w) * .0232) 0 0; box-shadow: inset 0 0 0 1px #3a3b40; }
+  .laptop .cam { position: absolute; left: 50%; top: calc(var(--w) * .0088); width: calc(var(--w) * .0048); aspect-ratio: 1; margin-left: calc(var(--w) * -.0024); border-radius: 50%; background: radial-gradient(circle at 40% 40%, #3a4a66, #15171c 60%); }
+  .laptop img { display: block; width: 100%; object-fit: cover; border-radius: calc(var(--w) * .0085) calc(var(--w) * .0085) 0 0; box-shadow: 0 0 0 1px #1d1e21; }
+  .laptop .base {
+    position: relative; height: calc(var(--w) * .0155); margin: 0 calc(var(--w) * -.066);
+    border-radius: calc(var(--w) * .003) calc(var(--w) * .003) calc(var(--w) * .024) calc(var(--w) * .024) / calc(var(--w) * .003) calc(var(--w) * .003) calc(var(--w) * .019) calc(var(--w) * .019);
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / .34), transparent 2.2%, rgb(255 255 255 / .28) 4%, transparent 9%, transparent 91%, rgb(255 255 255 / .28) 96%, transparent 97.8%, rgb(0 0 0 / .34)),
+      linear-gradient(#f4f5f7, #d3d5d9 22%, #b9bcc1 52%, #83868c 84%, #56585d);
+    box-shadow: 0 calc(var(--w) * .006) calc(var(--w) * .008) rgb(0 0 0 / .26), 0 calc(var(--w) * .02) calc(var(--w) * .03) rgb(0 0 0 / .2);
+  }
+  .laptop .base::before { content: ""; position: absolute; left: 50%; top: 0; width: 15.5%; height: 42%; transform: translateX(-50%); border-radius: 0 0 calc(var(--w) * .01) calc(var(--w) * .01); background: linear-gradient(90deg, #8b8e94, #c3c5ca 10%, #c9cbd0 90%, #8b8e94); box-shadow: inset 0 1px 1px rgb(0 0 0 / .3); }
+  .tablet { --w: 1000px; padding: calc(var(--w) * .01) calc(var(--w) * .05) calc(var(--w) * .07); }
+  .tablet .body { position: relative; width: var(--w); box-sizing: border-box; padding: calc(var(--w) * .0036); border-radius: calc(var(--w) * .052);
+    background: linear-gradient(135deg, #f4f5f7, #a9acb2 12%, #83868c 50%, #b9bcc2 88%, #eceef1);
+    box-shadow: 0 calc(var(--w) * .012) calc(var(--w) * .045) rgb(0 0 0 / .2), 0 0 calc(var(--w) * .008) rgb(0 0 0 / .14); }
+  .tablet .glass { padding: calc(var(--w) * .0275); background: #0a0a0b; border-radius: calc(var(--w) * .0484); box-shadow: inset 0 0 0 1px #3a3b40; }
+  .tablet .cam { position: absolute; left: 50%; top: calc(var(--w) * .0145); width: calc(var(--w) * .0085); aspect-ratio: 1; margin-left: calc(var(--w) * -.0042); border-radius: 50%; background: radial-gradient(circle at 40% 40%, #3a4a66, #15171c 60%); }
+  .tablet img { display: block; width: 100%; object-fit: cover; border-radius: calc(var(--w) * .021); box-shadow: 0 0 0 1px #1d1e21; }
+  .phone { --u: 1px; padding: 0 calc(var(--u) * 26) calc(var(--u) * 44); }
+  .phone .frame { position: relative; width: calc(var(--u) * 390); padding: calc(var(--u) * 15); border-radius: calc(var(--u) * 70);
+    background: linear-gradient(90deg, #7d8086, #f1f2f4 .9%, #b4b7bc 2.4%, #55575c 5%, #55575c 95%, #b4b7bc 97.6%, #f1f2f4 99.1%, #7d8086);
+    box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 26) rgb(0 0 0 / .26), 0 0 calc(var(--u) * 5) rgb(0 0 0 / .2); }
+  .phone .frame::before { content: ""; position: absolute; inset: calc(var(--u) * 4.5); border-radius: calc(var(--u) * 65.5); background: #050506; }
+  .phone .k { position: absolute; width: calc(var(--u) * 3.5); border-radius: calc(var(--u) * 2); background: linear-gradient(90deg, #a9acb1, #5a5c61); }
+  .phone .screen { position: relative; overflow: hidden; border-radius: calc(var(--u) * 55); aspect-ratio: 390 / 844; background: var(--bar, #000); }
+  .phone .status { position: relative; height: calc(var(--u) * 54); color: var(--ink, #fff); font: 600 calc(var(--u) * 16.5)/1 Inter, sans-serif; letter-spacing: -.02em; }
+  .phone .status span { position: absolute; left: calc(var(--u) * 52); top: calc(var(--u) * 22); }
+  .phone .status svg { position: absolute; right: calc(var(--u) * 34); top: calc(var(--u) * 22.5); height: calc(var(--u) * 13); width: auto; }
+  .phone .isle { position: absolute; left: 50%; top: calc(var(--u) * 12); width: calc(var(--u) * 122); height: calc(var(--u) * 35); margin-left: calc(var(--u) * -61); border-radius: 99px; background: #000; box-shadow: 0 0 0 calc(var(--u) * 1) #26272a; }
+  .phone img { display: block; width: 100%; }
+</style>
+<div id="d"></div>
+<script>
+  const q = new URLSearchParams(location.search), d = document.getElementById("d"), w = +q.get("w"), src = q.get("src");
+  d.className = q.get("kind");
+  if (d.className === "laptop") {
+    d.style.setProperty("--w", w + "px");
+    d.innerHTML = `<div class="lid"><div class="glass"><img></div><i class="cam"></i></div><div class="base"></div>`;
+    d.querySelector("img").style.cssText = `aspect-ratio:${q.get("ratio") || 1.6};object-position:${q.get("pos") || "50%"} 0`;
+  } else if (d.className === "tablet") {
+    d.style.setProperty("--w", w + "px");
+    d.innerHTML = `<div class="body"><div class="glass"><img></div><i class="cam"></i></div>`;
+    d.querySelector("img").style.cssText = `aspect-ratio:${q.get("ratio") || .8};object-position:50% 0`;
+  } else {
+    d.style.setProperty("--u", w / 390 + "px");
+    d.style.setProperty("--bar", q.get("bar") || "#000");
+    d.style.setProperty("--ink", q.get("ink") === "dark" ? "#111" : "#fff");
+    d.innerHTML = `<div class="frame"><i class="k" style="left:calc(var(--u)*-3);top:16%;height:4%"></i><i class="k" style="left:calc(var(--u)*-3);top:22.5%;height:7.4%"></i><i class="k" style="left:calc(var(--u)*-3);top:31.5%;height:7.4%"></i><i class="k" style="right:calc(var(--u)*-3);top:26%;height:11.5%;transform:scaleX(-1)"></i>
+      <div class="screen"><div class="status"><span>9:41</span><svg viewBox="0 0 70 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx=".8"/><rect x="4.6" y="5.6" width="3" height="7.4" rx=".8"/><rect x="9.2" y="3" width="3" height="10" rx=".8"/><rect x="13.8" y="0" width="3" height="13" rx=".8"/><path d="M29.5 2.6c2.5 0 4.8 1 6.500 2.600l1.300-1.400A11.300 11.300 0 0 0 29.500.7c-3 0-5.800 1.200-7.800 3.100L23 5.200a9.400 9.400 0 0 1 6.500-2.600Zm0 4c1.400 0 2.700.5 3.700 1.400l1.300-1.400a7.300 7.300 0 0 0-10 0L25.800 8c1-.9 2.300-1.400 3.700-1.400Zm0 3.700c-.8 0-1.500.3-2 .8l2 1.900 2-1.900c-.5-.5-1.200-.8-2-.8Z"/><rect x="43.600" y=".6" width="22.500" height="11.800" rx="3.600" fill="none" stroke="currentColor" stroke-opacity=".45"/><rect x="45.300" y="2.300" width="19.100" height="8.400" rx="2.200"/><path d="M67.700 4.300v4.400c.9-.4 1.500-1.200 1.500-2.200s-.6-1.800-1.500-2.200Z" opacity=".5"/></svg></div><img><i class="isle"></i></div></div>`;
+  }
+  const img = d.querySelector("img"); img.src = src; img.decode().then(() => document.fonts.ready).then(() => { document.title = "ready"; });
+</script>

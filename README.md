@@ -10,7 +10,7 @@ without their comments, so its first screen fits in the first 14 KB
 bumping `?v=`; `--check` says whether index.html is stale).
 
 ```
-index.html        the opening scene, the languages, the work index, the figures
+index.html        the opening scene, the introduction, the work, the city
 nettsider.html    the client websites, as chapters
 programvare.html  the software, as chapters
 kolofon.html      the colophon: each goal, how it was tested, the numbers
@@ -21,11 +21,11 @@ first.css         the first screen: tokens, reset, the bar, the opening scene
                   (copied into index.html by tools/first_screen.py)
 styles.css        everything else: layout below the fold, the other pages,
                   and the print stylesheet
-fonts/            the three families, self-hosted (Latin subset, SIL OFL), the
-                  Russian line's Cyrillic letters and the serif's figure one
-                  (Instrument Serif's reads as an l) from Noto Serif Display, and
-                  fallback faces scaled to their widths (tools/fallbacks.html
-                  measures them), so nothing moves when a font arrives
+fonts/            Inter (400 to 700 with optical sizes, Latin, and Cyrillic for
+                  the Russian introduction), IBM Plex Mono for code, both SIL
+                  OFL, and Arial scaled to Inter's widths as the fallback
+                  (tools/fallbacks.html measures it), so nothing moves when a
+                  font arrives
 sw.js             the offline copy: keeps what this browser loaded, see Offline
 light.js          picks the still for the light outside; copied inline into
                   index.html's head by tools/first_screen.py
@@ -33,8 +33,7 @@ main.js           language memory, theme memory, the bar, the introductions,
                   and the console greeting (its skyline is written by
                   tools/console_art.py from skyline.svg; rerun after a bake)
 home.js           starts the opening scene, writes its readout, places the
-                  summit labels, the time control (dial, moments, drag), and
-                  the screenshot that follows the pointer
+                  summit labels, and the time control (dial, moments, drag)
 bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   (MET + NOAA, cached by Expires), calendar.js (which
                   decorations a moment gets, and the firework schedule),
@@ -127,6 +126,13 @@ sees the city higher and more fjord under the name; that changes the pitch
 only, so it needs no re-bake, but the stills must be re-rendered after
 changing it.
 
+**How bright a day is.** The eye's target (`key` in scene.js) is mid-grey for a
+low sun and rises with `high`, 0 below ten degrees of sun and 1 from about
+thirty. Without it every noon was exposed like an evening, which two fresh-eyes
+reviewers read as "dusk" at 11 on 17 May. The last pass gives a high sun the
+contrast and colour the extra light costs (`uHigh`). December, dusk and night
+never reach it. The day still and the colophon's terrain picture do.
+
 **Re-rendering the posters and share image.** A gitignored lab page
 (`_lab.html`, not in the repo) drives `bergen/scene.js` with a fixed time and
 weather, `&still&scale=1&clean`. The stills, 1920 x 1080 and 860 x 1864, saved
@@ -136,6 +142,21 @@ night at 20:30 UTC, all with `wx=0.15,0.05,0,0,-1,0.7,120,1`; day at
 index.html give those moments in Norwegian time. The share image is the dusk
 frame at 1200 x 630 with the name set over it. Run `tools/first_screen.py`
 after a re-render (it makes the 32-pixel copies).
+
+A tall screen's camera turns 4.5 degrees left of a wide one's (`tall` in
+scene.js), so Ulriken stands whole on a phone and Fløyen closes the picture; the
+tall stills must be rendered with the same turn or they jump when the scene
+takes over.
+
+**The colophon's pictures** (`assets/bergen/colo-*.webp`, 1680 x 760) come from
+the same lab page with `&cam=-1705,-1861,60,HEADING,PITCH,FOV`: sun 146,1.6,54
+at 2026-12-22 09:20 UTC, terrain 125,2.6,44 at 2026-08-20 16:30, aurora 20,11,74
+at 2026-12-10 22:00 with `kp=9`, midsummer 137,1.4,58 at 2026-06-21 21:30, New
+Year 131,3.4,44 at 2026-12-31 23:02:27 (the second matters: most others catch a
+burst at its first flash, a white blob), Fløibanen 113,3.2,26 at 2026-12-12 15:40,
+fog 131,1.6,54 at 2026-12-12 14:30 with fog 0.8. The name is a crop of the live
+page on calm water. Those that show windows go stale when the lamps' colour or
+brightness changes in `shaders.js`; re-render them with the posters.
 
 **Fløibanen.** `bergen/floibanen.js` holds the timetable as rules, read off
 floyen.no/floibanen/apningstider on 2026-12-13 (opening hours, the :00/:30
@@ -280,31 +301,85 @@ clients this site is for are Norwegian. Only a remembered choice from the EN/NO
 switch moves it. If you add a page, set both attributes and press the NO button
 (`aria-pressed="true"`), not EN.
 
-**Colour.** The page has **no accent colour**, and that is the rule the whole
-design hangs on: every colour a visitor sees belongs to the work being shown —
-Eltervåg's red, LC Pulverlakk's gold, the screenshots. Emphasis is contrast, an
-underline, or a dot. If you add a hue to the chrome, the client sites stop being
-the loudest thing on the page.
+**The look, since 2026-12-21.** Twelve rules, from a study of the interfaces that do
+this best, and where they live:
 
-Dark is the ground the page was designed on. `:root` is the dark palette; light
-is re-declared under `[data-theme="light"]` and under a light OS. `--ink-3`
-carries every mono label — if you change it, check it stays above 4.5:1 on
-`--ground` in *both* themes; it was under before.
+1. One typeface. Rank is size and weight (600 or 400), nothing else. Inter,
+   served from here. Mono is for code.
+2. The work is the hero: big pictures, readable at the size they are shown.
+3. One idea to a section, and air around it (`.band`, up to 144 px).
+4. Few words. A tile has a name, one line and a link; a write-up has one
+   statement, its explanation, and the rest behind a pill.
+5. Sentence case, no numbering, no rules drawn between things that a gap
+   separates already.
+6. One accent, `--link` / `--fill`, and it means "press this". Every other
+   colour belongs to the work or the scene.
+7. Neutral grounds that take turns: `--ground`, `--alt`, and `--card` under a
+   picture. On the front page one tile in each row stands on its own product's
+   colour instead (`.own`, and `.sea` for Time Heist), so the wall has a
+   rhythm; its link is then in the tile's ink. Nowhere else.
+8. Cards with one soft radius (`--round`, 28 px). No shadows on them.
+9. Pills for buttons, 44 px high; a chevron for a link that leads on.
+10. Glass only for what floats over something: the bar, the hero's controls.
+11. Motion short and calm (`--ease`, `--out`), tied to what the reader did.
+12. Two-tone text: the statement in `--ink`, what goes on from it in `--ink-2`.
 
-**Type.** Three faces with three jobs. Instrument Serif appears exactly four
-times — the name, the project titles, and the two closing statements. Schibsted
-Grotesk (a grotesque commissioned by the Norwegian media group) does everything
-readable. IBM Plex Mono is labels and data only.
+Dark and light are the same page: `:root` is the dark palette, light is
+re-declared under `[data-theme="light"]` and under a light OS, and `.alt`
+changes what a card is on it. `--ink-3` carries the smallest type: keep it
+above 4.5:1 on every ground.
 
-**Depth.** Exactly one thing on the page is lifted off the ground: `.frame`,
-the stage a screenshot sits on. Nothing else gets a shadow, and nothing else is
-a card — that is what keeps the evidence reading as the point.
+**The shade under the name.** The scrim over the scene (`.scene::after`) is as
+light as the type allows, and there is none over the city. After a change to
+it, to the hero's type or to the scene's light, measure the contrast behind
+the name, the line over it and the bar at several hours of a December and a
+June day: the name needs 3:1, the small type 4.5:1.
 
-**A new project.** Three pieces go together: a row in the home page's work
-index (`.index`, with `data-shot` pointing at its screenshot), an
-`<a class="pcard" href="#d-NAME">` in its page's `.track`, and a
-`<div class="detail" id="d-NAME">` in that page's `.details`. A website also
-needs a desktop shot and a phone shot, captured at 1440×900 and 390×844.
+**The screens.** Every screenshot stands in a laptop, a tablet or a phone drawn
+by `tools/devices.html`: metal edge, shadow, transparent ground. What is on the
+screen is always the real, running thing; only the device is drawn, and it is
+nobody's product. On the front page no two neighbours are staged alike, and
+each shows what its tile's line says (the haulage firm's phone, because the line
+is about the number being a button). Open the page with
+`?kind=laptop&w=900&src=...`, `?kind=tablet&w=640&ratio=.888&src=...` or
+`?kind=phone&w=330&bar=COLOUR&src=...` (`bar` is the page's own top colour, for
+the status bar) in Playwright at 2x, wait for the title `ready`, and capture
+`#d` with `omitBackground: true`. Save as `assets/on-NAME.webp` (laptop, 2082
+px), `on-NAME-s.webp` (the same, 1160 px) and `on-NAME-m.webp` (phone), from
+the site at 1120 x 700 and 390 x 790.
+
+**One readable thing per tile.** The front page's tablets are photographed at
+the width that makes their text readable on the tile, not at a tablet's:
+`on-NAME-t.webp` from a page 600 to 707 px wide, and `on-NAME-ts.webp` from one
+345 to 420 px wide for a phone (a `<picture>` picks it under 30rem). They run out
+under the tile's foot, and since every length in `.tile-media` is a share of the
+tile, the foot cuts at the same line at every width: .986 of the page's width
+down the page on a wide tile, 1.431 on a phone's. `tools/fit_tiles.mjs` (needs
+Playwright) lists the widths at which that line falls between two lines of text.
+Used: LC Pulverlakk 600 x 740 and 420 x 800, Leadbot 640 and 345 (there
+without its background glow, which stops at a hard edge on so narrow a page),
+Papercut 665 and 355, Daedalus 707 and 620 px of the right of the screen. Staged with
+`kind=tablet&w=520` and `w=500`, then cut just under the line.
+
+Blurt's phones are its web
+build on its built-in sample data (`npx expo start --web`, no `.env`).
+
+**Two of the sites ask for the device's own font.** soulscaler.no and the
+Papercut page use `-apple-system`, so an iPhone or a Mac shows them in SF Pro
+and this machine in Arial, which no reader should take for a choice. When
+photographing them, declare `SF Pro Display`, `SF Pro Text` and `Segoe UI` as
+`@font-face` over `fonts/inter-latin.woff2` (its nearest relative that may be
+used here). It is a stand-in: Windows really does get Arial on soulscaler.no,
+and the day that site ships a font of its own this note can go.
+
+**The islands** are not screenshots: `tools/light_islands.py` takes the heights
+and colours the game's headless lens reads out of the code and lights them, on a
+transparent ground so the tile's `.sea` is the water.
+
+**A new project.** Four pieces go together: a tile on the home page (`.tile`),
+a small device in its page's `.chapters` (`assets/thumb-NAME.webp`, 228 x 150,
+transparent), a `<div class="detail" id="d-NAME">` in that page's `.details`,
+and its alt texts in `ALTS`.
 
 **What the intro is for.** It says what is on offer, in plain terms, because a
 row of screenshots does not: a visitor who has not met you cannot tell from
@@ -314,57 +389,24 @@ firm's phone number and the coating shop's corrosion class are both quoted from
 the panels, and Leadbot's 405 tests and Time Heist's 41 700 lines are the same
 numbers the cases carry.
 
-**Chapters, since v12.** The work pages used to put their projects in a
-sideways row of cards that opened one write-up at a time. It hid most of the
-work behind a scroll few people made, and opening one project closed another.
-The row is now a table of contents made of plain links, and every write-up is
-open beneath it as a numbered chapter (`.details` / `.detail`, numbered by a CSS
-counter). The old row and panel rules are still in `styles.css`, overridden in
-the "chapters" section, with their history in git.
-
-**The opening field** was `hero.js`'s seven drawn ridges until v12; it is now
-the live scene described at the top of this file.
-
-**The ridges interfere; they do not scroll.** Each layer is the sum of two
-profiles at different spatial frequencies drifting in opposite directions
-(`DRIFT`, `COUNTER`, `BLEND` at the top of the file). A single profile pushed
-sideways is rigid — the skyline at the right edge is the one that reaches the
-left edge a minute later, and it reads as a photograph being dragged past. Two
-counter-drifting profiles never repeat, so crests rise, lean and sink into one
-another while the mountain stays where it is. `REGAIN` scales the deviation back
-up, because averaging two profiles narrows the swing and the ridges would
-otherwise sit lower than `band()` asks for. `DRIFT` is slower than the old
-scroll on purpose: the interference carries the motion now.
-
-**The ridges are sized by the narrower dimension, not by the height.** Amplitude
-and the vertical spread of the layers used to be fractions of `H` alone, and the
-cycle count was fixed. A phone is a third of a laptop's width and just as tall,
-so it drew the same number of ridges at the same height into a third of the
-horizontal room: the peaks came out as stretched spikes running the length of
-the screen. `unit()` is `min(H, W * 0.9)` and `cycles()` scales with width down
-to a floor of 0.55, so a narrow screen gets fewer, broader, shorter ridges — a
-horizon band rather than a comb. Both collapse to exactly the old values when
-`W * 0.9 >= H`, which is every desktop shape, so the wide case is untouched.
-`band(depth)` is the one description of the silhouette; the haze gradients and
-the filled path both read from it, so they cannot drift apart.
-
-Projects are not numbered: five of them are not a sequence, so the order
-carries no meaning the reader needs.
+**Chapters.** Every write-up is open, one under the other (`.details` /
+`.detail`), on grounds that take turns counted from the end, so the last one
+always stands on the page's own ground and the ridge under it has a sky. The
+row of thumbnails at the top is a table of contents made of plain links.
 
 **The studio's own site is one of the three cases.** `nettsider.html` shows two
-client sites and soulscaler.no itself, and it comes first: the first `.pcard`
-is both the leftmost one in a row that scrolls sideways and the one that opens
-on arrival, so anything placed third is off the right edge until the reader
-scrolls for it. Its numbers are counted off the live page (six services, two projects,
-one repeated action), so re-count them if that page is rebuilt.
+client sites and soulscaler.no itself, first. Its numbers are counted off the
+live page (six services, two projects, one repeated action; last on
+2026-12-21), so re-count them if that page is rebuilt. Its chat was the case's
+main claim until that day, when the provider answered that the account behind
+it is deleted: look at the live page before writing about it again.
 
 **Client credit, and the one personal role line.** The website cases still
 credit `Studio: SoulScaler` per project and claim no individual role there,
 because a studio credit is verifiable from soulscaler.no and a per-project one
 is not. The role is stated once, about the person rather than about any single
 case: `Software engineer at SoulScaler` / `Programvareingeniør i SoulScaler`, in
-the hero (`.affil`), in the three introductions, and in the closing field on
-every page. Every `SoulScaler` in a spec list links to soulscaler.no, so the
+the hero (`.affil`) and in the three introductions. Every `SoulScaler` in a spec list links to soulscaler.no, so the
 claim is one click from its check. Keep it that way — a role line is only worth
 having if a client could read it back to you.
 
@@ -388,35 +430,20 @@ Then crop and convert with Pillow (`quality=86, method=6`). The Leadbot image
 must come from that tool's `rapport --demo` output, which uses invented
 businesses — never from `oversikt.html`, which holds real leads, and never
 including the page footer, which carries the client's registered address. The
-current one (2026-12-13) is the demo's table at 1060 px with the actions and
-website columns hidden, three of its rows, and the chips' glow switched off,
-so its type is legible at the panel's width. Its priority stripe (a 36 px bar
-of saturated blue on each row) and the table box's own rounded border are off
-too: the site's panel frames and rounds the picture, and a second rounded box
-inside it read as a box in a box.
+current one (2026-12-21) is the top of that page at 1120 x 700, and at
+880 x 990 for the tablet, with only the block of outreach counters
+(`.utsendelse`, all zeros in the demo) left out.
 
 **Numbers instead of paragraphs.** Each project leads with its `.count`: the
-numerals set large in the serif, the words under each at reading size. This
-is the page's own argument applied to itself: it claims a result should be a
-number rather than an adjective. The four about the scene on the front page
-(`.figures`) are the same component. One rule above, no rules between cells,
-and a fixed track of four columns on a wide screen (two on a phone), so every
-strip on the site keeps the same rhythm and a short one leaves columns empty
-rather than stretching.
-
-It went through a stat row of tiles first, big numeral over a small uppercase
-label, and that was a mistake worth recording: it read as a template, and
-worst where it mattered, Study Hub showing "0 DEPENDENCIES" beside "0
-ACCOUNTS". The words stay ordinary text, so "0 accounts needed" is a claim.
+numerals large, the words under each at reading size, on the same four columns
+as the text and the facts below. The four about the scene on the front page
+(`.figures`) are the same idea, centred.
 
 Every figure must be checkable against the project's own output. Do not round
 one up to look better, and do not invent one to balance the line. The
 explanatory prose lives in the `<details>` under it.
 
-**No "read more" on the cards.** The whole card is the link; an arrow and a
-label inside it are furniture, and that pattern — screenshot, title, mono
-subtitle, "Read more →" — is the stock generated card. The open state is
-carried by the border.
+**The whole tile is the link.** "Les mer" on it is a span, there to say so.
 
 **Motion must never be able to hide content.** Two rules, both learned by
 shipping the bug: the panel's height is not interpolated (the
@@ -431,12 +458,12 @@ on the site. It was caught by measuring the rendered colour of the name in a
 screenshot (62 where `--ink` is 10) rather than by looking at it, which is worth
 remembering: a fade mid-flight and a contrast bug are indistinguishable by eye.
 
-**The home page is five beats.** The opening scene, the three languages, the
-work index, the figures (four measured numbers about the scene, each explained
-in the colophon), and the closing field with the address. The introduction
-comes before the work: a visitor who has just read who this is should find the
-work under that sentence, and the last line of each introduction, "Du kan se
-det jeg har bygget nedenfor", points at it.
+**The home page is five beats.** The opening scene, the introduction, the work
+(websites, then software), the city (the four lights and four measured numbers,
+each explained in the colophon), and the closing field with the address. The
+introduction comes before the work: a visitor who has just read who this is
+should find the work under that sentence. It is shown in the site's language,
+with one link to the Russian one.
 
 **The page ends where it began.** The closing field's skyline is the ridge
 line seen from the opening scene's camera, traced through the same terrain by
@@ -460,8 +487,7 @@ so it takes `currentColor` and follows the theme; as an image it would have
 stayed the favicon's fixed near-black on a light bar. The bar's peak is drawn
 larger than the favicon's, because inside the rounded square the glyph is
 inset by the square, and at the favicon's proportions on its own it read as a
-stray letter rather than a mark. A hairline separates it from the name, which is what makes the two
-read as one lockup.
+stray letter rather than a mark.
 
 **The three languages are shown, not claimed.** `#tongues` holds the same
 sentence and the same introduction in Norwegian, English and Russian. Flags were considered and
@@ -469,32 +495,20 @@ rejected: a flag claims a country, not a language, and "fluent" written next to
 your own name is exactly the unverifiable adjective the rest of this site
 argues against. The old table that said "Norsk — FLUENT" three times is gone.
 
-**One sentence at a time, under a switch (2026-12-13).** It used to show all
-three sentences at once, the open one large and the other two smaller and grey,
-with a mono hint under them. Two fresh-eyes reviewers in a row called it the
-busiest spot on the site: four typographic voices in one block. Now `main.js`
-shows one sentence, in the language the site is read in, with its introduction
-beside it (under it on a phone), and adds a switch of three codes, `NO EN RU`,
-set exactly as the bar's `EN NO`. Each code is named in its own language for a
-screen reader (Norsk, English, Русский). Switching the site's language switches
-the sentence. The markup holds the three as plain paragraphs, open, so with the
-script blocked all three introductions are simply readable. The sentence and its
-lines arrive by position only, never opacity: a stalled animation must not be
-able to hide the text. Coming out of `display: none` restarts that by itself,
-so the script has nothing to restart.
-
-**The About blocks.** `.blocks` is a grid whose `gap: 1px` over a `--line`
-background *is* the hairline grid — there are no borders on the blocks
-themselves. That means an empty cell shows up as a grey rectangle, so the block
-count has to fill its rows: with two columns, `.block-wide` spans both, and the
-current set (languages wide, two half blocks, availability wide) leaves no hole.
-Add a fifth block and you have to re-check that.
+**One introduction at a time, with one link to the third (2026-12-21).** It has
+been three sentences at once, then one under a switch of three codes. A
+fresh-eyes reviewer read that switch as a second `NO EN` contradicting the
+bar's. Now `main.js` shows the introduction in the language the site is read
+in, and adds one link beside its two actions, "По-русски", in the script of the people it is
+for; while Russian is open it leads back. The markup holds all three as plain
+paragraphs, so with the script blocked they are simply readable. They arrive by
+position only, never opacity: a stalled animation must not hide the text.
 
 ## Print
 
 **One caveat from the split:** `Ctrl+P` no longer prints a complete CV from one
-page. Each page prints its own part — the home page gives the summary, the
-about blocks, the method and the contact details; the two work pages print
+page. Each page prints its own part: the home page gives the summary, a line
+per project and the contact details; the two work pages print
 their projects. Printing all three gives the same document as before, in three
 passes. If a single-press CV matters more than the split, that is the thing to
 undo.
@@ -502,9 +516,7 @@ undo.
 `⌘P` / `Ctrl+P` produces a CV: each project's summary line, its
 specification strip and its one hard fact, without the images, the expanders or
 the long-form prose. That layout is a self-contained block at the bottom of
-`styles.css`. It prints the *About* block as two columns and forces `.specs` to
-a fixed four, because A4 is narrower than every layout breakpoint on the page
-and the responsive grids would otherwise collapse to one column each.
+`styles.css`.
 
 ## The missing page
 

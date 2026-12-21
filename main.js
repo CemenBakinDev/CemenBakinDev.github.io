@@ -43,10 +43,10 @@
      default page was describing the screenshots in English. */
 
   var ALTS = {
-    "ss-desk": ["SoulScaler's home page: the headline Nettsiden selger. Systemet følger opp. in white over a dark starfield, two buttons beneath it, and the AI chat open in the corner.",
-       "SoulScalers forside: overskriften Nettsiden selger. Systemet følger opp. i hvitt over en mørk stjernehimmel, to knapper under, og AI-chatten åpen i hjørnet."],
-    "ss-mob": ["The same page on a phone, the headline stacked over four lines and the chat prompt sitting above its button.",
-       "Samme side på mobil, med overskriften stablet over fire linjer og chat-meldingen over knappen sin."],
+    "ss-desk": ["SoulScaler's home page: the headline Nettsiden selger. Systemet følger opp. in white over a dark starfield and two buttons beneath it.",
+       "SoulScalers forside: overskriften Nettsiden selger. Systemet følger opp. i hvitt over en mørk stjernehimmel og to knapper under."],
+    "ss-mob": ["The same page on a phone, the headline stacked over four lines with the buttons beneath it.",
+       "Samme side på mobil, med overskriften stablet over fire linjer med knappene under."],
     "el-desk": ["Eltervåg Gruppen's home page: the headline Folk, biler og utstyr når du mangler kapasitet, beside a photograph of a white Scania truck.",
        "Eltervåg Gruppens forside: overskriften Folk, biler og utstyr når du mangler kapasitet, ved siden av et bilde av en hvit Scania-lastebil."],
     "el-mob": ["The same page on a phone, the headline stacked and the phone number still in the bar.",
@@ -55,10 +55,14 @@
        "LC Pulverlakks forside: overskriften Overflatebehandling for industri som stiller krav over et mørkt bilde av en lakkeringsboks."],
     "lc-mob": ["The same page on a phone, with the corrosion classes still in the opening paragraph.",
        "Samme side på mobil, med korrosjonsklassene fortsatt i ingressen."],
-    "leadbot": ["Leadbot's review table: three businesses, each with a verdict chip reading bad site, social only, or has a good site; the last row is greyed out.",
-       "Leadbots vurderingstabell: tre bedrifter, hver med en merkelapp som sier dårlig side, kun sosiale medier eller har en god side; den siste raden er nedtonet."],
-    "timeheist": ["A contact sheet of eight procedurally generated islands seen from above, each labelled with its name, coastline roundness percentage and summit height.",
-       "Et kontaktark med åtte prosedyregenererte øyer sett ovenfra, hver merket med navn, kystlinjens rundhet i prosent og topphøyde."],
+    "leadbot": ["Leadbot's overview: the headline Who needs a website? in Norwegian, when it was last measured, and figures for businesses found, looked up, queued and leads.",
+       "Leadbots oversikt: overskriften Hvem trenger nettside?, når den sist ble målt, og tall for bedrifter funnet, slått opp, i kø og leads."],
+    "timeheist": ["Eight procedurally generated islands seen from above, on one dark blue sea.",
+       "Åtte prosedyregenererte øyer sett ovenfra, på samme mørkeblå hav."],
+    "blurt-2": ["Today's prompt with the clock counting down, and the others' answers blurred until you have written yours.",
+       "Dagens spørsmål med klokka som teller ned, og svarene til de andre sløret til du har skrevet ditt."],
+    "blurt-3": ["The same screen after the answer is posted: now every answer can be read.",
+       "Samme skjerm etter at svaret er lagt ut: nå kan alle svarene leses."],
     "blurt": ["Blurt's opening screen on a phone: the wordmark set in a serif face, the line One prompt a day. Two minutes to answer, and yesterday's top post.",
        "Blurts åpningsskjerm på mobil: navnetrekket satt i en antikva, linjen One prompt a day. Two minutes to answer, og gårsdagens toppinnlegg."],
     "daedalus": ["The desktop with Monet's Impression, Sunrise as the wallpaper: a terminal with system information at the top left, the bar along the top, and the equaliser panel open on the right with its curve and spectrum.",
@@ -167,69 +171,35 @@
      cards are a table of contents made of ordinary links: nothing to drive. */
 
   /* --- the three languages -----------------------------------------------
-     Each sentence opens the same introduction written in that language. The
-     introductions are open in the markup, so with this file blocked all three
-     are simply readable; the enhancement is the closing. */
+     The introduction exists in Norwegian, English and Russian. It is shown in
+     the language the site is read in, with one link to the third, named in
+     its own language and script; while Russian is open the link leads back.
+     All three are open in the markup, so with this file blocked they are
+     simply readable. */
 
   var tongues = document.getElementById("tongues");
   if (tongues) {
     var lines = Array.prototype.slice.call(tongues.querySelectorAll(".tongue"));
-    if (lines.length) {
-      tongues.setAttribute("data-enhanced", "");
-
-      /* One sentence at a time, with its introduction, and a switch under it
-         set as the bar's EN/NO is: the codes, the open one in full ink. Each
-         button is named in its own language for a screen reader. */
-      var NAMES = { nb: ["NO", "Norsk"], en: ["EN", "English"], ru: ["RU", "Русский"] };
-      var sw = document.createElement("div");
-      sw.className = "tongue-switch";
-      var bios = lines.map(function (line) {
-        return document.getElementById("bio-" + line.getAttribute("lang"));
+    var russian = false;
+    var other = document.createElement("button");
+    other.type = "button";
+    other.className = "tongue-switch";
+    var speak = function () {
+      var site = root.getAttribute("data-lang") === "en" ? "en" : "nb";
+      var want = russian ? "ru" : site;
+      lines.forEach(function (line) {
+        var lang = line.getAttribute("lang"), bio = document.getElementById("bio-" + lang);
+        line.classList.toggle("is-shown", lang === want);
+        if (bio) bio.classList.toggle("is-open", lang === want);
       });
-      var btns = lines.map(function (line, i) {
-        var lang = line.getAttribute("lang"), name = NAMES[lang] || [lang.toUpperCase(), lang];
-        var b = document.createElement("button");
-        b.type = "button";
-        b.textContent = name[0];
-        /* No lang on the button itself: the page hides every [lang="en"]
-           while it is read in Norwegian, and this one must always show. Its
-           name holds the code it shows, so voice control can say it. */
-        b.setAttribute("aria-label", name[1] + " (" + name[0] + ")");
-        b.setAttribute("aria-pressed", "false");
-        if (bios[i]) b.setAttribute("aria-controls", bios[i].id);
-        b.addEventListener("click", function () { show(i); });
-        sw.appendChild(b);
-        return b;
-      });
-      tongues.appendChild(sw);
-
-      var shown = -1;
-      var show = function (k) {
-        if (k === shown) return;
-        shown = k;
-        lines.forEach(function (line, i) {
-          var on = i === k;
-          line.classList.toggle("is-shown", on);
-          btns[i].setAttribute("aria-pressed", String(on));
-          if (bios[i]) bios[i].classList.toggle("is-open", on);
-        });
-        /* Nothing to restart: the sentence and its lines come out of
-           display: none, which starts their arrival again by itself. */
-      };
-
-      /* The sentence in the language the site is read in opens on arrival,
-         Norwegian unless English was chosen: a section whose whole point is
-         "pick one" should not open showing nothing picked. */
-      var pick = function () {
-        var want = root.getAttribute("data-lang") === "en" ? "en" : "nb";
-        for (var i = 0; i < lines.length; i++) if (lines[i].getAttribute("lang") === want) return i;
-        return 0;
-      };
-      show(pick());
-      langButtons.forEach(function (b) {
-        b.addEventListener("click", function () { show(pick()); });
-      });
-    }
+      other.textContent = russian ? (site === "en" ? "In English" : "På norsk") : "По-русски";
+      other.lang = russian ? site : "ru";
+    };
+    tongues.setAttribute("data-enhanced", "");
+    other.addEventListener("click", function () { russian = !russian; speak(); });
+    langButtons.forEach(function (b) { b.addEventListener("click", function () { russian = false; speak(); }); });
+    (tongues.querySelector(".do") || tongues).appendChild(other);
+    speak();
   }
 
   /* --- the bar ----------------------------------------------------------

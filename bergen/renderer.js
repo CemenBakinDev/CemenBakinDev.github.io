@@ -12,8 +12,8 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=29";
-import { ATTRS } from "./gl.js?v=29";
+import * as S from "./shaders.js?v=30";
+import { ATTRS } from "./gl.js?v=30";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -729,6 +729,7 @@ export class Renderer {
     gl.uniform4fv(fin.u.uWx2, f.wx2);
     gl.uniform1f(fin.u.uLens, f.lens);
     gl.uniform1f(fin.u.uNight, f.night);
+    gl.uniform1f(fin.u.uHigh, f.high);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
