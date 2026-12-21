@@ -475,19 +475,19 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAADwBACdASogABIAPtFapE0oJSOiMBgIAQAaCWcAxNgRD+OEySzqXBUEkPuzLr+I64AA/dz5ummaSbnZ7cjuFnLu0QYGo23v94+Zx+qsSMnUayb9+hT/MVVUKM+l69msAsV+Iysvn21DT+p6eg3JMOwisAp6Y5xBzPTheIlGddAAAA==") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAABQBACdASogABIAPtFYpE0oJKMosBgIARAaCWUAxNgQ70J0bvs5C9ZdnH+gAP3eFTLiVfULTU754KRBfL0U0W7VQu3byLBwhu9aIiUJmWPCIPEIi54F/GChkJqhpDgbZURRpLUgiA0+tK1OjoWICD70FNMUOOe6NZaEy7HugAA="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAAAQBACdASogABIAPtFaqU2oJSQiKAqpABoJYwAAKds5BnePjP5PqitcQAD+olPUZlpYwePkW6Oot5eTGUCkQXr/DXL0Xs/B6vzYJEDs7ocAHIew4+MRabfwZs05yZ3vK73RRKgA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAQBACdASogABIAPtFWo0uoJKMhsAgBABoJZwDDNCHfA3xXJzFbQaOSAAD+9WmkCsXODMqo59PiA56yHy9SxVUvuzIFZclYv+eDh3n2w//IYw3VVAAAAA=="); }
+.scene { background: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAABwBACdASogABIAPtFWo0uoJKMisAgBABoJZwC+SCPt1NN7XOcHqrgGqktkQAD93Pm6aZpJudntyO4Wcu7RFWAyfgHmclkkitog9XoUcIvnOQxcuwGiSTn1CXoYlMmqdjl5lmwXTFOPBerkwUqfOamk5k4jTH+3IhmQAA==") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAACwBACdASogABIAPtFYo00oJSMiMBgIAQAaCWUAuwAQ5OhV2wrjCCLjo8Zt2EWAAP5ZNjUW5U122V3crf1N8KT1NJk6Cv+Ivsdv0yVTI9/kHv6Ab3cElwR0ZWRJ0Hdkasgpgt1AVeN3saB0mba8zfo9DtIEFOMxz73WCH10wAAAAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRngAAABXRUJQVlA4IGwAAADQAwCdASogABIAPtFaqU2oJSQiKAqpABoJYwDKAA9q/CChQ7P8iUAA/qJT1GZaWMHj5FfVv3J2tBWI3HQT3DFLJW8ub2Y1j90T5uXhD3N5tH5TSfN+8bWI4tMg7BX/CsjOGEFgSd3i9s8YAAA="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAAAQBACdASogABIAPtFWpEuoJKOhsAgBABoJZwDH5CHfA3u78KXjx6s0AAD+9WmkCsXODYBCrU/rtQ6m2IpGZzuRom67LDcKDrt0uEtzLhmAO6jAAAA="); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAADQAwCdASoQACIAPr1MnkunJCKhtUgA4BeJZQCw7Ch9CcQLcVodo0AA/o03nAbV3emwK4AFxtWaxAAqxU6UhJZukKp7HK00nbKekl4obqgkjr1FZEHjENfodW46GygAAAA="); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAABwBACdASoQACIAPr1KnkunJCKhtUgA4BeJQBOmUJBTBvvIYZI9NzALiiI4AAD+yLMN+ftzonyb/ZCEurnAbLqyoMou9mFozi6ktiW3V9PiGhc7UNpT3PcLRZNE/zigbxAwAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQBACdASoQACIAPslWoUunpSMhtVgIAPAZCUAToAKDbAtJSOfGPw9TAAD+cVz9vhzvBvRF1Whr5aTxyOwgnfTde5Y2l8PL6Sj8+8D2A+SEjHAtZ/f2KFAA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJZQDKACza1Uvv1B9gAAD+93IjvHVmXeHvGibvgG+G37k87pfWdJbby/CN2DViAAA="); }
+.scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJZQCzgCznzEVbH7BLSbWAAP6MIZOFKIhckz5q4w2n2s9O5Cs3DECyaesfOYbpiIr0dpwQOfsEW7MbQ7TJ+xYAAAA="); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAABwBACdASoQACIAPr1MnkunJCKhtUgA4BeJQBOmUI8tBvvIYZI7om5Gbn+MAAD+yLMN+ftzonybt7PxCIjIEIHD1M2VlByqNkcji5lxM3HR1g+GId1SmEvplwA/gb8OleAAAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAwCdASoQACIAPslWoUunpSMhtVgIAPAZCUAToAKDbAqBeObJFIAA/nFc/b4c7wb0RdgFtEJGYWLy8jsIJ303XuWNpe3vIkcK08Zblyuy+b5zV6cYrhK0AAA="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAACQAwCdASoQACIAPsFOn0unpCKhtUgA8BgJZQC/7Cza1X7Pq5IAAP73chyjpQ3v5sQ6tQnZlcbX639xi2RS3XhwmbiYkXwfuAAAAA=="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=32" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=32"></noscript>
+<link rel="stylesheet" href="styles.css?v=33" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=33"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 </head>
@@ -750,7 +750,7 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=32" defer></script>
-<script type="module" src="home.js?v=32"></script>
+<script src="main.js?v=33" defer></script>
+<script type="module" src="home.js?v=33"></script>
 </body>
 </html>

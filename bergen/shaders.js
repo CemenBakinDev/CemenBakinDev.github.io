@@ -208,14 +208,17 @@ vec3 aces(vec3 x) {
 `;
 
 /* ------------------------------------------------------------------------ */
-/* Full-screen triangle, shared by every screen pass. */
-export const FULL_VS = /* glsl */ `#version 300 es
+/* Full-screen triangle, shared by every screen pass. The sky's copy
+   stands at the far plane: drawn after the land and the water, it is
+   worked out only where neither is. */
+const fullVS = (z) => /* glsl */ `#version 300 es
 out vec2 vUV;
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   vUV = p;
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  gl_Position = vec4(p * 2.0 - 1.0, ${z}, 1.0);
 }`;
+export const FULL_VS = fullVS("0.0"), FAR_VS = fullVS("1.0");
 
 /* ------------------------------------------------------------------------ */
 /* The fog map: the fog's top (R) and thickness (B) from fogShape over the
@@ -231,6 +234,191 @@ void main() {
   vec2 xz = vUV * uGrid.zw - uGrid.xy;
   vec2 f = fogShape(xz, uDrift);
   o = vec4(f.x, texture(uGlow, vUV).r, f.y, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The fjord's waves (ocean.js says what goes into them). Two patches of
+   128 x 128 waves side by side in one 256 x 128 float texture: the long
+   one (61 m) on the left, the short one (7.9 m) on the right. Each frame
+   the spectrum is advanced in time (SPECTRUM_FS), turned into the surface
+   by an inverse FFT, two passes across and two down (FFT_FS), and each
+   patch's slopes and foam are written out with mipmaps (SURFACE_FS); a
+   last pass keeps the foam's share where it should be (FOAM_CTL_FS). */
+const OCEAN = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+#define PI 3.14159265
+#define G 9.81
+const int NW = 128;
+`;
+
+/* The surface's spectrum at time t: for each wave vector k the height
+   h(k,t) = h0(k) e^(-iwt) + conj(h0(-k)) e^(iwt), where h0 is a fixed
+   random phase scaled by the spectrum, and from it the slopes and how the
+   surface folds, packed two real fields to a complex number:
+   (i kx h + i (i kz h), kx^2/k h + i kz^2/k h). Frequencies are rounded to
+   multiples of 2 pi / LOOP so the field repeats every LOOP seconds and the
+   time stays small enough for single precision. */
+export const SPECTRUM_FS = OCEAN + /* glsl */ `
+out vec4 o;
+uniform sampler2D uGauss;   /* RG: a random phase per wave, as sqrt(2) (cos, sin) */
+uniform vec4 uSeaA;         /* wind sea: alpha, peak frequency, direction, - */
+uniform vec4 uSeaB;         /* older sea: the same */
+uniform vec3 uPatch;        /* L0, L1, split wavenumber */
+uniform float uT;           /* seconds, already wrapped to LOOP */
+uniform float uLoop;
+uniform float uHeight;      /* 1: write the height instead, for checking */
+
+float energy(vec2 k, vec4 p) {
+  if (p.x <= 0.0) return 0.0;
+  float kl = length(k), w = sqrt(G * kl);
+  float s = w <= p.y ? 0.07 : 0.09;
+  float r = exp(-(w - p.y) * (w - p.y) / (2.0 * s * s * p.y * p.y));
+  float q = p.y / w;
+  float S = p.x * G * G / (w * w * w * w * w) * exp(-1.25 * q * q * q * q) * pow(3.3, r);
+  float th = atan(k.y, k.x) - p.z;
+  th = mod(th + PI, 2.0 * PI) - PI;
+  float x = w / p.y;
+  float b = x < 0.95 ? 2.61 * pow(x, 1.3) : x < 1.6 ? 2.28 * pow(x, -1.3) : pow(10.0, -0.4 + 0.8393 * exp(-0.567 * log(x * x)));
+  float c = cosh(min(b * abs(th), 40.0));
+  return S * b / (2.0 * tanh(b * PI)) / (c * c) * G / (2.0 * w) / kl;
+}
+
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int c = p.x / NW;
+  ivec2 n = ivec2(p.x - c * NW, p.y);
+  float L = c == 0 ? uPatch.x : uPatch.y;
+  vec2 m = vec2(n.x < NW / 2 ? n.x : n.x - NW, n.y < NW / 2 ? n.y : n.y - NW);
+  vec2 k = m * 2.0 * PI / L;
+  float kl = length(k);
+  if (kl < 1e-6 || (c == 0) != (kl < uPatch.z)) { o = vec4(0.0); return; }
+  float dk2 = (2.0 * PI / L) * (2.0 * PI / L);
+  ivec2 nm = ivec2((NW - n.x) % NW, (NW - n.y) % NW);
+  vec2 xi = texelFetch(uGauss, ivec2(c * NW + n.x, n.y), 0).rg;
+  vec2 xm = texelFetch(uGauss, ivec2(c * NW + nm.x, nm.y), 0).rg;
+  float a = sqrt((energy(k, uSeaA) + energy(k, uSeaB)) * dk2 * 0.25);
+  float am = sqrt((energy(-k, uSeaA) + energy(-k, uSeaB)) * dk2 * 0.25);
+  float w0 = 2.0 * PI / uLoop;
+  float w = floor(sqrt(G * kl) / w0) * w0;
+  vec2 e = vec2(cos(w * uT), sin(w * uT));
+  vec2 h = cmul(xi * a, vec2(e.x, -e.y)) + cmul(vec2(xm.x, -xm.y) * am, e);
+  if (uHeight > 0.5) { o = vec4(h, 0.0, 0.0); return; }
+  vec2 sx = vec2(-k.x * h.y, k.x * h.x), sz = vec2(-k.y * h.y, k.y * h.x);
+  vec2 jx = k.x * k.x / kl * h, jz = k.y * k.y / kl * h;
+  o = vec4(sx.x - sz.y, sx.y + sz.x, jx.x - jz.y, jx.y + jz.x);
+}`;
+
+/* One radix-R step of a Stockham inverse FFT, across (uVert 0) or down,
+   written as a gather: output i, after steps that so far make Ns, is
+   sum over m of in[j + m N/R] e^(i 2 pi m (k + r Ns) / (Ns R)), with k = i
+   mod Ns, r = (i / Ns) mod R and j = (i / (Ns R)) Ns + k. Two steps, R = 8
+   then 16, leave the 128 points in natural order: fewer, wider passes,
+   since on a laptop's graphics each pass costs more to start than to run.
+   Checked against the radix-2 steps it replaced, themselves checked
+   against numpy's ifft to 1.6e-14. */
+export const FFT_FS = OCEAN + /* glsl */ `
+out vec4 o;
+uniform sampler2D uIn;
+uniform int uNs;
+uniform int uR;
+uniform int uVert;
+
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int base = uVert == 0 ? (p.x / NW) * NW : 0;
+  int i = uVert == 0 ? p.x - base : p.y;
+  int k = i % uNs, r = (i / uNs) % uR, j = (i / (uNs * uR)) * uNs + k, stride = NW / uR;
+  float th = 2.0 * PI * float(k + r * uNs) / float(uNs * uR);
+  vec4 acc = vec4(0.0);
+  for (int m = 0; m < 16; m++) {
+    if (m >= uR) break;
+    int at = j + m * stride;
+    vec4 v = texelFetch(uIn, uVert == 0 ? ivec2(base + at, p.y) : ivec2(p.x, at), 0);
+    vec2 w = vec2(cos(th * float(m)), sin(th * float(m)));
+    acc += vec4(cmul(w, v.xy), cmul(w, v.zw));
+  }
+  o = acc;
+}`;
+
+/* A patch's surface for the water to read: the slopes (RG), their square
+   (B), so that after mipmapping B - R^2 - G^2 is how much the slopes vary
+   inside a pixel's footprint, and the foam as it shows (A). The fold is J =
+   (1 + Jxx)(1 + Jzz): where it drops under the threshold a crest is
+   breaking. The foam a break leaves (oFoam, kept for the next step) spreads
+   out as it fades, with a time constant of a few seconds, so a whitecap is
+   a patch, not the point where the fold was deepest; spreading moves foam
+   around without adding any. What shows is a sharp step of it: a white
+   patch that shrinks as it fades, which far off, mipmapped, averages to the
+   share of the water it covers. Only the long patch's crests break. */
+export const SURFACE_FS = OCEAN + /* glsl */ `
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oFoam;
+uniform sampler2D uFFT;
+uniform sampler2D uPrev;  /* the foam as it was (oFoam), the long patch's */
+uniform int uC;
+uniform vec4 uFoam;   /* threshold, decay this step, half width of the step, spread this step */
+uniform sampler2D uCtl;  /* FOAM_CTL_FS: the threshold's correction, in J's standard deviations */
+float prevFoam(ivec2 p) { return texelFetch(uPrev, ivec2((p.x + NW) % NW, (p.y + NW) % NW), 0).r; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uFFT, ivec2(uC * NW + p.x, p.y), 0);
+  vec2 s = a.xy;
+  float J = (1.0 + a.z) * (1.0 + a.w);
+  float thr = uFoam.x + 3.0 * uFoam.z * texelFetch(uCtl, ivec2(0), 0).r;
+  float fresh = uC == 0 && uFoam.z > 0.0 ? smoothstep(thr + uFoam.z, thr - uFoam.z, J) : 0.0;
+  float here = prevFoam(p);
+  float around = 0.25 * (prevFoam(p + ivec2(1, 0)) + prevFoam(p - ivec2(1, 0)) + prevFoam(p + ivec2(0, 1)) + prevFoam(p - ivec2(0, 1)));
+  float foam = uC == 0 ? max(mix(here, around, uFoam.w) * uFoam.y, fresh) : 0.0;
+  o = vec4(s, dot(s, s), 0.15 * smoothstep(0.04, 0.3, foam) + 0.85 * smoothstep(0.3, 0.7, foam));
+  oFoam = vec4(foam);
+}`;
+
+/* How much foam there is, held to Monahan's share: the foam texture's last
+   mip level is its mean, the share of the patch under foam, and the
+   threshold moves to close the gap over some seconds. The spreading and
+   fading foam covers more than the breaking that makes it, by a factor no
+   formula gives; this measures it instead. One pixel. */
+export const FOAM_CTL_FS = OCEAN + /* glsl */ `
+out vec4 o;
+uniform sampler2D uSurf;  /* the long patch's surface (SURFACE_FS), its foam in A */
+uniform sampler2D uCtl;
+uniform vec3 uWant;   /* share wanted, gain times this step's seconds, 1 to reset */
+void main() {
+  float z = uWant.z > 0.5 ? 0.0 : texelFetch(uCtl, ivec2(0), 0).r;
+  float c = textureLod(uSurf, vec2(0.5), 7.0).a;
+  /* The error in proportion, not in log: its mean is zero exactly when the
+     share averaged over time is the one wanted, even when one whitecap is
+     most of it. */
+  if (uWant.x > 0.0) z += uWant.y * clamp((uWant.x - c) / uWant.x, -10.0, 1.0);
+  o = vec4(clamp(z, -2.5, 2.5));
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* Streaks. Rough water smears a reflection up and down far more than
+   across: a lamp on the far shore becomes a column. Mipmaps blur both ways
+   alike, so the mirror is also kept blurred up and down only, by 1, 2, 4 ...
+   256 rows, each copy half the height of the one before and made from it
+   with one linear tap halfway between two rows. Copies 0, 2, 4, 6, 8 share
+   one texture and 1, 3, 5, 7 another, so the two copies a pixel mixes are
+   always in different textures; each texture is mipmapped for the blur
+   across. Every copy has a margin that repeats its edge, so the blur at its
+   top and bottom does not reach the next copy. */
+export const STREAK_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec3 uFrom;  /* source: first row, rows, the texture's height */
+uniform vec2 uTo;    /* this copy: first row, rows */
+void main() {
+  float t = clamp((gl_FragCoord.y - uTo.x) / uTo.y, 0.0, 1.0);
+  float y = clamp(uFrom.x + t * uFrom.y, uFrom.x + 0.5, uFrom.x + uFrom.y - 0.5);
+  o = textureLod(uSrc, vec2(gl_FragCoord.x / float(textureSize(uSrc, 0).x), y / uFrom.z), 0.0);
 }`;
 
 /* ------------------------------------------------------------------------ */
@@ -472,17 +660,19 @@ void main() {
 
   /* Sun and moon discs. The moon is shaded as a sphere lit by the real sun
      direction, so its phase and the tilt of the terminator are not drawn but
-     follow. */
+     follow. Not in the mirror: the water draws their light itself (glint in
+     WATER_FS), as the mirror's blur would spread a disc this bright, ten
+     thousand times the sky, evenly as far as it reaches. */
   float sd = dot(d, uSunDir);
   float sunR = 0.00465;
-  if (sd > cos(sunR)) {
+  if (sd > cos(sunR) && uMirror < 0.5) {
     float r = acos(min(sd, 1.0)) / sunR;
     float limb = 1.0 - 0.6 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));
     col += uSunCol * 2.2e4 * limb * smoothstep(1.0, 0.92, r);
   }
   float md = dot(d, uMoonDir);
   float moonR = 0.0047;
-  if (md > cos(moonR * 1.2)) {
+  if (md > cos(moonR * 1.2) && uMirror < 0.5) {
     vec3 up = abs(uMoonDir.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
     vec3 X = normalize(cross(up, uMoonDir)), Y = cross(uMoonDir, X);
     vec2 q = vec2(dot(d, X), dot(d, Y)) / moonR;
@@ -763,31 +953,29 @@ void main() {
 }`;
 
 /* ------------------------------------------------------------------------ */
-/* The fjord. Reflections come from the mirrored pass; the surface is moved by
-   the real wind, and broken into rings when it rains. */
+/* The fjord. Reflections come from the mirrored pass; the surface is the
+   two wave patches (SPECTRUM_FS), read as slopes, with whatever they hold
+   inside one pixel turned into a spread of slopes for the light, so the
+   water is the same sea near and far (Bruneton, Neyret and Holzschuch
+   2010). Broken into rings when it rains. */
 export const WATER_FS = COMMON + /* glsl */ `
 in vec3 vPos;
+uniform float uKeyMoon;
 in float vH;
 out vec4 o;
-uniform sampler2D uRefl;
+uniform sampler2D uReflA;   /* the mirror, streaked (STREAK_FS): copies 0, 2, 4, 6, 8 */
+uniform sampler2D uReflB;   /* and 1, 3, 5, 7 */
+uniform vec2 uLvA[5];       /* each copy's first row and rows */
+uniform vec2 uLvB[4];
+uniform vec2 uReflH;        /* the two textures' heights */
 uniform vec2 uView;     /* framebuffer size */
 uniform float uSunE;
 uniform sampler2D uShadow;  /* the key light's shadows, the land's own */
-uniform float uKeyMoon;
-
-/* Slopes of the surface, from a tiling normal map sampled twice at two
-   scales drifting with the wind. The map is mipmapped, so distant water
-   settles to its average instead of crawling. */
-uniform sampler2D uWave;
-vec2 waveGrad(vec2 p, float t) {
-  vec2 wd = vec2(sin(uWx2.y), -cos(uWx2.y));
-  vec2 side = vec2(-wd.y, wd.x);
-  float v = 0.4 + uWx2.z * 0.12;
-  vec2 a = texture(uWave, p / 37.0 + wd * t * v / 37.0).xy * 2.0 - 1.0;
-  vec2 b = texture(uWave, mat2(0.8, -0.6, 0.6, 0.8) * p / 13.0 + (wd * 0.7 + side * 0.4) * t * v / 13.0).xy * 2.0 - 1.0;
-  vec2 c = texture(uWave, p / 160.0 + wd * t * v * 0.6 / 160.0).xy * 2.0 - 1.0;
-  return a + b * 0.6 + c * 0.8;
-}
+uniform float uPxAngle;     /* radians per framebuffer pixel */
+uniform sampler2D uSurf0;   /* the long patch: slopes, their square, foam */
+uniform sampler2D uSurf1;   /* the short one */
+uniform vec4 uSea;   /* 1/L0, 1/L1, mean square slope of the ripples too short for the patches, wind m/s */
+uniform vec2 uGust;  /* how far the gusts have drifted, m */
 
 float ripples(vec2 p, float t) {
   float r = 0.0;
@@ -803,54 +991,231 @@ float ripples(vec2 p, float t) {
   return r;
 }
 
+/* Light from a source of irradiance E in direction l off a surface whose
+   slopes are spread around s with total variance v (Cox and Munk): the
+   share of facets tilted to send it to the eye, times their Fresnel. */
+vec3 glint(vec3 E, vec3 l, vec3 V, vec2 s, float v) {
+  vec3 H = normalize(l - V);
+  if (H.y <= 0.0 || l.y <= -0.02) return vec3(0.0);
+  vec2 z = -H.xz / H.y - s;
+  float p = exp(-dot(z, z) / v) / (PI * v);
+  float f = 0.02 + 0.98 * pow(1.0 - max(dot(H, -V), 0.0), 5.0);
+  float c2 = H.y * H.y;
+  return E * f * p / (4.0 * max(-V.y, 0.01) * c2 * c2);
+}
+
+/* The mirror's light for a mean slope s with sd's spread about it, in
+   radians. A tilt toward the camera raises the reflected ray by twice the
+   tilt, a sideways one turns it a little; the spread blurs it, up and down
+   far more than across. The mirror is half the screen's size, so blur is
+   measured in its texels: a standard deviation, which a box 3.5 times as
+   wide matches. Across, the mipmaps (no more than 16 texels: past that it
+   is the open sky, smooth anyway); up and down, the rest from the streaked
+   copies (STREAK_FS). */
+/* The slopes are read over a little more than the pixel. At this grazing angle
+   a pixel is metres long on the water, so two neighbours would catch waves
+   that have nothing to do with each other and the edge of a reflection would
+   be salt and pepper; what the wider read leaves out goes into the blur. */
+const float COHERE = 2.0;
+const float SUN_PATH = 1.1, SUN_HIGH = 0.1;
+vec3 mirrorAt(vec2 s, float sd, vec3 V) {
+  vec2 hv = normalize(V.xz), hs = vec2(-hv.y, hv.x);
+  float tv = dot(s, hv), ts = -dot(s, hs);
+  float grz = max(-V.y, 0.02);
+  vec2 suv = gl_FragCoord.xy / uView
+           + vec2(2.0 * ts * grz / (uPxAngle * uView.x), -2.0 * tv / (uPxAngle * uView.y));
+  /* A blur along one axis alone leaves every wall's edge a straight line down
+     the water, so across it is never less than a fifth of it. */
+  float byT = sd / uPxAngle, bxT = byT * max(grz, 0.2);
+  float lx = min(log2(max(1.0, 3.5 * bxT)), 4.0);
+  float ky = clamp(log2(max(1.0, 3.5 * byT)) - lx, 0.0, 7.999);
+  float sy = clamp(suv.y, 0.0, 1.0);
+  int k = int(ky);
+  float fk = ky - float(k);
+  bool even = (k & 1) == 0;
+  vec2 la = uLvA[(even ? k : k + 1) >> 1], lb = uLvB[(even ? k + 1 : k) >> 1];
+  vec3 ra = textureLod(uReflA, vec2(suv.x, (la.x + sy * la.y) / uReflH.x), lx).rgb;
+  vec3 rb = textureLod(uReflB, vec2(suv.x, (lb.x + sy * lb.y) / uReflH.y), lx).rgb;
+  return mix(ra, rb, even ? fk : 1.0 - fk);
+}
 void main() {
   vec3 v = vPos - uCam;
   float dist = length(v);
   vec3 V = v / dist;
-  /* Wind decides how broken the mirror is: near calm the mountains stand
-     in the fjord, in a gale the reflection is a smear. */
-  float rough = 0.03 + uWx2.z * 0.016;
-  vec2 g = waveGrad(vPos.xz, uTime) * rough;
-  float fade = smoothstep(9000.0, 300.0, dist);
+  /* Where the two wave patches are read, and how fast that changes
+     across the pixel. */
+  vec2 uv0 = vPos.xz * uSea.x, dx0 = dFdx(uv0) * COHERE, dy0 = dFdy(uv0) * COHERE;
+  float calm = smoothstep(2.6, 0.8, uSea.w), rise = smoothstep(3.0, 12.0, uSea.w);
+  float wide = COHERE * (1.0 + 2.0 * calm);
+  vec2 uvB = vPos.xz * uSea.y, dxB = dFdx(uvB) * wide, dyB = dFdy(uvB) * wide;
+  /* It repeats every 7.9 m, which far off is a grid of dots: pushed about by
+     a slow noise, no two copies lie in line. */
+  uvB += 0.8 * vec2(vnoiseS(vPos.xz / 31.0), vnoiseS(vPos.zx / 27.0 + 9.0));
+  vec3 hor = skyLUT(normalize(vec3(V.x, 0.02, V.z)));
+
+  /* Gusts: the wind is not the same everywhere. Patches of stronger and
+     weaker air drift downwind, and the short patch's wavelets come with
+     them, from 0.7 m/s (qT): up close they ripple the reflection. Where a
+     pixel spans many of them, though, their average blurs it away, and
+     the eye still finds the town's reflection between them in a light
+     breeze (Beaufort's crests "of glassy appearance" go up to 3.3 m/s; a
+     harbour's slicks keep it so). So their blur, and the ripples shorter
+     still, come in only where the gusts are over 2.5 m/s, all of it over 5
+     (q): a light breeze smears the reflection, cat's paws come and go
+     across it, and by a moderate breeze it is gone. */
+  float gn = vnoiseS((vPos.xz - uGust) / 120.0);
+  float u = uSea.w * (0.45 + 1.1 * gn);
+  float gs = sqrt(u / max(uSea.w, 0.1));
+  float qT = smoothstep(0.7, 2.0, u) * gs, q = smoothstep(2.5, 5.0, u) * gs;
+
+  /* The long patch repeats every 61 m, which the eye finds at once in the
+     foam. It is read twice, turned twelve degrees one way and twelve the
+     other, so the two copies' grids do not line up (a shift alone would
+     leave the same grid), and a slow noise picks between them, sharply,
+     so each stretch of water is mostly one or the other. The waves turn
+     with their copy, well inside the spread of a wind sea's directions;
+     the slopes are turned back into the world's axes, and scaled so where
+     the two mix their spread is still the sea's. */
+  float pick = smoothstep(0.3, 0.7, vnoiseS(vPos.xz / 95.0 + 11.0));
+  const mat2 R1 = mat2(0.97815, -0.20791, 0.20791, 0.97815), R2 = mat2(0.97815, 0.20791, -0.20791, 0.97815);
+  vec2 uv1 = R1 * uv0, dx1 = R1 * dx0, dy1 = R1 * dy0;
+  vec2 uv2 = R2 * uv0 + vec2(0.537, 0.281), dx2 = R2 * dx0, dy2 = R2 * dy0;
+  /* Each copy is read twice: filtered over the pixel, for the light, and
+     the one texel under its centre, for the sun and moon (below). */
+  vec4 A1 = vec4(0.0), A2 = vec4(0.0);
+  vec2 P1 = vec2(0.0), P2 = vec2(0.0);
+  float foamA = 0.0;
+  if (pick < 0.999) {
+    A1 = textureGrad(uSurf0, uv1, dx1, dy1);
+    A1.xy = A1.xy * R1;
+    P1 = textureLod(uSurf0, uv1, 0.0).xy * R1;
+  }
+  if (pick > 0.001) {
+    A2 = textureGrad(uSurf0, uv2, dx2, dy2);
+    A2.xy = A2.xy * R2;
+    P2 = textureLod(uSurf0, uv2, 0.0).xy * R2;
+  }
+  float w1 = 1.0 - pick, w2 = pick, wn = inversesqrt(w1 * w1 + w2 * w2);
+  vec2 sA = (A1.xy * w1 + A2.xy * w2) * wn;
+  foamA = A1.a * w1 + A2.a * w2;
+  float varA = (max(A1.z - dot(A1.xy, A1.xy), 0.0) * w1 * w1 + max(A2.z - dot(A2.xy, A2.xy), 0.0) * w2 * w2) * wn * wn;
+  vec4 B = textureGrad(uSurf1, uvB, dxB, dyB);
+  vec2 s = sA + B.xy * qT;
+  float varB = (max(B.z - dot(B.xy, B.xy), 0.0) + uSea.z) * q * q;
+  vec2 sP = (P1 * w1 + P2 * w2) * wn + B.xy * qT;
+  vec2 sF = sP + (textureLod(uSurf1, uvB, 0.0).xy - B.xy) * q;
+  float var = varA + varB;
   if (uWx.w > 0.05) {
     float e = 0.04;
     float r0 = ripples(vPos.xz, uTime);
-    g += vec2(ripples(vPos.xz + vec2(e, 0.0), uTime) - r0, ripples(vPos.xz + vec2(0.0, e), uTime) - r0)
+    vec2 rs = vec2(ripples(vPos.xz + vec2(e, 0.0), uTime) - r0, ripples(vPos.xz + vec2(0.0, e), uTime) - r0)
          * 0.004 * min(uWx.w, 4.0) * smoothstep(1500.0, 100.0, dist);
+    s += rs; sP += rs; sF += rs;
   }
-  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 N = normalize(vec3(-s.x, 1.0 / (1.0 + 0.8 * rise), -s.y));
   float cosV = max(0.0, dot(N, -V));
-  float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+  /* Averaged over the slopes in the pixel (Bruneton, Neyret and Holzschuch
+     2010): ruffled water mirrors less at a grazing angle than smooth water. */
+  float sg = sqrt(var);
+  float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
+  /* Cat's paws: the stronger gusts lie darker on the water. */
+  fres *= 1.0 - 0.45 * (gn - 0.5) * (1.0 - calm);
 
-  vec2 suv = gl_FragCoord.xy / uView + vec2(N.x * 0.35, N.z * 1.0) * 0.4 / (1.0 + dist / 900.0);
-  /* A rough surface smears a reflection along the line of sight, so the
-     mirror is read a little up and down as well, further the more wind
-     there is: in a breeze it is a soft streak, not the half-resolution
-     mirror's steps. Near calm it is about a pixel, and the name and the
-     mountains stand sharp in the water. */
-  float spread = (0.0012 + (rough - 0.03) * 0.09) / (1.0 + dist / 900.0);
-  vec2 dy = vec2(0.0, spread * 1.6);
-  vec3 refl = texture(uRefl, suv).rgb * 0.5
-            + (texture(uRefl, suv + dy).rgb + texture(uRefl, suv - dy).rgb) * 0.25;
+  /* How far the waves throw the reflection about. The true reach (1) wipes the
+     town and the name out of the water from a light breeze on; here they stay,
+     broken by the waves, and give way as the wind grows. */
+  float tilt = mix(mix(0.24, 0.32, rise), 0.6, calm), soft = mix(mix(0.035, 0.1, rise), 0.3, calm);
+
+  /* The mirror read where a tilted facet sends the eye (mirrorAt): twice
+     as smooth water would, averaged over the pixel's slopes, so ruffled
+     water is the sky's colour by day and draws each lamp into a column by
+     night. Single glints on top of the columns were tried: at this range
+     each is one pixel, and hundreds of them are noise. */
+  vec3 refl = mirrorAt(s * tilt, sqrt(var * 0.5) * soft, V);
+  /* Facets that face the eye in rough water look higher up than the mirror
+     reaches: the open sky's own colour. */
+  float cover = max(uWx.x, uWx.y);
+  vec3 up = mix(skyLUT(normalize(vec3(V.x, max(-V.y, 0.0) + 0.35, V.z))), deckLight() * 0.85, cover * 0.85);
+  refl = mix(refl, up, 0.4 * rise);
+  const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   vec3 skyAmb = skyLUT(vec3(0.0, 1.0, 0.0));
-  vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * max(uWx.x, uWx.y)) * 6.0;
+  vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * cover) * 6.0;
+  /* Under a deck the light that comes back up is as grey as what went down. */
+  deep = mix(deep, vec3(dot(deep, LUMA)), 0.6 * cover);
   vec3 col = mix(deep, refl, fres);
 
-  /* The sun's path on the water: a glitter that follows the wind. Water
-     the mountains shade from the light does not mirror it: with the sun
-     just behind Ulriken there is no path on the fjord below it. */
+  /* Sun and moon on the water, from a mirror-smooth reflection to the
+     glitter of a gale. It is the facet under the pixel's centre, both
+     patches' (sF), that catches the sun, the ripples too short for them
+     spreading it: far off that is a random facet, so the path is glints, as
+     it is to the eye, and on average still the light the slopes give. On
+     calm water the spread is the sun's own size, so its reflection is a
+     disc. A third of the waves' spread (more as the sea gets up) is given to each glint rather than
+     to where the facet points, so no one pixel takes a whole glint's light
+     (the bloom would make it a ball); the facet is drawn in by as much, so
+     the path is as wide as before. Water the mountains shade from the light
+     does not show it: with the sun just behind Ulriken there is no path on
+     the fjord below it. */
   float sh = texture(uShadow, gridUV(vPos.xz)).r;
-  vec3 Hs = normalize(uSunDir - V);
-  float spec = pow(max(0.0, dot(N, Hs)), 3000.0 / (1.0 + rough * 3.0)) * 50.0 * smoothstep(0.035, 0.2, rough);
-  col += uSunCol * spec * fres * (1.0 - 0.9 * max(uWx.x, uWx.y)) * mix(sh, 1.0, uKeyMoon);
-  vec3 Hm = normalize(uMoonDir - V);
-  col += uMoonCol * pow(max(0.0, dot(N, Hm)), 600.0) * 120.0 * fres * mix(1.0, sh, uKeyMoon);
+  /* A high sun's path is half the water, and glinting pixel by pixel all of
+     it flickers like a dead channel: there it is mostly a sheen, and wholly
+     one far off, where a pixel spans several waves and which facet it takes
+     is chance. */
+  float high = smoothstep(0.2, 0.5, uSunDir.y);
+  float own = mix(mix(0.33, 0.6, rise), mix(0.86, 0.985, smoothstep(0.7, 3.0, length(dy0) * 128.0)), high);
+  float vg = max(uSea.z * q * q + own * max(var - uSea.z * q * q, 0.0), 1.1e-5);
+  vec2 sG = s + (sF - s) * sqrt(1.0 - own);
+  float lit = 1.0 - 0.9 * cover;
+  vec3 sun = glint(uSunCol, uSunDir, V, sG, vg) * lit * mix(sh, 1.0, uKeyMoon);
+  /* On ruffled water a high sun's path is wide and, as bright as it really is,
+     a white hole in the picture that swallows the name lying over it. It is
+     held to about the sky at the horizon; a mirror keeps its disc. A high
+     sun's is white, not yellow: dimmed, yellow on blue is gravel. */
+  float top = mix(SUN_PATH * (1.0 - 0.5 * rise), 60.0, calm) * dot(hor, LUMA);
+  sun *= mix(vec3(1.0), vec3(0.7, 0.98, 1.42) * SUN_HIGH, high);
+  col += sun / (1.0 + dot(sun, LUMA) / max(top, 1e-9));
+  /* The moon's is wider and softer: single facets of it read as noise. */
+  col += glint(uMoonCol, uMoonDir, V, s + (sF - s) * 0.35 * (1.0 - 0.6 * rise), vg + 0.6 * var) * lit * mix(1.0, sh, uKeyMoon);
+
+  /* Whitecaps go with the gusts: their share of the water grows as the
+     wind's 3.41st power (Monahan's), divided by that power's mean over the
+     gust field, 1.293, so on average the share is still the one held on
+     the patch; what is drawn of it is less (below). */
+  float foam = 0.0;
+  if (uSea.w > 6.5) {
+    /* A whitecap is a crest tipping over: long across the wind and thin along
+       it. The patch holds it as a round spot of a few texels, so it is read a
+       little up and down the wind too and only what all three share is kept.
+       Far off, where a pixel spans several, it is their average. */
+    vec2 wd = vec2(sin(uWx2.y), -cos(uWx2.y)) * 0.8 * uSea.x;
+    bool one = pick < 0.5;
+    vec2 uvF = one ? uv1 : uv2, dw = (one ? R1 : R2) * wd;
+    vec2 fx = (one ? dx1 : dx2) * 0.5, fy = (one ? dy1 : dy2) * 0.5;
+    float thin = min(textureGrad(uSurf0, uvF, fx, fy).a,
+                 min(textureGrad(uSurf0, uvF + dw, fx, fy).a, textureGrad(uSurf0, uvF - dw, fx, fy).a));
+    float gustier = min(pow(u / max(uSea.w, 0.1), 3.41) / 1.293, 2.5);
+    float near = smoothstep(3.0, 0.8, length(dy0) * 128.0);
+    /* Most of the time a stretch of water has none, then a few together. */
+    float herd = smoothstep(0.48, 0.78, vnoiseS((vPos.xz - uGust * 0.5) / 26.0));
+    /* Up close a flake would show its texels as a sheet of ice: it is eaten
+       into by noise finer than they are, drawn out along the crest. */
+    vec2 al = normalize(vec2(-wd.y, wd.x)), ac = vec2(-al.y, al.x);
+    vec2 fp = vec2(dot(vPos.xz, al) * 1.1, dot(vPos.xz, ac) * 3.2);
+    float bite = 0.95 * (0.6 * vnoiseS(fp) + 0.4 * vnoiseS(fp * 2.7 + 5.0));
+    foam = mix(0.55 * max(thin - 0.6 * bite, 0.0), smoothstep(0.0, 0.4, thin - bite), near) * herd * gustier * smoothstep(8.0, 14.0, uSea.w);
+  }
+  /* Foam is white and matte: the sun on it where the land does not shade
+     it, and the sky's light, from the zenith and the horizon behind it,
+     both read already. */
+  vec3 foamL = 0.8 / PI * (uSunCol * max(uSunDir.y, 0.0) * mix(sh, 1.0, uKeyMoon) * (1.0 - 0.88 * cover)
+             + uMoonCol * max(uMoonDir.y, 0.0) + PI * (0.55 * skyAmb + 0.45 * hor) * (1.0 + 0.4 * cover));
+  foamL = mix(foamL, dot(foamL, LUMA) * vec3(0.88, 1.01, 1.2), 0.8);
+  col = mix(col, foamL, clamp(foam, 0.0, 1.0));
 
   /* Aerial perspective, the same as the land's. */
   float haze = hazeK();
   vec3 ext = vec3(5.8e-6, 13.6e-6, 33.1e-6) + vec3(4.4e-6 * haze);
   vec3 tr = exp(-ext * dist);
-  vec3 hor = skyLUT(normalize(vec3(V.x, 0.02, V.z)));
   vec3 inscat = mix(hor, deckLight() * 0.85, max(uWx.x, uWx.y) * 0.85);
   inscat = mix(inscat, vec3(dot(inscat, vec3(0.2126, 0.7152, 0.0722))), 0.75 * clamp(uWx.z, 0.0, 1.0));
   col = col * tr + inscat * (1.0 - tr);

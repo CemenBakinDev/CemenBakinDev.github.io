@@ -1,10 +1,11 @@
 /* Live conditions in Bergen, read in the visitor's browser.
 
-   MET Norway's locationforecast for the weather, NOAA SWPC's one-minute
-   planetary K index for the aurora. Both send CORS headers, so no server is
-   involved. MET asks clients to cache until the Expires header and to send no
-   more than four decimals of position; both are honoured here, with the cache
-   in localStorage so a visitor who opens three pages asks once.
+   MET Norway's locationforecast for the weather and its oceanforecast for
+   the waves, NOAA SWPC's one-minute planetary K index for the aurora. All
+   three send CORS headers, so no server is involved. MET asks clients to
+   cache until the Expires header and to send no more than four decimals of
+   position; both are honoured here, with the cache in localStorage so a
+   visitor who opens three pages asks once.
 
    Everything degrades to "unknown": if a source fails, the field draws a
    plain overcast day, and the readout says the data is missing instead of
@@ -14,6 +15,9 @@
 const LAT = 60.3913, LON = 5.3221;
 const MET = `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${LAT}&lon=${LON}`;
 const KP = "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json";
+/* MET's wave model for the camera's own patch of Byfjorden: its grid point
+   is at 60.4082 N 5.2901 E, 20 m from where the camera stands. */
+const SEA = "https://api.met.no/weatherapi/oceanforecast/2.0/complete?lat=60.4082&lon=5.2901";
 
 function cached(key, old) {
   try {
@@ -73,6 +77,32 @@ export async function weather() {
        still covers the coming days. It is used, marked, and the readout
        says when MET made it. */
     const last = cached("bergen.met.v1", true);
+    if (last) return { ...last, offline: true };
+    throw e;
+  }
+}
+
+/* The sea: the wave forecast's step nearest to `ms`, as the scene uses it.
+   MET rounds the height to 0.1 m. */
+export function seaAt(forecast, ms) {
+  const series = forecast?.properties?.timeseries;
+  if (!series?.length) return null;
+  let best = series[0], bd = Infinity;
+  for (const s of series) {
+    const d = Math.abs(Date.parse(s.time) - ms);
+    if (d < bd) { bd = d; best = s; }
+  }
+  if (bd > 3 * 3600000) return null;
+  const i = best.data.instant.details;
+  if (i.sea_surface_wave_height == null) return null;
+  return { time: best.time, height: i.sea_surface_wave_height, from: i.sea_surface_wave_from_direction ?? null };
+}
+
+export async function sea() {
+  try {
+    return await json(SEA, "bergen.sea.v1", 30 * 60000);
+  } catch (e) {
+    const last = cached("bergen.sea.v1", true);
     if (last) return { ...last, offline: true };
     throw e;
   }

@@ -136,12 +136,15 @@ never reach it. The day still and the colophon's terrain picture do.
 **Re-rendering the posters and share image.** A gitignored lab page
 (`_lab.html`, not in the repo) drives `bergen/scene.js` with a fixed time and
 weather, `&still&scale=1&clean`. The stills, 1920 x 1080 and 860 x 1864, saved
-as webp at quality 78: dusk at 2026-12-12 14:45 UTC, blue hour at 15:50 UTC,
+as webp at quality 78, method 6 (Pillow's slowest, about 8 % smaller): dusk at 2026-12-12 14:45 UTC, blue hour at 15:50 UTC,
 night at 20:30 UTC, all with `wx=0.15,0.05,0,0,-1,0.7,120,1`; day at
 2026-08-20 12:00 UTC with `wx=0.15,0.05,0,0,16,0.6,200,2`. The captions in
 index.html give those moments in Norwegian time. The share image is the dusk
 frame at 1200 x 630 with the name set over it. Run `tools/first_screen.py`
-after a re-render (it makes the 32-pixel copies).
+after a re-render (it makes the 32-pixel copies). The gusts drift with the
+page's own clock, not the scene's, so two renders of one moment differ in where
+the water is rougher: render the day still a few times and keep the one whose
+reflection reads best (the December ones, at 1 m/s, are mirrors either way).
 
 A tall screen's camera turns 4.5 degrees left of a wide one's (`tall` in
 scene.js), so Ulriken stands whole on a phone and Fløyen closes the picture; the
@@ -154,7 +157,8 @@ at 2026-12-22 09:20 UTC, terrain 125,2.6,44 at 2026-08-20 16:30, aurora 20,11,74
 at 2026-12-10 22:00 with `kp=9`, midsummer 137,1.4,58 at 2026-06-21 21:30, New
 Year 131,3.4,44 at 2026-12-31 23:02:27 (the second matters: most others catch a
 burst at its first flash, a white blob), Fløibanen 113,3.2,26 at 2026-12-12 15:40,
-fog 131,1.6,54 at 2026-12-12 14:30 with fog 0.8. The name is a crop of the live
+fog 131,1.6,54 at 2026-12-12 14:30 with fog 0.8, waves 137,-5.5,50 at 2026-08-20
+12:00 with `wx=0.35,0.1,0,0,14,0.6,300,15`. The name is a crop of the live
 page on calm water. Those that show windows go stale when the lamps' colour or
 brightness changes in `shaders.js`; re-render them with the posters.
 
@@ -180,7 +184,8 @@ nothing else. To check the alignment, draw the sheet in the main pass with
 depth writes on and outline the h1 in red (`-webkit-text-stroke`): the sheet's
 glyphs must sit inside the outlines. Test it on calm water by rewriting MET's
 `wind_speed` in the browser (Playwright `page.route`); today's wind breaks it up
-too much to judge.
+too much to judge. With the waves (below) it is a mirror at 1 m/s,
+columns at 3, and gone by about 7.
 
 **Valley fog.** MET's `fog_area_fraction` (`c.fog`, 0-1) drives a layer, not a
 global grey. `fogShape` (three octaves of value noise read with a smooth step
@@ -210,6 +215,85 @@ a row of tents; a ray leaving the layer at `fogMax()` while banks rise above
 it cut their tops level; computing the noise per pixel cost twice the baked
 map; and a glow by distance alone lit the open fjord at night like a slab.
 
+**The waves.** `bergen/ocean.js` sizes the sea and the GPU builds it
+(Tessendorf's FFT ocean): a JONSWAP spectrum for MET's wind and the fetch,
+the open water upwind of the camera's fjord measured on the terrain grid
+(`fetchFrom`), with Donelan and Banner's spreading; MET's oceanforecast
+(`weather.js: sea`) holds the height within 5 cm where it has one. Two 128 x
+128 patches share one 256 x 128 atlas, 61 m for the long waves and 7.9 m for
+the rest, and one radix-8 and one radix-16 pass each way do the inverse FFT
+(FFT_FS, a Stockham gather). The long patch is read twice, turned 12° either
+way and blended by slow noise, so its 61 m repeat never shows; slopes read
+from a turned copy are turned back (`A.xy * R`). Each surface carries its
+mipmapped slopes and their squares, so a pixel's mean slope and spread come
+filtered (Bruneton's approach), and what no patch resolves is the rest of Cox
+and Munk's mean square slope (`tail`).
+
+Foam: a crest makes it where the surface folds (the Jacobian under a
+threshold), it spreads and fades over a second or two (`FOAM_TAU`, `FOAM_SPREAD`),
+and a 1-pixel pass (FOAM_CTL_FS) reads the share of the patch under visible
+foam from its top mipmap and moves the threshold until that share is Monahan
+and O'Muircheartaigh's whitecap cover for the wind; drawing it in the shader
+is a step held in the surface's alpha. Gusts (`uGust`, noise drifting
+downwind at 0.8 U) set where the short waves' shapes show (from 0.7 m/s), where
+their blur and the tail come in (2.5 to 5 m/s: a harbour's slicks keep light
+air glassy) and how much foam there is ((u/U)^3.41). What is drawn is less than
+that, on purpose: a texel of the patch is half a metre, so foam comes as round
+flakes, and Monahan's full share of them looks like confetti. WATER_FS keeps
+only what is foam both a little up and a little down the wind too (thin lines
+along the crests), lets a finer noise eat into it (`bite`), draws it only in
+groups (`herd`), and only from 8 m/s. On a wide screen a pixel spans several
+texels everywhere, so it is the far branch of that mix you see there; the near
+one is a phone's.
+
+The reflection is the mirror pass plus eight copies of it, each half as tall
+as the last (STREAK_FS, `drawStreaks`): blurring up and down by the slopes'
+spread picks a copy, and across, a mipmap, never less than a fifth of it (blurred
+up and down alone, every wall leaves a ruled line down the water). Single glints
+on top of the lamps' columns were tried and taken out: at this range each is one
+pixel, and hundreds of them are noise. The sun and the moon are left out of the mirror and drawn as glints (`glint`), or
+their blurred discs make a second sun on the water. `seaState` runs as a
+generator, a third of a millisecond a frame, so a change of wind never stalls
+a frame; the sea eases to it over about 6 s.
+
+**Where the look overrules the physics.** The slopes are right; what the mirror
+does with them is not (`tilt` and `soft` in WATER_FS). At their true reach the
+town and the name were gone from the water at 3 m/s, and in a gale the whole
+fjord took the low sun's brown, since the mirror only holds what is near the
+horizon. So the reflection moves a quarter to a third as far and blurs a
+twentieth to a tenth as much (more in light air, where it is a mirror anyway),
+the Fresnel term is the average over the slopes (Bruneton's fit), and from 3 m/s
+a share of the open sky higher up is mixed in. `COHERE` reads the slopes over
+two pixels: at this angle a pixel is metres long, so neighbours catch unrelated
+waves and an edge turns to salt and pepper. The sun's
+path is held to about the horizon's brightness (`SUN_PATH`): at its real one it
+is a white hole that swallows the white name over it. A high sun's path fills
+half the water, so it is a tenth as strong (`SUN_HIGH`) and mostly the average
+over the waves (`own`): drawn facet by facet it changed 18 levels of 255 a
+frame, which is static, and now it changes 4. To judge a change, lay the page
+at 1, 3, 6, 10 and 15 m/s beside the live one, at day, dusk and night, and at
+11:00 on 17 May and 09:20 UTC on 22 December for the sun; then measure the
+contrast behind the name with the type hidden (it was 7.3:1 before the waves,
+8.3:1 with them, at 5 m/s in May).
+
+`node tools/check_ocean.mjs` reads the GPU's own output back at eleven winds
+and two fetches: height against the spectrum (3 %), mean square slope
+against Cox and Munk (0.004), foam against Monahan (25 %). Traps: a Gaussian
+amplitude per wave missed the height by 4 % on one draw, so each wave gets its
+exact share and a random phase; the foam controller with a log error
+undershot, a proportional one does not; reading the R16F foam as bytes gave
+0 %; an offset copy of a patch repeats exactly as often as the patch; the short
+patch's 7.9 m repeat was a grid of dots far off until a slow noise pushed its
+coordinates about.
+
+**Drawing order.** In each pass the water (main pass only) and the land go
+first, then the sky at the far plane (FAR_VS), then everything added on top
+(stars, windows, lamps, the name, rockets). The terrain mesh runs under the
+sea, and the sky covers the whole screen: drawn first, both were worked out in
+full and then painted over. Drawn in this order the depth test skips them, and
+that paid for the waves several times over (`tools/bench_frames.mjs`). Lamps
+in front of farther water used to be painted over by it; now they are not.
+
 **Checking it.** `node tools/check_astro.mjs 2026-12-12` compares rise and set
 times with MET's sunrise API; `node tools/check_astro.mjs --dump > a.json &&
 python3 tools/check_astro.py a.json` compares positions with astropy (the
@@ -219,8 +303,10 @@ the rise and set times with MET over a year (both need network). MET's day
 runs from solar midnight to solar midnight (`when.interval` in its answer):
 compare over that window or moonrises near midnight land on the wrong day.
 `kolofon.js` runs the same comparison for today in the reader's browser. Frame
-times in the colophon were measured with `bench()` on the scene API, which
-renders frames back to back and waits for the GPU after each.
+times in the colophon are `node tools/bench_frames.mjs` (and `1920x1080`):
+`bench()` on the scene API, which renders frames back to back and waits for
+the GPU after each, at fixed moments and weather; give it a second copy of the
+site (a `git worktree` of the last release) to compare round for round.
 
 **Frame pacing.** The loop in scene.js moves the resolution, never the frame
 rate: an average over 21 ms steps down, under 17.5 ms climbs back. An average

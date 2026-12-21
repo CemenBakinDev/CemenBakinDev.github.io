@@ -10,11 +10,12 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=32";
-import * as W from "./weather.js?v=32";
-import * as C from "./calendar.js?v=32";
-import * as FB from "./floibanen.js?v=32";
-import { Renderer, FW_MAX } from "./renderer.js?v=32";
+import * as A from "./astro.js?v=33";
+import * as W from "./weather.js?v=33";
+import * as C from "./calendar.js?v=33";
+import * as FB from "./floibanen.js?v=33";
+import * as O from "./ocean.js?v=33";
+import { Renderer, FW_MAX } from "./renderer.js?v=33";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -544,7 +545,7 @@ export async function start(canvas, opts = {}) {
     return [WN[0] * e + WN[1] * n, u, WN[6] * e + WN[7] * n];
   };
 
-  let wx = null, fc = null, kpNow = 0;
+  let wx = null, fc = null, kpNow = 0, seaFc = null;
   const conditions = { status: "loading", wx: null, kp: null };
   /* The clock. Normally the visitor's; pinned, it runs on from a chosen
      moment, so a preset still moves (the rockets fly, the stars turn). */
@@ -562,6 +563,9 @@ export async function start(canvas, opts = {}) {
     } catch (e) {
       conditions.status = "failed";
     }
+    /* The waves follow MET's wave model when it answers, the wind alone
+       until then or when it does not; nothing waits for it. */
+    W.sea().then((f) => { seaFc = f; conditions.sea = W.seaAt(f, clock()); }, () => { conditions.sea = null; });
     try { const k = await W.kp(); kpNow = k.kp; conditions.kp = k; } catch (e) { /* aurora stays off */ }
   };
   const override = opts.weather || null;
@@ -611,6 +615,74 @@ export async function start(canvas, opts = {}) {
     fogEase.t = tSec;
     if (Math.abs(fogEase.v - want) < 0.002) fogEase.v = want;
     return fogEase.v;
+  }
+
+  /* The sea (ocean.js). Solved again when the wind, its direction or MET's
+     waves change, which is hourly, and a moment after a drag on the time
+     dial settles rather than on every step of it; drawn eased over some
+     seconds, as a sea builds and calms rather than switching. */
+  const fetchCache = new Map();
+  function fetchAt(from) {
+    const key = Math.round(from / D2R) % 360;
+    if (!fetchCache.has(key)) fetchCache.set(key, O.fetchFrom(data, cam0.x, cam0.z, key * D2R));
+    return fetchCache.get(key);
+  }
+  const sea = { key: null, next: null, job: null, target: null, cur: null, t: null, gust: [0, 0] };
+  const waveMemo = { fc: null, k: null, v: null };
+  function waveAt(ms, source) {
+    if (source === "override") return opts.sea || null;
+    if (source !== "now" && source !== "forecast") return null;
+    /* The forecast's steps are an hour apart: look again every ten minutes. */
+    const k = Math.floor((source === "now" ? clock() : ms) / 600000);
+    if (waveMemo.fc !== seaFc || waveMemo.k !== k) Object.assign(waveMemo, { fc: seaFc, k, v: W.seaAt(seaFc, k * 600000) });
+    return waveMemo.v;
+  }
+  function seaFor(c, wave, tSec) {
+    const from = (((c.windFrom + north) % 360) + 360) % 360 * D2R;
+    const hs = wave ? wave.height : null;
+    const wf = wave && wave.from != null ? (wave.from + north) * D2R : null;
+    const key = [Math.round(c.wind * 10), Math.round(from / D2R), hs, wf == null ? "-" : Math.round(wf / D2R)].join();
+    /* A new sea state takes some milliseconds of sums (ocean.js), too many
+       for one frame: after 150 ms without another change they are done a
+       third of a millisecond a frame. The first is done at once, before there is
+       anything to stutter. */
+    if (key !== sea.key) {
+      sea.key = key;
+      const args = { U: c.wind, windFrom: from, fetch: fetchAt(from), hs, waveFrom: wf };
+      if (!sea.target || reduced) { sea.target = O.uniforms(O.seaState(args)); sea.job = null; }
+      else { sea.job = null; sea.next = { args, at: tSec + 0.15 }; }
+    }
+    if (sea.next && tSec >= sea.next.at) { sea.job = O.seaStateSteps(sea.next.args); sea.next = null; }
+    if (sea.job) {
+      const t0 = performance.now();
+      let r;
+      do r = sea.job.next(); while (!r.done && performance.now() - t0 < 0.3);
+      if (r.done) { sea.target = O.uniforms(r.value); sea.job = null; }
+    }
+    const T = sea.target;
+    const dt = sea.t == null ? 0 : Math.min(1, Math.max(0, tSec - sea.t));
+    sea.t = tSec;
+    if (!sea.cur || reduced) sea.cur = { a: T.a.slice(), b: T.b.slice(), tail: T.tail, foamThr: T.foamThr, foamBand: T.foamBand, foamWant: T.foamWant, U: T.U };
+    else {
+      const k = 1 - Math.exp(-dt / 6), C = sea.cur;
+      const lerp = (x, y) => x + (y - x) * k;
+      const sys = (cur, want) => {
+        /* A system fading out keeps its shape; one fading in takes the new
+           shape at once, while it is still too faint to see. */
+        if (cur[0] <= 1e-9) { cur[1] = want[1]; cur[2] = want[2]; }
+        cur[0] = lerp(cur[0], want[0]);
+        if (want[0] > 0) {
+          cur[1] = lerp(cur[1], want[1]);
+          cur[2] += Math.atan2(Math.sin(want[2] - cur[2]), Math.cos(want[2] - cur[2])) * k;
+        }
+      };
+      sys(C.a, T.a); sys(C.b, T.b);
+      C.tail = lerp(C.tail, T.tail); C.foamThr = lerp(C.foamThr, T.foamThr); C.foamBand = lerp(C.foamBand, T.foamBand); C.foamWant = lerp(C.foamWant, T.foamWant); C.U = lerp(C.U, T.U);
+    }
+    /* The gusts ride the wind at about its speed. */
+    const to = from + Math.PI, g = sea.cur.U * 0.8 * dt;
+    sea.gust[0] += Math.sin(to) * g; sea.gust[1] -= Math.cos(to) * g;
+    return { ...sea.cur, gust: sea.gust, check: opts.seaCheck || null };
   }
 
   function frameParams(tSec) {
@@ -706,6 +778,7 @@ export async function start(canvas, opts = {}) {
       cam: eye, vp, invVP: invert4(vp), proj, view,
       starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
       wx: [c.cloud, c.cloudLow, fog, c.rain],
+      sea: seaFor(c, waveAt(ms, wxSource), tSec),
       wx2: [c.temperature, windTo, c.wind, c.humidity],
       mie, kp: opts.kp ?? kpNow, night, high,
       /* Snow lies above roughly where it would be falling as snow, and in

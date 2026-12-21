@@ -1,8 +1,11 @@
 /* The renderer. WebGL2, no libraries.
 
    One frame is five passes:
+     0. the waves: a spectrum advanced in time and turned into the surface
+        by an FFT (ocean.js, and SPECTRUM_FS and its kin in shaders.js);
      1. the world mirrored in the water plane, at half resolution;
-     2. the world itself: sky, stars, terrain, water, into a float buffer;
+     2. the world itself: water, terrain, then the sky behind them and the
+        lights added over it, into a float buffer;
      3. a bloom chain, down and up;
      4. the final pass to the canvas: exposure, tone, rain on the glass.
    Two more run only when something has moved: the sky-view table when the
@@ -12,8 +15,9 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=32";
-import { ATTRS } from "./gl.js?v=32";
+import * as S from "./shaders.js?v=33";
+import { ATTRS } from "./gl.js?v=33";
+import * as O from "./ocean.js?v=33";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -44,7 +48,12 @@ export class Renderer {
       normal: this.program(S.FULL_VS, S.NORMAL_FS),
       shadow: this.program(S.FULL_VS, S.SHADOW_FS),
       fogBake: this.program(S.FULL_VS, S.FOG_BAKE_FS),
-      sky: this.program(S.FULL_VS, S.SKY_FS),
+      oceanSpec: this.program(S.FULL_VS, S.SPECTRUM_FS),
+      oceanFFT: this.program(S.FULL_VS, S.FFT_FS),
+      oceanSurf: this.program(S.FULL_VS, S.SURFACE_FS),
+      oceanCtl: this.program(S.FULL_VS, S.FOAM_CTL_FS),
+      streak: this.program(S.FULL_VS, S.STREAK_FS),
+      sky: this.program(S.FAR_VS, S.SKY_FS),
       stars: this.program(S.STAR_VS, S.STAR_FS),
       terrain: this.program(S.TERRAIN_VS, S.TERRAIN_FS),
       water: this.program(S.TERRAIN_VS, S.WATER_FS),
@@ -249,48 +258,7 @@ export class Renderer {
     });
     this.expCur = 0;
 
-    /* The water's normal map: a tiling height field of random waves with
-       integer wave numbers, so it repeats seamlessly, differentiated into
-       slopes and mipmapped. */
-    {
-      const N = 256, hgt = new Float32Array(N * N);
-      let seed = 7;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      /* sin(X + Y) = sin X cos Y + cos X sin Y: one row and one column of
-         sines per wave instead of a sine per texel, 4x faster and the same
-         bytes (checked against the per-texel sum). */
-      const sx = new Float64Array(N), cx = new Float64Array(N);
-      for (let k = 0; k < 90; k++) {
-        const kx = Math.round((rnd() - 0.5) * 2 * (2 + k * 0.35)), ky = Math.round((rnd() - 0.5) * 2 * (2 + k * 0.35));
-        if (!kx && !ky) continue;
-        const amp = 1 / Math.pow(Math.hypot(kx, ky), 1.6), ph = rnd() * 6.283;
-        for (let x = 0; x < N; x++) { const a = 6.283 * kx * x / N; sx[x] = Math.sin(a); cx[x] = Math.cos(a); }
-        for (let y = 0; y < N; y++) {
-          const b = 6.283 * ky * y / N + ph, cs = amp * Math.cos(b), sn = amp * Math.sin(b), row = y * N;
-          for (let x = 0; x < N; x++) hgt[row + x] += sx[x] * cs + cx[x] * sn;
-        }
-      }
-      const px = new Uint8Array(N * N * 4);
-      let max = 0;
-      const gx = new Float32Array(N * N), gy = new Float32Array(N * N);
-      for (let y = 0; y < N; y++)
-        for (let x = 0; x < N; x++) {
-          const i = y * N + x;
-          gx[i] = hgt[y * N + ((x + 1) % N)] - hgt[y * N + ((x + N - 1) % N)];
-          gy[i] = hgt[((y + 1) % N) * N + x] - hgt[((y + N - 1) % N) * N + x];
-          max = Math.max(max, Math.abs(gx[i]), Math.abs(gy[i]));
-        }
-      for (let i = 0; i < N * N; i++) {
-        px[i * 4] = Math.round((gx[i] / max * 0.5 + 0.5) * 255);
-        px[i * 4 + 1] = Math.round((gy[i] / max * 0.5 + 0.5) * 255);
-        px[i * 4 + 2] = 128; px[i * 4 + 3] = 255;
-      }
-      this.tWave = this.tex(N, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px, gl.LINEAR, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    }
+    this.oceanSetup();
     this.normal = this.target(g.w, g.h, false, gl.RGBA8);
     this.shadow = this.target(g.w / 2, g.h / 2, false, gl.R8);
   }
@@ -602,16 +570,70 @@ export class Renderer {
   resize(w, h) {
     if (this.size[0] === w && this.size[1] === h) return;
     this.size = [w, h];
-    this.free(this.scene); this.free(this.refl);
+    this.free(this.scene);
+    (this.streak || []).forEach((t) => this.free(t));
     (this.bloom || []).forEach((b) => this.free(b));
     this.scene = this.target(w, h, true);
-    this.refl = this.target(Math.max(1, w >> 1), Math.max(1, h >> 1), true);
+    this.streakSetup(Math.max(1, w >> 1), Math.max(1, h >> 1));
     this.bloom = [];
     let bw = w, bh = h;
     for (let i = 0; i < 5; i++) {
       bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1);
       this.bloom.push(this.target(bw, bh, false));
     }
+  }
+
+  /* The mirror, half the screen's size, and its streaked copies
+     (STREAK_FS). Copies 0, 2, 4, 6, 8 stack up one texture and 1, 3, 5, 7
+     another, each starting on a multiple of 16 rows with 16 rows of margin,
+     so the mipmaps the water reads (up to the fourth) never mix two copies.
+     The mirror itself is copy 0, drawn into the first texture's bottom rows
+     (this.refl names that corner), where the texture's edge is its margin. */
+  streakSetup(rw, rh) {
+    const gl = this.gl, P = 16;
+    const lv = [], top = [0, 0];
+    for (let k = 0, rows = rh; k <= 8; k++, rows = Math.max(1, Math.ceil(rows / 2))) {
+      const tex = k & 1, first = top[tex] === 0 ? 0 : top[tex] + P;
+      lv.push({ tex, first, rows });
+      top[tex] = Math.ceil((first + rows + P) / 16) * 16;
+    }
+    this.streak = top.map((h, i) => {
+      const tg = this.target(rw, h, i === 0);
+      gl.bindTexture(gl.TEXTURE_2D, tg.t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return tg;
+    });
+    this.refl = { t: this.streak[0].t, fb: this.streak[0].fb, w: rw, h: rh };
+    this.streakLv = lv.slice(1);
+    this.streakU = {
+      a: new Float32Array(lv.filter((l) => l.tex === 0).flatMap((l) => [l.first, l.rows])),
+      b: new Float32Array(lv.filter((l) => l.tex === 1).flatMap((l) => [l.first, l.rows])),
+    };
+  }
+
+  drawStreaks() {
+    const gl = this.gl, p = this.progs.streak, rw = this.refl.w;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.useProgram(p.p);
+    let from = [0, this.refl.h, this.streak[0].h];
+    for (const l of this.streakLv) {
+      const dst = this.streak[l.tex], src = this.streak[1 - l.tex];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
+      const y0 = Math.max(0, l.first - 16);
+      gl.viewport(0, y0, rw, Math.min(l.first + l.rows + 16, dst.h) - y0);
+      this.bind(p, "uSrc", src.t, 0);
+      gl.uniform3f(p.u.uFrom, from[0], from[1], from[2]);
+      gl.uniform2f(p.u.uTo, l.first, l.rows);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      from = [l.first, l.rows, dst.h];
+    }
+    for (const t of this.streak) { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); }
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
   }
 
   render(f) {
@@ -668,11 +690,19 @@ export class Renderer {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.fw.data, 0, f.fw.count * 12);
     }
 
-    /* 1. Reflection. */
+    /* 0. The waves. */
+    if (f.sea && !(f.skip & 32)) {
+      this.drawOcean(f);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+    }
+
+    /* 1. Reflection, streaked: rough water reads it blurred. */
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.refl.fb);
     gl.viewport(0, 0, this.refl.w, this.refl.h);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     if (!(f.skip & 1)) this.drawWorld(f, true);
+    this.drawStreaks();
 
     /* 2. The world. */
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb);
@@ -737,48 +767,37 @@ export class Renderer {
     const gl = this.gl;
     const m = mirror ? 1 : 0;
     const view = mirror ? this.refl : this.scene;
-
-    /* Sky, at the far plane. */
-    const sky = this.progs.sky;
-    gl.useProgram(sky.p);
-    this.common(sky, f);
-    gl.uniformMatrix4fv(sky.u.uInvVP, false, f.invVP);
-    gl.uniform1f(sky.u.uMirror, m);
-    gl.uniformMatrix3fv(sky.u.uGal, false, f.gal);
-    gl.uniform1f(sky.u.uKp, f.kp);
-    gl.uniform1f(sky.u.uAuroraOn, this.auroraOn && f.aurora ? 1 : 0);
-    gl.uniform1f(sky.u.uNorthRad, f.northRad || 0);
-    if (this.tAurora) this.bind(sky, "uAurora", this.tAurora, 7);
-    gl.uniform3fv(sky.u.uMoonTr, f.moonTr);
-    gl.depthMask(false);
-    gl.bindVertexArray(this.vaoEmpty);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    /* Stars, added on top of the sky. */
-    if (f.starsOn) {
-      const st = this.progs.stars;
-      gl.useProgram(st.p);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      gl.uniformMatrix3fv(st.u.uStar, false, f.starMat);
-      gl.uniformMatrix4fv(st.u.uVP, false, f.vp);
-      gl.uniform3fv(st.u.uCam, f.cam);
-      gl.uniform1f(st.u.uMirror, m);
-      gl.uniform1f(st.u.uTime, f.time);
-      gl.uniform1f(st.u.uPx, f.px * (mirror ? 0.5 : 1));
-      gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2] * 1.5));
-      gl.uniform1f(st.u.uSteady, 0);
-      gl.bindVertexArray(this.starMesh.vao);
-      gl.drawArrays(gl.POINTS, 0, this.starMesh.count);
-      /* The planets: a disc, not a point, so they hardly twinkle. */
-      if (this.planetMesh.data) {
-        gl.uniform1f(st.u.uSteady, 1);
-        gl.bindVertexArray(this.planetMesh.vao);
-        gl.drawArrays(gl.POINTS, 0, 5);
-      }
-      gl.disable(gl.BLEND);
-    }
     gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    if (!mirror) {
+      /* Water. */
+      const wp = this.progs.water;
+      gl.useProgram(wp.p);
+      this.common(wp, f);
+      gl.uniformMatrix4fv(wp.u.uVP, false, f.vp);
+      gl.uniform1f(wp.u.uMirror, 0);
+      gl.uniform1f(wp.u.uFlat, 1);
+      this.bind(wp, "uH", this.tHeight, 0);
+      this.bind(wp, "uReflA", this.streak[0].t, 3);
+      this.bind(wp, "uReflB", this.streak[1].t, 13);
+      gl.uniform2fv(wp.u.uLvA, this.streakU.a);
+      gl.uniform2fv(wp.u.uLvB, this.streakU.b);
+      gl.uniform2f(wp.u.uReflH, this.streak[0].h, this.streak[1].h);
+      if (f.sea) {
+        const o = this.ocean;
+        this.bind(wp, "uSurf0", o.surf[0].t[o.surf[0].cur].t, 10);
+        this.bind(wp, "uSurf1", o.surf[1].t[o.surf[1].cur].t, 11);
+        gl.uniform4f(wp.u.uSea, 1 / O.L0, 1 / O.L1, f.sea.tail, f.sea.U);
+        gl.uniform2fv(wp.u.uGust, f.sea.gust);
+      }
+      gl.uniform1f(wp.u.uPxAngle, f.pxAngle);
+      this.bind(wp, "uShadow", this.shadow.t, 5);
+      gl.uniform1f(wp.u.uKeyMoon, f.keyMoon ? 1 : 0);
+      gl.uniform2f(wp.u.uView, view.w, view.h);
+      gl.bindVertexArray(this.waterMesh.vao);
+      if (!(f.skip & 16)) gl.drawElements(gl.TRIANGLES, this.waterMesh.count, gl.UNSIGNED_INT, 0);
+    }
 
     /* Terrain. */
     const tp = this.progs.terrain;
@@ -842,6 +861,49 @@ export class Renderer {
       gl.bindVertexArray(this.flagMesh.vao);
       gl.drawElements(gl.TRIANGLES, this.flagMesh.count, gl.UNSIGNED_INT, 0);
     }
+
+    /* Sky, at the far plane (FAR_VS): after everything that hides it, so
+       none of its work is spent where the land or the water is. */
+    const sky = this.progs.sky;
+    gl.useProgram(sky.p);
+    this.common(sky, f);
+    gl.uniformMatrix4fv(sky.u.uInvVP, false, f.invVP);
+    gl.uniform1f(sky.u.uMirror, m);
+    gl.uniformMatrix3fv(sky.u.uGal, false, f.gal);
+    gl.uniform1f(sky.u.uKp, f.kp);
+    gl.uniform1f(sky.u.uAuroraOn, this.auroraOn && f.aurora ? 1 : 0);
+    gl.uniform1f(sky.u.uNorthRad, f.northRad || 0);
+    if (this.tAurora) this.bind(sky, "uAurora", this.tAurora, 7);
+    gl.uniform3fv(sky.u.uMoonTr, f.moonTr);
+    gl.depthMask(false);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    /* Stars, added on top of the sky. */
+    if (f.starsOn) {
+      const st = this.progs.stars;
+      gl.useProgram(st.p);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniformMatrix3fv(st.u.uStar, false, f.starMat);
+      gl.uniformMatrix4fv(st.u.uVP, false, f.vp);
+      gl.uniform3fv(st.u.uCam, f.cam);
+      gl.uniform1f(st.u.uMirror, m);
+      gl.uniform1f(st.u.uTime, f.time);
+      gl.uniform1f(st.u.uPx, f.px * (mirror ? 0.5 : 1));
+      gl.uniform1f(st.u.uCloud, Math.min(1, f.wx[0] * 1.1 + f.wx[2] * 1.5));
+      gl.uniform1f(st.u.uSteady, 0);
+      gl.bindVertexArray(this.starMesh.vao);
+      gl.drawArrays(gl.POINTS, 0, this.starMesh.count);
+      /* The planets: a disc, not a point, so they hardly twinkle. */
+      if (this.planetMesh.data) {
+        gl.uniform1f(st.u.uSteady, 1);
+        gl.bindVertexArray(this.planetMesh.vao);
+        gl.drawArrays(gl.POINTS, 0, 5);
+      }
+      gl.disable(gl.BLEND);
+    }
+    gl.depthMask(true);
 
     /* Lit windows, added, depth-tested against the city but not writing. */
     if (f.lit > 0.09 && !(f.skip & 8)) {
@@ -913,24 +975,6 @@ export class Renderer {
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-
-    if (mirror) return;
-
-    /* Water. */
-    const wp = this.progs.water;
-    gl.useProgram(wp.p);
-    this.common(wp, f);
-    gl.uniformMatrix4fv(wp.u.uVP, false, f.vp);
-    gl.uniform1f(wp.u.uMirror, 0);
-    gl.uniform1f(wp.u.uFlat, 1);
-    this.bind(wp, "uH", this.tHeight, 0);
-    this.bind(wp, "uRefl", this.refl.t, 3);
-    this.bind(wp, "uWave", this.tWave, 4);
-    this.bind(wp, "uShadow", this.shadow.t, 5);
-    gl.uniform1f(wp.u.uKeyMoon, f.keyMoon ? 1 : 0);
-    gl.uniform2f(wp.u.uView, view.w, view.h);
-    gl.bindVertexArray(this.waterMesh.vao);
-    if (!(f.skip & 16)) gl.drawElements(gl.TRIANGLES, this.waterMesh.count, gl.UNSIGNED_INT, 0);
   }
 
   /* The frame's mean log luminance, a few frames late. */
@@ -991,6 +1035,133 @@ export class Renderer {
     gl.bindVertexArray(this.vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /* The waves' textures: the Gaussian draws, two float targets the FFT
+     goes back and forth between, and for each patch two surfaces (this
+     frame's and the last, for the foam), mipmapped and tiling. */
+  oceanSetup() {
+    const gl = this.gl, n = O.N;
+    const g = new Float32Array(2 * n * n * 2);
+    let seed = 20261220;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) + 0.5) / 2147483647;
+    /* Each wave gets its exact share of the energy and a random phase: a
+       Gaussian amplitude as well would make one draw of a few thousand
+       waves miss its height by several per cent. */
+    for (let i = 0; i < g.length; i += 2) {
+      const a = 2 * Math.PI * rnd();
+      g[i] = Math.SQRT2 * Math.cos(a); g[i + 1] = Math.SQRT2 * Math.sin(a);
+    }
+    const fb = (t) => {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) throw new Error("ocean framebuffer incomplete");
+      return { t, fb: f };
+    };
+    const fft = () => fb(this.tex(2 * n, n, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, gl.NEAREST, gl.CLAMP_TO_EDGE));
+    const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    const surf = () => {
+      const t = this.tex(n, n, gl.RGBA16F, gl.RGBA, HALF_FLOAT, null, gl.LINEAR, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return fb(t);
+    };
+    /* The long patch's surfaces carry a second target, the foam as it is
+       (SURFACE_FS), for the next step to read. */
+    const withFoam = (s) => {
+      s.foam = this.tex(n, n, gl.R16F, gl.RED, HALF_FLOAT, null, gl.NEAREST, gl.REPEAT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, s.foam, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) throw new Error("ocean foam framebuffer incomplete");
+      return s;
+    };
+    this.ocean = {
+      gauss: this.tex(2 * n, n, gl.RG32F, gl.RG, gl.FLOAT, g, gl.NEAREST, gl.CLAMP_TO_EDGE),
+      fft: [fft(), fft()], fftCur: 0,
+      surf: [{ t: [withFoam(surf()), withFoam(surf())], cur: 0 }, { t: [surf(), surf()], cur: 0 }],
+      ctl: [0, 1].map(() => fb(this.tex(1, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, new Float32Array(4), gl.NEAREST, gl.CLAMP_TO_EDGE))), ctlCur: 0,
+      lastT: null,
+    };
+  }
+
+  /* This frame's waves. After a jump in time (the first frame, a still, a
+     pinned moment) the last twelve seconds are run first, half a second a
+     step, so the foam a crest leaves behind is there too. */
+  drawOcean(f) {
+    const gl = this.gl, o = this.ocean, sea = f.sea;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vaoEmpty);
+    const gap = o.lastT == null ? Infinity : f.time - o.lastT;
+    if (f.force || !(gap >= 0 && gap < 2)) {
+      for (let i = 24; i >= 0; i--) this.oceanStep(sea, f.time - i * 0.5, 0.5, i === 24);
+    } else if (gap > 0 || f.sea.check) {
+      this.oceanStep(sea, f.time, gap, false);
+    }
+    o.lastT = f.time;
+  }
+
+  oceanStep(sea, t, dt, clear) {
+    const gl = this.gl, o = this.ocean, n = O.N;
+    let p = this.progs.oceanSpec;
+    gl.useProgram(p.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.fft[0].fb);
+    gl.viewport(0, 0, 2 * n, n);
+    gl.uniform4fv(p.u.uSeaA, sea.a);
+    gl.uniform4fv(p.u.uSeaB, sea.b);
+    gl.uniform3f(p.u.uPatch, O.L0, O.L1, O.KSPLIT);
+    gl.uniform1f(p.u.uT, ((t % O.LOOP) + O.LOOP) % O.LOOP);
+    gl.uniform1f(p.u.uLoop, O.LOOP);
+    gl.uniform1f(p.u.uHeight, sea.check === "height" ? 1 : 0);
+    this.bind(p, "uGauss", o.gauss, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    p = this.progs.oceanFFT;
+    gl.useProgram(p.p);
+    let cur = 0;
+    for (let vert = 0; vert < 2; vert++)
+      for (const [radix, ns] of [[8, 1], [16, 8]]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, o.fft[1 - cur].fb);
+        this.bind(p, "uIn", o.fft[cur].t, 0);
+        gl.uniform1i(p.u.uNs, ns);
+        gl.uniform1i(p.u.uR, radix);
+        gl.uniform1i(p.u.uVert, vert);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        cur = 1 - cur;
+      }
+    o.fftCur = cur;
+    p = this.progs.oceanSurf;
+    gl.useProgram(p.p);
+    gl.viewport(0, 0, n, n);
+    for (let c = 0; c < 2; c++) {
+      const s = o.surf[c], next = s.cur ^ 1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, s.t[next].fb);
+      this.bind(p, "uFFT", o.fft[cur].t, 0);
+      this.bind(p, "uPrev", s.t[s.cur].foam || s.t[s.cur].t, 1);
+      this.bind(p, "uCtl", o.ctl[o.ctlCur].t, 2);
+      gl.uniform1i(p.u.uC, c);
+      gl.uniform4f(p.u.uFoam, sea.foamThr, clear ? 0 : Math.exp(-dt / O.FOAM_TAU), sea.foamThr > -0.5 ? sea.foamBand : 0, Math.min(1, dt * O.FOAM_SPREAD));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      s.cur = next;
+      gl.bindTexture(gl.TEXTURE_2D, s.t[next].t);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    /* The foam's share, measured, moves the threshold (FOAM_CTL_FS). */
+    p = this.progs.oceanCtl;
+    gl.useProgram(p.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.ctl[1 - o.ctlCur].fb);
+    gl.viewport(0, 0, 1, 1);
+    this.bind(p, "uSurf", o.surf[0].t[o.surf[0].cur].t, 0);
+    this.bind(p, "uCtl", o.ctl[o.ctlCur].t, 1);
+    gl.uniform3f(p.u.uWant, sea.foamThr > -0.5 ? sea.foamWant : 0, O.FOAM_GAIN * Math.min(dt, 0.5), sea.resetFoam ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    o.ctlCur = 1 - o.ctlCur;
   }
 
   drawShadow(f) {
