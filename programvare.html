@@ -20,9 +20,9 @@
 <meta property="og:image:alt" content="Alexander Fomin, nettsider og programvare. Programvareingeniør i SoulScaler.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=42">
-<link rel="stylesheet" href="first.css?v=42">
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="fonts/fonts.css?v=43">
+<link rel="stylesheet" href="first.css?v=43">
+<link rel="stylesheet" href="styles.css?v=43">
 <style>@view-transition { navigation: auto; }</style>
 <script>
 /* A project's tile opens into its write-up, and closes back into it: the same
@@ -228,8 +228,8 @@
              alt="Åtte prosedyregenererte øyer sett ovenfra, på samme mørkeblå hav." data-l10n-alt="timeheist">
         </picture>
       </div>
-      <figcaption lang="en">Eight of the 28 islands, from the heights and colours the headless lens reads out of the game’s code, lit and set on one sea.</figcaption>
-      <figcaption lang="nb">Åtte av de 28 øyene, fra høydene og fargene den hodeløse linsen leser ut av spillkoden, lyssatt og lagt på ett hav.</figcaption>
+      <figcaption lang="en">All 28 islands, 12&nbsp;213 blocks, each where the game’s code puts it. The small sea that leads to the next island is made for this page.</figcaption>
+      <figcaption lang="nb">Alle de 28 øyene, 12&nbsp;213 klosser, hver der spillkoden legger den. Det lille havet som fører til neste øy, er laget for denne siden.</figcaption>
     </figure>
 
     <ul class="count" lang="en"><li><b>28</b> <span>islands</span></li><li><b>41 700</b> <span>lines of Luau</span></li><li><b>0</b> <span>bought assets</span></li></ul>
@@ -471,14 +471,15 @@
       </div>
     </dl>
 
-    <!-- The measuring, to try. Hidden until parts/wall.js runs: without it there
+    <!-- A small Hyprland, to try. Hidden until parts/wall.js runs: without it there
          is nothing here to press. -->
     <figure class="try" id="try" hidden>
-      <div class="try-screen">
+      <div class="try-screen" tabindex="0" role="group" aria-label="Skrivebordet, til å prøve" data-l10n="desktop">
         <div class="try-art"></div>
-        <div class="try-bar" aria-hidden="true"><span class="try-ws"><i class="on">1</i><i>2</i><i>3</i><i>4</i></span><b class="try-clock">12:00</b><span class="try-pill"><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.4V4.6L6 8H3Zm10-.6a4 4 0 0 1 0 5.2M15 5.2a7 7 0 0 1 0 9.6"/></svg><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.4 7.4 0 0 1 10 0M7.6 14a3.6 3.6 0 0 1 4.8 0"/></svg></span></div>
-        <output class="try-term" aria-live="polite"></output>
+        <div class="try-bar"><span class="try-ws"><button type="button" class="on">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button></span><b class="try-clock">12:00</b><button type="button" class="try-pill"><span class="vh" lang="en">Equaliser</span><span class="vh" lang="nb">Equalizer</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 12V8m4 8V4m4 9V7m4 8V5"/></svg><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.4V4.6L6 8H3Zm10-.6a4 4 0 0 1 0 5.2M15 5.2a7 7 0 0 1 0 9.6"/></svg></button></div>
+        <div class="wm"><p class="wm-none"><span lang="en">An empty workspace. Press Q for a terminal.</span><span lang="nb">En tom arbeidsflate. Trykk Q for en terminal.</span></p></div>
       </div>
+      <div class="wm-help"><div class="wm-keys"></div><p><span lang="en"><span class="by-mouse">Click the desktop and use the keys. Drag the windows where you want them.</span><span class="by-touch">The buttons act on the window with the bright frame.</span></span><span lang="nb"><span class="by-mouse">Klikk i skrivebordet og bruk tastene. Dra vinduene dit du vil ha dem.</span><span class="by-touch">Knappene gjelder vinduet med lys ramme.</span></span></p></div>
       <fieldset>
         <legend><span lang="en">Change the picture. The colours follow.</span><span lang="nb">Bytt bildet. Fargene følger etter.</span></legend>
         <div class="try-row">
@@ -490,8 +491,8 @@
         </div>
       </fieldset>
       <p class="try-bad" role="status"><span lang="en">That picture could not be read. Try a JPEG or PNG.</span><span lang="nb">Bildet kunne ikke leses. Prøv en JPEG eller PNG.</span></p>
-      <figcaption lang="en">The desktop’s own colour script, moved to the browser. Your own picture stays on your machine.</figcaption>
-      <figcaption lang="nb">Skrivebordets eget fargeskript, flyttet til nettleseren. Ditt eget bilde blir på maskinen din.</figcaption>
+      <figcaption lang="en">An imitation of the desktop, with its own colour script moved to the browser. Your own picture stays on your machine, and the music is made on the spot.</figcaption>
+      <figcaption lang="nb">En etterligning av skrivebordet, med det ekte fargeskriptet flyttet til nettleseren. Ditt eget bilde blir på maskinen din, og musikken lages der og da.</figcaption>
     </figure>
       </div>
     </div>
@@ -517,7 +518,8 @@
   </div>
 </section>
 
-<script src="main.js?v=42" defer></script>
-<script type="module" src="parts/wall.js?v=42"></script>
+<script src="main.js?v=43" defer></script>
+<script type="module" src="parts/dive.js?v=43"></script>
+<script type="module" src="parts/wall.js?v=43"></script>
 </body>
 </html>

@@ -490,7 +490,7 @@ the still's lower part to match. Look at 1280 x 640 and 1280 x 560 too.
 
 **Pages, not templates.** The shell (head, top bar, contact field) is repeated
 in each file rather than templated; a change to the bar has to be made in all
-five. If you add a page, copy an existing one and change the
+six. If you add a page, copy an existing one and change the
 `aria-current="page"` in its nav.
 
 **Bump `?v=` when you edit the CSS or the JS.** Pages serves everything with
@@ -797,8 +797,8 @@ the long-form prose. That layout is a self-contained block at the bottom of
 
 ## The parts further down
 
-Four details, since 2026-12-22, each kept to the place where it means something.
-They came out of twelve front-page experiments; the rest stayed experiments.
+Since 2026-12-22, each kept to the place where it means something. They came out of
+twelve front-page experiments; the rest stayed experiments.
 
 - **The city as points** (`parts/survey.js`, on the front page). It says "Not a
   video. Not a photograph.", so it shows what it is instead. A worker decodes the
@@ -807,7 +807,7 @@ They came out of twelve front-page experiments; the rest stayed experiments.
   card scrolls in and stay landed; a drag turns the city. A frame is drawn only when
   something changed. The stills under it (`survey-wide.webp`, `survey-tall.webp`) are
   screenshots of the same code with reduced motion on: retake them if it changes.
-- **The colour script** (`parts/wall.js`, `parts/colour.js`, in the Daedalus
+- **The colour script** (`parts/colour.js`, used by `parts/wall.js`, in the Daedalus
   write-up). A port of the desktop's `vibe.py`, step for step; only the clustering's
   random start differs. `node tools/check_colour.mjs <vibe.py> pictures...` compares
   the two: 12 of 12 pictures within 7 degrees of accent hue. A visitor's own picture
@@ -820,6 +820,27 @@ They came out of twelve front-page experiments; the rest stayed experiments.
 - **The slopes as lines** (`ridges.svg`, over `skyline.svg` at the foot of every
   page). Each line is the land's height along a ring round the camera, drawn where
   nothing nearer hides it.
+
+- **The islands without end** (`parts/dive.js`, in the Time Heist write-up). All 28
+  islands, block by block from the game's own generator (`tools/bake_islands.py`, with
+  `tools/lens_parts.luau` to get them out of the game), each holding a small sea with
+  the next. Three worlds are drawn at once and the zoom is a similarity about one fixed
+  point, so island 28 leads to island 1. The baker picks each sea's place: flat, open,
+  and with a bearing the camera sees it from past the trees. The still stays as the
+  fallback; reduced motion starts it paused; the wheel zooms only in full screen or
+  with Ctrl, so the page always scrolls.
+- **A small Hyprland** (`parts/wall.js`, `parts/eq.js`, in the Daedalus write-up). A
+  binary tree per workspace, split along the longer side as dwindle does it, with the
+  real desktop's border, corners, gaps and pop-in. Plain keys, since the visitor's own
+  system keeps Super, and only while the desktop has focus. The equaliser is ten real
+  peaking filters on music made on the spot; it is silent until somebody presses play
+  and stops when it leaves the screen. Its handles sit on the combined curve.
+- **The net that learns** (`nett.html`, `parts/net.js`, `parts/net-worker.js`). 32
+  random waves, two layers of 64, three colours out: 8 515 numbers, trained with Adam in
+  a worker, no library. The graphics card runs the whole net for every pixel, so the
+  neurons and what lies outside the frame are asked for, not stored. The first 160
+  steps are slowed so that they can be seen. The pictures in `assets/net/` are from one
+  real run; retake them if the net changes. It needs a uniform block of 34 KB.
 
 ## The missing page
 

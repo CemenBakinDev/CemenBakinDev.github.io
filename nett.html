@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="nb" data-lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Et nett som lærer · Alexander Fomin</title>
+<meta name="description" content="Et lite nevralt nett som lærer et bilde mens du ser på, i din egen nettleser. Se hvert nevron, slå noen av, og se det lære på nytt.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://alexanderfomin.no/nett.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Et nett som lærer · Alexander Fomin">
+<meta property="og:description" content="Et lite nevralt nett som lærer et bilde mens du ser på, i din egen nettleser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://alexanderfomin.no/nett.html">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:site_name" content="Alexander Fomin">
+<meta property="og:image" content="https://alexanderfomin.no/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alexander Fomin, nettsider og programvare. Programvareingeniør i SoulScaler.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css?v=43">
+<link rel="stylesheet" href="first.css?v=43">
+<link rel="stylesheet" href="styles.css?v=43">
+<style>@view-transition { navigation: auto; }</style>
+</head>
+<body>
+
+<a class="skip" href="#content" lang="en">Skip to the content</a>
+<a class="skip" href="#content" lang="nb">Hopp til innholdet</a>
+
+<!-- One piece of chrome, not three. The bar carries identity, position and the
+     two switches; it is also the only thing on the page that changes state as
+     you scroll, so the motion is information rather than atmosphere. -->
+<header class="topbar" id="topbar">
+  <div class="bar">
+    <a class="wordmark" href="index.html">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M6.5 26 16 6l9.5 20M10.1 18.4h11.8" fill="none" stroke="currentColor"
+              stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Alexander&nbsp;Fomin</span>
+    </a>
+
+    <nav class="secnav" id="secnav" aria-label="Seksjoner" data-l10n="sections">
+      <a href="nettsider.html"><span lang="en">Websites</span><span lang="nb">Nettsider</span></a>
+      <a href="programvare.html"><span lang="en">Software</span><span lang="nb">Programvare</span></a>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
+      <a href="#contact"><span lang="en">Contact</span><span lang="nb">Kontakt</span></a>
+      <div class="seg sheet-lang" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
+    </nav>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Språk" data-l10n="language">
+        <button type="button" data-setlang="nb" aria-pressed="true">NO</button>
+        <button type="button" data-setlang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="ghost" id="theme" title="Bytt fargetema" data-l10n-title="theme">
+        <span class="to-dark"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.2 12.6A6.6 6.6 0 0 1 7.4 3.8a6.6 6.6 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="vh">Dark</span></span><span class="to-light"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="vh">Light</span></span>
+      </button>
+      <button type="button" class="ghost menu-btn" id="menu" aria-expanded="false" aria-controls="secnav" title="Meny" data-l10n-title="menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="m1" d="M3.5 7.25h13"/><path class="m2" d="M3.5 12.75h13"/></svg><span class="vh">Menu</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="sheet">
+
+<main id="content">
+<div class="net" id="net">
+<section class="band">
+  <header class="net-top"><h1 class="page-title net-title"><span lang="nb">Et nett som lærer.</span><span lang="en">A net that learns.</span></h1>
+  <p class="sec-lede" lang="nb">8&nbsp;515 tall, tilfeldige da du kom. <span>De lærer dette bildet nå, på din maskin.</span></p>
+<p class="sec-lede" lang="en">8&nbsp;515 numbers, random when you came. <span>They are learning this picture now, on your machine.</span></p>
+  </header>
+  <div class="net-view">
+    <img src="assets/net/learned.webp" width="1280" height="720" alt="Bildet nettet har lært: navnet Alexander Fomin i hvitt på blått og oransje, litt mykt i kantene." data-l10n-alt="net">
+    <canvas class="net-pic" aria-hidden="true"></canvas>
+    <canvas class="net-paper" aria-label="Tegneflate" data-l10n="paper"></canvas>
+    <div class="net-inks"><button type="button" value="#1c5fc9" aria-pressed="true" style="--c:#1c5fc9"><span class="vh"><span lang="nb">Blå</span><span lang="en">Blue</span></span></button><button type="button" value="#e4572e" aria-pressed="false" style="--c:#e4572e"><span class="vh"><span lang="nb">Rød</span><span lang="en">Red</span></span></button><button type="button" value="#f0b429" aria-pressed="false" style="--c:#f0b429"><span class="vh"><span lang="nb">Gul</span><span lang="en">Yellow</span></span></button><button type="button" value="#1d1d1f" aria-pressed="false" style="--c:#1d1d1f"><span class="vh"><span lang="nb">Svart</span><span lang="en">Black</span></span></button><button type="button" class="net-done"><span lang="nb">Lær dette</span><span lang="en">Learn this</span></button></div>
+  </div>
+  <div class="net-bar net-live"><p><b class="net-step"></b><span class="net-err"></span></p><canvas class="net-line" aria-hidden="true"></canvas><div class="net-acts"><button type="button" class="btn net-play"></button><button type="button" class="net-btn net-new"><span lang="nb">Glem alt</span><span lang="en">Forget it all</span></button></div></div>
+  <fieldset class="net-live net-lessons"><legend><span lang="nb">Lær det noe annet.</span><span lang="en">Teach it something else.</span></legend><div class="try-row"><label><input type="radio" name="lesson" value="name" checked><img src="assets/net/lesson-name.webp" width="320" height="180" alt="" decoding="async"><span lang="nb">Navnet</span><span lang="en">The name</span></label><label><input type="radio" name="lesson" value="bergen"><img src="assets/net/lesson-bergen.webp" width="320" height="180" alt="" decoding="async"><span lang="nb">Bergen</span><span lang="en">Bergen</span></label><label><input type="radio" name="lesson" value="monet"><img src="assets/wall-monet-s.webp" width="320" height="180" alt="" decoding="async"><span lang="nb">Monet</span><span lang="en">Monet</span></label><label><input type="radio" name="lesson" value="draw"><b class="try-plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 1-4L16.5 4.5l3 3L9 18z"/></svg></b><span lang="nb">Tegn selv</span><span lang="en">Draw it</span></label><label class="net-file"><input type="file" accept="image/*"><b class="try-plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b><span lang="nb">Ditt bilde</span><span lang="en">Your picture</span></label></div>
+  <p class="net-note"><span lang="nb">Bildet ditt og tegningen din blir på maskinen din.</span><span lang="en">Your picture and your drawing stay on your machine.</span></p></fieldset>
+  <p class="net-off"><span lang="nb">Nettet trenger WebGL 2 og JavaScript. Bildet over er det det kom fram til på en annen maskin.</span><span lang="en">The net needs WebGL 2 and JavaScript. The picture above is what it arrived at on another machine.</span></p>
+  <p class="net-bad" role="status"><span lang="nb">Det bildet lot seg ikke lese. Prøv en JPG eller PNG.</span><span lang="en">That picture could not be read. Try a JPG or a PNG.</span></p>
+</section>
+
+<section class="band net-live net-in">
+  <header class="center"><h2><span lang="nb">Se inn i det.</span><span lang="en">Look inside.</span></h2>
+  <p class="" lang="nb">Hver rute er ett nevron, og viser hvor i bildet det svarer. Trykk på en for å slå den av.</p>
+<p class="" lang="en">Each square is one neuron, and shows where in the picture it answers. Press one to switch it off.</p></header>
+  <div class="net-open">
+    <div class="net-side">
+      <div class="net-mini"><canvas aria-hidden="true"></canvas><i class="net-dot" hidden></i></div>
+      <p class="net-probe-row"><span class="net-probe"></span><span class="net-tip"><span lang="nb"><span class="by-mouse">Pek på bildet for å se hvem som svarer der.</span><span class="by-touch">Trykk på bildet for å se hvem som svarer der.</span></span><span lang="en"><span class="by-mouse">Point at the picture to see who answers there.</span><span class="by-touch">Touch the picture to see who answers there.</span></span></span></p>
+      <p class="net-key"><span lang="nb">Stille</span><span lang="en">Silent</span><i></i><span lang="nb">Svarer</span><span lang="en">Answers</span></p>
+      <div class="net-layer" role="radiogroup" aria-label="Lag" data-l10n="layer"><label><input type="radio" name="layer" value="1"><span lang="nb">Første lag</span><span lang="en">First layer</span></label><label><input type="radio" name="layer" value="2" checked><span lang="nb">Andre lag</span><span lang="en">Second layer</span></label></div>
+    </div>
+    <div class="net-cells"><canvas aria-hidden="true"></canvas><div class="net-hit" role="group" aria-label="Nevroner" data-l10n="neurons"></div></div>
+  </div>
+  <div class="net-bar"><p><b><span lang="nb">Skad det, og se det lære seg rundt.</span><span lang="en">Damage it, and watch it learn its way round.</span></b><span class="net-count" role="status"></span></p><canvas class="net-line" aria-hidden="true"></canvas><div class="net-acts"><button type="button" class="btn net-hurt"><span lang="nb">Slå av 24</span><span lang="en">Switch off 24</span></button><button type="button" class="net-btn net-heal"><span lang="nb">Slå på alle</span><span lang="en">All back on</span></button></div></div>
+</section>
+
+<section class="band net-live">
+  <header class="center"><h2><span lang="nb">Utenfor bildet.</span><span lang="en">Outside the picture.</span></h2>
+  <p class="" lang="nb">I rammen er bildet det lærte. Resten har ingen vist det, men det svarer likevel.</p>
+<p class="" lang="en">In the frame is the picture it learned. Nobody showed it the rest, but it answers anyway.</p></header>
+  <div class="net-out"><canvas role="img" aria-label="Det nettet finner på utenfor bildet det lærte" data-l10n="outside"></canvas><label><span class="net-zoom"><span lang="nb">Zoom ut</span><span lang="en">Zoom out</span></span><input id="net-far" type="range" min="1" max="5" step="0.01" value="2.4"></label></div>
+</section>
+
+<section class="band">
+  <header class="center"><h2><span lang="nb">Slik lærer det.</span><span lang="en">How it learns.</span></h2></header>
+  <ol class="net-how">
+    <li><b><span lang="nb">Gjett</span><span lang="en">Guess</span></b><p class="" lang="nb">Nettet får et punkt, bare to tall, og svarer med en farge.</p>
+<p class="" lang="en">The net is given a point, just two numbers, and answers with a colour.</p></li>
+    <li><b><span lang="nb">Sammenlign</span><span lang="en">Compare</span></b><p class="" lang="nb">Svaret holdes opp mot bildet. 320 punkter i hvert steg.</p>
+<p class="" lang="en">The answer is held up against the picture. 320 points in each step.</p></li>
+    <li><b><span lang="nb">Rett</span><span lang="en">Correct</span></b><p class="" lang="nb">Hvert av de 8&nbsp;515 tallene flyttes litt, i retningen som gir mindre feil.</p>
+<p class="" lang="en">Each of the 8&nbsp;515 numbers moves a little, in the direction that makes the error smaller.</p></li>
+  </ol>
+  <p class="net-last" lang="nb">Store språkmodeller læres opp på samme vis, med milliarder av tall. Dette er skrevet fra bunnen, uten bibliotek: <a href="https://github.com/CemenBakinDev/CemenBakinDev.github.io/blob/master/parts/net-worker.js">les koden</a>.</p>
+<p class="net-last" lang="en">Large language models are trained the same way, with billions of numbers. This one is written from nothing, without a library: <a href="https://github.com/CemenBakinDev/CemenBakinDev.github.io/blob/master/parts/net-worker.js">read the code</a>.</p>
+</section>
+</div>
+</main>
+
+</div><!-- /.sheet -->
+
+<section class="field" id="contact">
+  <div class="skyline" aria-hidden="true"></div>
+  <div class="field-in wrap">
+    <p class="field-status live"><span lang="en">Taking work now</span><span lang="nb">Tar oppdrag nå</span></p>
+    <a class="mailto" href="mailto:kontakt@alexanderfomin.no">kontakt@alexanderfomin.no</a>
+    <p class="field-meta">
+      <a href="https://www.linkedin.com/in/cemen-bakin/" rel="me noopener">LinkedIn</a>
+      <a href="https://github.com/CemenBakinDev" rel="me noopener">GitHub</a>
+      <a href="kolofon.html"><span lang="en">Colophon</span><span lang="nb">Kolofon</span></a>
+    </p>
+    <p class="credits" lang="en">© 2026 Alexander Fomin. The mountains above are drawn from terrain data © Kartverket, CC BY 4.0.</p>
+    <p class="credits" lang="nb">© 2026 Alexander Fomin. Fjellene over er tegnet av høydedata © Kartverket, CC BY 4.0.</p>
+  </div>
+</section>
+
+<script src="main.js?v=43" defer></script>
+<script type="module" src="parts/net.js?v=43"></script>
+</body>
+</html>

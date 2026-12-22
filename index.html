@@ -489,19 +489,19 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAABwBACdASogABIAPtFco0yoJSMoMBgIAQAaCWcAwzQR+RbZtNNxySfU28AQYAD8fI502u2N2l1HRUHVvL1tW/PeOoxOJVIWJ25ftReEsSZ3om3N4dCdx+C6JA3L5zl4uYT259ewVfYja4XaSFnM+Ijv4hXYAAAA") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAAAQBQCdASogABIAPtFaqU2oJSQiKAqpABoJQBOgAccz78fBd4aCC+B9MXOzTIH4ykQAAP3Re2sCofGzlbgevpuxbCoeBZXfODjYalVHS7XAUp0BRLGqqPa6W0grjMsI0SDlOGAbgyVasWbVosSoeq3jTwA/o3qLEV/nInzd0NLJ9dyjYH95vFwBt0byCCzUMgwhqVK3JmaMLV7kOoGKcAAA"); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAABwBACdASogABIAPtFSpk2oJCOmMBgIAQAaCWMAxvQPRJbelmM5gObL9Wi6gAD+olPUZyzPt0XyJbMXgOLrwDhbQ6V3DFL7FRLm9kZuCrA2wmZo26CYccEvzRLLi/jAamImRkAA"); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADQAwCdASogABIAPtFYpEuoJSOhsAgBABoJaQAAW+qOUBU0oxTdA0AA/vQfhiIiMVHK/r9vH0YruMA/NsvjUPIpBxFcE6nC4t+LKQUP6xzeo+MJTL6EAA=="); }
+.scene { background: url("data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAABQBACdASogABIAPtFYo0uoJSMlMAgBABoJZwDA3CPyLbNppstA0HtJLfgAAPx8jnTa7Y3aXUdFQdW8vW1b8946jE4lUhYnbl+1ENFFtfmpk/Jp5Kali6JAzXtOiJFFLkZFmfUG9mnhsbjnuiP1S56b8rQRBAAA") center / cover no-repeat; }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAADQBQCdASogABIAPtFaqU2oJSQiKAqpABoJQBYj5IqAAQKZyfg7Iz/PYb2PR0NLwNZjDtQA8XQoAP3Re2sCofGzlbgevpuxbCoeBZXfODjYalVHS7XAUp0BSvMR/Q1Qzrgn29ZWqUlqy9RxCHV1vXrhvoo/jGOjWAbQGcO+KSS1aCB6qzpbmW582n95vFwBtv9WAZT1XUVqmb4ud21qd7GET+eUAAAA"); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAABwBACdASogABIAPtFSpk2oJCOiMBgIAQAaCWMAxvQPS6cNeDiSy2dQSNQwAAD+olPUZlpFgH0+gnH8+HZDmFNNbUKxuiwer89taa+Zy8rnn6LN+HNLSOs6860YL0JtaIAAAA=="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADQAwCdASogABIAPtFYpEuoJSOhsAgBABoJaQAAW+qOUBU0oxTdA0AA/vQfhiIiMVHK/r9vH0YruMA/NsvbP1obtc1BCiXhH0gJWjF3q6hJz61MTAEAAA=="); }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPsFMn0unpCKhtUgA8BgJZQDDNC0QP/M9l1RzBBJ4AAD+jDEsOr8k5LHkEJSKxrCizt7tQUGpaKT/kItiK4PIUm6K+X1i18ArpCDCO6n3hoAAAA=="); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAABQBACdASoQACIAPsFOn0unpCKhtUgA8BgJQBYj2+B/DhAzeM4kkewvpocAAP5mCuWPPsgMA/MlkpFX4lfKSAbKj0AgT7JeTymLPwu17BDDt/LCWEfFts9d1paHEDVUBnZt/dSMtrkSiUSqSV7n8eka3wJnTUcAoQAAAA=="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPslWoUunpSMhtVgIAPAZCUAToAKFP2wFywNY9nXAAAD+nsQTZvSNCn7J++nYw+DuL+R2EE76br3LG0vh5f9qdtrM/pLAofZtic1eVMmd4HAAAA=="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAACwAwCdASoQACIAPslUoUunpSMhtVgIAPAZCWcAzuwWbUH5l0fkgAD+9W5CKD7Ub3X5Sk1XKiNEKQ8I24M1RTawqzCf2EEucsf/KWRAAAA="); }
+.scene { background-image: url("data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAADwAwCdASoQACIAPr1MnkunJCKhtUgA4BeJZQC+SCzdJJEDsi3OytQAAP6MNZ2K2o9H0j2x4vPSVJEHyK1n7SWRarrGcsdfgT6AYiJzho6oeqRUqqbnB8GiC9hZfwAA"); }
+[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAABwBACdASoQACIAPsFOn0unpKKhtUgA8BgJQBYj2+B/DhAzeM4k34mXqhfoAAD+Zgrljz7IDAPzJZKRV+JXykgGyo9AIE+yXk8piz8LtewQw7fywlhHxbbPXdaWoIcUqoDOzbZB5fwly/d5DJeM2ESv/b2wmdNRwChAAA=="); }
+[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAQBACdASoQACIAPslWoUunpSMhtVgIAPAZCUAToAKFP2wFywNYS26ygAD+nsQTZvSNCn7J++nYw+DuL+R2EE76br3LG0vh5f9qdtrM/p+/20kU7PNlz8EedwgAAA=="); }
+[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAACwAwCdASoQACIAPslWoUunpSMhtVgIAPAZCWcAzuwWbUH5pWO6gAD+9W5CKD7RrERd7GVMbLPJ9qjgPYTnKqJ/eHEotOuOrnCIlwAA"); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=42" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=42"></noscript>
+<link rel="stylesheet" href="styles.css?v=43" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=43"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 <script>
@@ -578,12 +578,7 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </header>
 
-<!-- The opening is Bergen as it is right now, drawn in the browser: the
-     terrain from Kartverket's laser survey, the sun, moon and stars where they
-     stand over the city this minute, and the weather MET Norway reports for
-     it. Until that is running, and for anyone it cannot run for, the same
-     renderer's still frame stands in, and the caption says which one you are
-     looking at. -->
+<!-- Bergen now, drawn in the browser; the still stands in until that runs. -->
 <section class="hero" id="top">
   <div class="scene" aria-hidden="true">
     <div class="poster"></div>
@@ -642,9 +637,7 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 
 <main id="content">
 
-<!-- The three languages are demonstrated rather than asserted: the same
-     person introducing himself in each. With main.js, one at a time under a
-     NO EN RU switch; without it, all three, open. -->
+<!-- One at a time with main.js; all three open without it. -->
 <section id="tongues" class="wrap" aria-label="Språk" data-l10n="tongues">
   <p class="tongue" lang="nb">Jeg bygger nettsider som gjør jobben.</p>
   <div class="bio" id="bio-nb" lang="nb" role="region">
@@ -663,8 +656,6 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   <p class="do"><a class="btn" href="#work"><span lang="nb">Se arbeidet</span><span lang="en">See the work</span></a><a class="go" href="#contact"><span lang="nb">Ta kontakt</span><span lang="en">Get in touch</span></a></p>
 </section>
 
-<!-- The work as a wall of pictures: each tile is one link to the write-up
-     with the screenshots, the counts and the reasoning. -->
 <section id="work" class="band" aria-label="Arbeid" data-l10n="work">
 <div class="wrap">
   <header class="head">
@@ -736,11 +727,22 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
       <span class="tile-media"><picture><source media="(max-width: 30rem)" srcset="assets/on-daedalus-ts.webp" width="1100" height="1397"><img class="desk" src="assets/on-daedalus-s.webp" srcset="assets/on-daedalus-s.webp 1160w, assets/on-daedalus.webp 2082w" sizes="(max-width: 48rem) 86vw, (max-width: 80rem) 72vw, 940px" width="2082" height="1182" alt="" loading="lazy" decoding="async"></picture></span>
     </a>
   </div>
+  <header class="head">
+    <h2><span lang="en">To try. <span>Learns while you watch.</span></span><span lang="nb">Å prøve. <span>Lærer mens du ser på.</span></span></h2>
+  </header>
+  <div class="tiles">
+    <a class="tile wide" href="nett.html">
+      <span class="tile-text">
+        <strong class="tile-name"><span lang="en">A net that learns</span><span lang="nb">Et nett som lærer</span></strong>
+        <span class="tile-line"><span lang="en">Open it, damage it, teach it your drawing.</span><span lang="nb">Åpne det, skad det, lær det tegningen din.</span></span>
+        <span class="go"><span lang="en">Try it</span><span lang="nb">Prøv det</span></span>
+      </span>
+      <span class="tile-media"><picture><source media="(max-width: 40rem)" srcset="assets/net/steps-s.webp" width="900" height="516"><img class="steps" src="assets/net/steps.webp" width="2472" height="338" alt="" loading="lazy" decoding="async"></picture></span>
+    </a>
+  </div>
 </div>
 </section>
 
-<!-- What the opening is, in numbers that were measured rather than chosen.
-     The colophon has the method behind each one and the goals that failed. -->
 <section id="made" class="band made" aria-labelledby="made-h">
 <div class="wrap">
   <header class="center">
@@ -803,8 +805,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=42" defer></script>
-<script type="module" src="home.js?v=42"></script>
-<script type="module" src="parts/survey.js?v=42"></script>
+<script src="main.js?v=43" defer></script>
+<script type="module" src="home.js?v=43"></script>
+<script type="module" src="parts/survey.js?v=43"></script>
 </body>
 </html>
