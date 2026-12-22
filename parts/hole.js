@@ -57,7 +57,7 @@ async function start() {
      sentence line for line where the browser put it. */
   const copy = () => {
     W = hero.clientWidth; H = hero.clientHeight; const d = Math.min(devicePixelRatio || 1, 2, 4096 / Math.max(W, H)), k = document.createElement("canvas"), x = k.getContext("2d"); k.width = W * d; k.height = H * d; x.scale(d, d);
-    const q = Math.max(W / still.naturalWidth, H / still.naturalHeight); x.imageSmoothingQuality = "high"; x.drawImage(still, (W - still.naturalWidth * q) / 2, (H - still.naturalHeight * q) / 2, still.naturalWidth * q, still.naturalHeight * q);
+    const q = Math.max(W / still.naturalWidth, H / still.naturalHeight); x.imageSmoothingQuality = "high"; const low = parseFloat(getComputedStyle(scene.querySelector(".poster")).backgroundPositionY) / 100;   /* a low window shows its foot */ x.drawImage(still, (W - still.naturalWidth * q) / 2, (H - still.naturalHeight * q) * low, still.naturalWidth * q, still.naturalHeight * q);
     const g = x.createLinearGradient(0, H, 0, 0), shade = getComputedStyle(scene, "::after").backgroundImage.match(/rgba?\([^)]*\) [\d.]+%/g) || []; for (const s of shade) { const m = s.match(/(rgba?\([^)]*\)) ([\d.]+)%/); g.addColorStop(m[2] / 100, m[1]); } if (shade.length) { x.fillStyle = g; x.fillRect(0, 0, W, H); }
     const O = hero.getBoundingClientRect(), walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT), r = document.createRange();
     for (let n; (n = walk.nextNode());) {

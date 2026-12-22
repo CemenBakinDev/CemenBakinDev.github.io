@@ -1064,7 +1064,7 @@ out vec3 vS;             /* along the sheet, height over its edge, which sheet *
 out float vSeen;         /* how much of the sheet the eye looks along */
 const float TOP = 3.4;
 vec2 line(float u, float k) {
-  float T = uTime, p = k * 2.1;
+  float T = uTime + 30.0, p = k * 2.1;   /* starts where it hangs best over the town */
   float base = k < 0.5 ? 9.6 : k < 1.5 ? 14.0 : k < 2.5 ? 7.0 : k < 3.5 ? 4.6 : 2.9;
   float big = sin(u * (4.3 + 0.7 * k) + p + T * 0.017), mid = u * (10.5 - 0.8 * k) + p * 1.7 - T * 0.05;
   float small = u * (31.0 - 2.0 * k) + p * 3.0 + T * 0.13;
@@ -1079,7 +1079,10 @@ void main() {
   float du = 2.4 / ${CURTAIN_N}.0, u = n * du - 1.2;
   vec2 l = line(u, k), a = plan(l), t = plan(line(u + du * 0.5, k)) - plan(line(u - du * 0.5, k));
   float across = abs(t.x * a.y - t.y * a.x) / max(length(t) * length(a), 1e-6);
-  vSeen = 1.0 / sqrt(across * across + 0.05);
+  /* Brighter toward a fold, but gone at the fold itself: a sheet has some
+     thickness, and an edge as sharp as the triangles' read as cut glass. In
+     the fjord a third less, or it fights the name. */
+  vSeen = smoothstep(0.0, 0.42, across) / sqrt(across * across + 0.06) * (uMirror > 0.5 ? 0.68 : 1.0);
   float h = top * TOP;
   /* Near enough the length along the sheet: it grows with both. */
   vS = vec3(u * 11.0 + 0.55 * l.y + 7.0 * (l.x - u), h, k);
@@ -1106,7 +1109,7 @@ float vnoiseS(vec2 p) {
   return textureLod(uNoise, (i + f + 0.5) / 256.0, 0.0).r;
 }
 void main() {
-  float s = vS.x, h = vS.y, k = vS.z, T = uTime;
+  float s = vS.x, h = vS.y, k = vS.z, T = uTime + 30.0;
   float wide = vnoiseS(vec2(s * 0.42 + T * 0.035, k * 9.0 + T * 0.02));
   float ray = vnoiseS(vec2(s * 3.1 - T * 0.10, k * 5.0 + T * 0.11));
   float fine = vnoiseS(vec2(s * 9.0 + T * 0.13, k * 3.0 + T * 0.3));

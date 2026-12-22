@@ -27,7 +27,7 @@ function start() {
   const m1 = new Float32Array(H).fill(1), m2 = new Float32Array(H).fill(1), pad = new Float32Array(VEC * 4);
   const view = $(".net-view"), main = $(".net-pic"), mx = main.getContext("2d"), tiles = $(".net-cells canvas"), tx = tiles.getContext("2d"), out = $(".net-out canvas"), ox = out.getContext("2d"), lines = $$(".net-line"), zoom = $("#net-far"), buttons = $(".net-cells .net-hit");
   const asp = small ? 1 : 16 / 9, GW = 8, GH = 8, LW = small ? 420 : 640, LH = Math.round(LW / asp); let net = null, fresh = false, on = !calm, layer = 2, probe = null, pics = 0, hist = [], marks = [], fall = null, seen = new Map(), lesson = null;
-  const wk = new Worker("parts/net-worker.js?v=47");
+  const wk = new Worker("parts/net-worker.js?v=48");
   wk.onerror = () => root.classList.add("is-bad");
   wk.onmessage = ({ data }) => { const was = net; net = data; fresh = true; if (data.why === "new") { hist = []; marks = []; fall = null; } if (data.why === "cut" && was) { marks.push(data.step); fall = null; } if (!hist.length || data.step > hist.at(-1)[0]) hist.push([data.step, data.err]); if (hist.length > 900) hist = hist.filter((_, i) => i % 2 || i > 600); wake(); };
 
