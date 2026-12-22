@@ -1291,7 +1291,7 @@ void main() {
   float fp = length(dFdx(up));
   /* The mirror is blurred by the waves: it goes without. */
   vec3 rel = uMirror > 0.5 ? vec3(0.0) : relief(up, fp * 0.8, wood) * (1.0 - 0.9 * urban) * smoothstep(1.0, 8.0, vH);
-  n = normalize(n - vec3(ACROSS.x * rel.x, rel.y, ACROSS.y * rel.x) * 0.6);
+  n = normalize(n - vec3(ACROSS.x * rel.x, rel.y, ACROSS.y * rel.x) * mix(0.36, 0.5, wood));
   /* December: the spruce is near black-green, the birch and oak bare and
      grey-brown, the open hill dead grass and heather, the tops bare rock.
      In summer (uSeason) the birch and oak are in leaf and the grass is
@@ -1330,7 +1330,7 @@ void main() {
             smoothstep(1.8, 0.6, vH + n2 * 0.5) * (1.0 - quay));
   /* Where it rains the ground is darker and the sun is off it. */
   /* Between the crowns and in the gullies it is darker. */
-  alb *= clamp(1.0 + rel.z * mix(0.8, 1.3, wood), 0.4, 1.7);
+  alb *= clamp(1.0 + rel.z * mix(0.5, 1.1, wood), 0.4, 1.7);
   ao *= clamp(1.0 + rel.z * 0.8, 0.45, 1.0);
   if (sh > 0.004) sh *= bShade(vPos, n);
   vec3 rn = rainTo(vPos);
@@ -1658,10 +1658,104 @@ void main() {
     vec3 fw = fogWalk(V, dist);
     if (fw.x > 1e-3) col = mix(fogLight(V, fw, hor, deckDay()), col, exp(-fw.x));
   }
-  o = vec4(col, 1.0);
+  o = vec4(col, 0.0);     /* 0: RESOLVE_FS must know water */
 }`;
 
 /* ------------------------------------------------------------------------ */
+/* Many frames made into one. The town does not move, so each frame is drawn a
+   fraction of a pixel to the side of the last (renderer.js: JITTER) and what
+   they saw is gathered here, at the page's own resolution: every edge, window
+   and lamp ends up with a dozen samples or more where a frame has one. It
+   took over from a filter that smoothed edges after the fact and a second
+   that sharpened them again, and the town between the two was soft
+   (2026-12-22).
+
+   Where a pixel was last frame comes from its depth and the two cameras.
+   What was gathered there is trusted as long as it looks like what the frame
+   shows now: loosely on land and houses, which only the light changes,
+   strictly on water and sky and whenever the view or the hour moves. rgb is
+   exposed light, a the samples behind it. The scene's alpha is 0 on water. */
+export const RESOLVE_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uScene;
+uniform highp sampler2D uDepth;
+uniform sampler2D uHist;
+uniform sampler2D uExp;
+uniform sampler2D uExpWas;
+uniform float uExposure;
+uniform vec2 uIn;          /* the scene's pixels */
+uniform vec2 uOut;         /* the page's */
+uniform vec2 uJit;         /* how far this frame was moved, in the scene's pixels */
+uniform mat4 uBack;        /* this frame's clip space to the last one's */
+uniform float uKeep;       /* 0: there is nothing gathered yet */
+uniform float uDay;        /* 1: no stars out */
+uniform float uTurn;       /* 1 while the hour is being wound, the camera travels or rockets fly */
+uniform float uMost;       /* the most frames kept then */
+/* Brightness squeezed while it is averaged, so one glint does not outweigh a
+   dozen samples; gently, or a lamp smaller than a pixel lost its light. */
+vec3 tone(vec3 c) { return c / (1.0 + 0.1 * max(c.r, max(c.g, c.b))); }
+vec3 untone(vec3 c) { return c / max(1.0 - 0.1 * max(c.r, max(c.g, c.b)), 1e-3); }
+/* Catmull-Rom in five reads (the corners left out), so what is carried from
+   frame to frame stays sharp under the camera's slow drift. */
+vec4 hist(vec2 uv) {
+  vec2 p = uv * uOut, c = floor(p - 0.5) + 0.5, f = p - c;
+  if (all(lessThan(min(f, 1.0 - f), vec2(0.004)))) return textureLod(uHist, (c + step(0.5, f)) / uOut, 0.0);
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+  vec2 a = (c - 1.0) / uOut, b = (c + w2 / w12) / uOut, d = (c + 2.0) / uOut;
+  vec4 s = textureLod(uHist, b, 0.0) * w12.x * w12.y
+         + textureLod(uHist, vec2(b.x, a.y), 0.0) * w12.x * w0.y + textureLod(uHist, vec2(b.x, d.y), 0.0) * w12.x * w3.y
+         + textureLod(uHist, vec2(a.x, b.y), 0.0) * w0.x * w12.y + textureLod(uHist, vec2(d.x, b.y), 0.0) * w3.x * w12.y;
+  return max(s / (w12.x * w12.y + w12.x * (w0.y + w3.y) + w12.y * (w0.x + w3.x)), 0.0);
+}
+void main() {
+  float E = uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
+  vec2 uv = gl_FragCoord.xy / uOut, q = uv * uIn + uJit, grain = uOut / uIn;
+  ivec2 c = ivec2(floor(q)), top = ivec2(uIn) - 1;
+  vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0);
+  float ws = 0.0, z = 1.0, land = 0.0;
+  /* The pixel and its four neighbours; the corners cost a millisecond and
+     nobody could tell. */
+  for (int i = 0; i < 5; i++) {
+      ivec2 k = i == 0 ? ivec2(0) : i == 1 ? ivec2(1, 0) : i == 2 ? ivec2(-1, 0) : i == 3 ? ivec2(0, 1) : ivec2(0, -1);
+      ivec2 t = clamp(c + k, ivec2(0), top);
+      vec4 s = texelFetch(uScene, t, 0);
+      vec3 v = tone(min(s.rgb * E, vec3(3e4)));
+      vec2 d = (vec2(c + k) + 0.5 - q) * grain;
+      float w = exp(-3.6 * dot(d, d));
+      sum += v * w; ws += w;
+      m1 += v; m2 += v * v;
+      z = min(z, texelFetch(uDepth, t, 0).r);
+      land = max(land, step(0.5, s.a));
+    }
+  vec3 now = sum / max(ws, 1e-4);
+  /* A day's sky has no edges to gather, and it is a third of the picture. */
+  if (z >= 0.9999999 && uDay > 0.5) { o = vec4(untone(now), 4.0); return; }
+  vec4 was = uBack * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+  vec2 pv = was.xy / was.w * 0.5 + 0.5;
+  bool gone = uKeep < 0.5 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)));
+  float still = 1.0 - smoothstep(0.3, 2.5, length((pv - uv) * uOut));
+  float solid = land * step(z, 0.9999999) * still * (1.0 - uTurn);
+  float n = 0.0;
+  vec3 old = now;
+  if (!gone) {
+    vec4 h = land > 0.5 ? hist(pv) : textureLod(uHist, pv, 0.0);    /* the water moves: it keeps too little to need care */
+    n = h.a;
+    old = tone(min(h.rgb * pow(10.0, texelFetch(uExp, ivec2(0), 0).r - texelFetch(uExpWas, ivec2(0), 0).r), vec3(3e4)));
+    m1 /= 5.0;
+    vec3 sd = sqrt(max(m2 / 5.0 - m1 * m1, 0.0)) * mix(mix(1.25, 0.9, uTurn), 3.5, solid) + mix(0.002, 0.03, solid);
+    vec3 e = old - m1, k = abs(e) / max(sd, 1e-5);
+    float far = max(k.x, max(k.y, k.z));
+    if (far > 1.0) { old = m1 + e / far; n = min(n, mix(3.0, 8.0, solid)); }
+  }
+  float water = 1.0 - land, sky = land * step(0.9999999, z);
+  n = min(n, mix(mix(mix(6.0, 20.0, solid), 10.0, sky * still * (1.0 - uTurn)), 1.6, water));
+  n = min(n, mix(20.0, uMost, uTurn));
+  float w = clamp(ws, mix(0.02, 0.35, uTurn), 1.5);
+  o = vec4(untone(mix(old, now, w / (n + w))), n + w);
+}`;
+
 /* Bloom: a short downsample chain and back up, so the sun, the moon and the
    city lights bleed the way they do through a real lens. */
 export const DOWN_FS = /* glsl */ `#version 300 es
@@ -1671,8 +1765,6 @@ out vec4 o;
 uniform sampler2D uSrc;
 uniform vec2 uTexel;
 uniform float uFirst;
-uniform float uExposure;
-uniform sampler2D uExp;
 void main() {
   vec3 c = texture(uSrc, vUV).rgb * 4.0;
   c += texture(uSrc, vUV + uTexel * vec2(-1, -1)).rgb;
@@ -1681,7 +1773,6 @@ void main() {
   c += texture(uSrc, vUV + uTexel * vec2(1, 1)).rgb;
   c /= 8.0;
   if (uFirst > 0.5) {
-    c *= uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
     float l = max(c.r, max(c.g, c.b));
     /* What bleeds is capped: the sun's disc is ten thousand times brighter
        than a street lamp, and uncapped it spreads into a white disc a fifth
@@ -1720,8 +1811,7 @@ in vec2 vUV;
 out vec4 o;
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
-uniform float uExposure;
-uniform sampler2D uExp;
+uniform float uSharp;      /* more, the fewer rows were drawn (renderer.js) */
 uniform float uTime;
 uniform vec2 uView;
 uniform vec4 uWx;          /* cloud, low, fog, rain mm/h at the camera */
@@ -1729,7 +1819,6 @@ uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
 uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
 uniform float uNight;
 uniform float uHigh;       /* 0 below ten degrees of sun .. 1 from about thirty */
-uniform float uPx;         /* rows drawn to a row of the page */
 uniform vec3 uWB;          /* the eye's white balance (scene.js: whiteBalance) */
 
 float hash12(vec2 p) {
@@ -1746,50 +1835,21 @@ vec3 aces(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
-/* Edges smoothed after the fact (FXAA, Lottes' console version): the scene
-   is drawn without multisampling, which would cost more than this whole pass,
-   so a ridge or a roof against the sky came out as a staircase. Where the
-   brightness changes sharply, four half-texel diagonals give the edge's
-   direction and the pixel is averaged along it; flat areas are left alone.
-   Brightness is judged as it will be shown: exposed, tone-compressed and
-   roughly in gamma, so a dark edge and a bright one are treated alike. */
-float fxL(vec3 c, float E) {
-  float l = dot(c * E, vec3(0.299, 0.587, 0.114));
+/* A pixel's difference from its four neighbours made a little larger, which
+   gives back what gathering many samples into one softens. Judged and clipped
+   in brightness as shown, so no edge gets a white line round it. */
+float fxL(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
   return sqrt(l / (1.0 + l));
 }
-vec3 fxaa(vec2 uv, float E) {
-  vec2 px = 1.0 / vec2(textureSize(uScene, 0));
-  vec3 rgbM = texture(uScene, uv).rgb;
-  float lM = fxL(rgbM, E);
-  float lNW = fxL(texture(uScene, uv + vec2(-0.5, -0.5) * px).rgb, E);
-  float lNE = fxL(texture(uScene, uv + vec2(0.5, -0.5) * px).rgb, E);
-  float lSW = fxL(texture(uScene, uv + vec2(-0.5, 0.5) * px).rgb, E);
-  float lSE = fxL(texture(uScene, uv + vec2(0.5, 0.5) * px).rgb, E);
-  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
-  float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-  /* A lamp is not an edge: smoothed along one it came out as a little box. */
-  if (lMax - lMin < max(0.04, lMax * 0.15) || uNight * lMax > 0.3) return rgbM;
-  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
-  float reduce = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
-  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * px;
-  vec3 a = 0.5 * (texture(uScene, uv - dir / 6.0).rgb + texture(uScene, uv + dir / 6.0).rgb);
-  vec3 b = 0.5 * a + 0.25 * (texture(uScene, uv - dir * 0.5).rgb + texture(uScene, uv + dir * 0.5).rgb);
-  float lB = fxL(b, E);
-  return (lB < lMin || lB > lMax) ? a : b;
-}
-
-/* What the smoothing above and the screen's own averaging soften, given back:
-   the pixel's difference from its four neighbours, about one of the page's
-   pixels away, is made larger. Judged and clipped in brightness as shown, so
-   a ridge gets crisper and no edge a white line round it. */
-vec3 crisp(vec3 c, vec2 uv, float E) {
-  vec2 r = max(uPx * 0.8, 1.0) / vec2(textureSize(uScene, 0));
-  float l = fxL(c, E);
-  float a = fxL(texture(uScene, uv + vec2(r.x, 0.0)).rgb, E), b = fxL(texture(uScene, uv - vec2(r.x, 0.0)).rgb, E);
-  float d = fxL(texture(uScene, uv + vec2(0.0, r.y)).rgb, E), e = fxL(texture(uScene, uv - vec2(0.0, r.y)).rgb, E);
+vec3 crisp(vec2 uv) {
+  vec2 r = 1.0 / vec2(textureSize(uScene, 0));
+  vec3 c = texture(uScene, uv).rgb;
+  float l = fxL(c);
+  float a = fxL(texture(uScene, uv + vec2(r.x, 0.0)).rgb), b = fxL(texture(uScene, uv - vec2(r.x, 0.0)).rgb);
+  float d = fxL(texture(uScene, uv + vec2(0.0, r.y)).rgb), e = fxL(texture(uScene, uv - vec2(0.0, r.y)).rgb);
   float lo = min(l, min(min(a, b), min(d, e))), hi = max(l, max(max(a, b), max(d, e)));
-  float s = l + (l - 0.25 * (a + b + d + e)) * mix(0.65, 0.0, uNight);
-  s = clamp(s, lo - 0.25 * (hi - lo), hi + 0.12 * (hi - lo));
+  float s = clamp(l + (l - 0.25 * (a + b + d + e)) * uSharp, lo - 0.15 * (hi - lo), hi + 0.12 * (hi - lo));
   s = clamp(s, 0.0, 0.985);
   /* Back from fxL to light. */
   float s2 = s * s, l2 = min(l * l, 0.9702);
@@ -1860,15 +1920,14 @@ void main() {
     off = (a.xy + b.xy * 0.7) * 0.02;
     under = max(a.z, b.z) * wet;
   }
-  float E = uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
-  vec3 c = crisp(fxaa(uv - off * wet, E), uv - off * wet, E) * E;
+  vec3 c = crisp(uv - off * wet);
   /* Off the drops, the glass is a little misted: blur toward the bloom. */
   vec3 bl = texture(uBloom, uv - off * wet).rgb;
   c += bl * mix(0.45, 0.62, uNight);
   c = mix(c, c * 0.85 + bl * 0.5 + 0.004, wet * 0.15 * (1.0 - under));
 
   /* Thinner against the sky, where a bright streak shows most. */
-  float pr = precip(uv, uTime, snowy) * clamp(uWx.w / 3.0, 0.0, 1.0) * uLens
+  float pr = uWx.w <= 0.0 || uLens <= 0.0 ? 0.0 : precip(uv, uTime, snowy) * clamp(uWx.w / 3.0, 0.0, 1.0) * uLens
            * mix(1.0, 0.45, smoothstep(0.45, 0.95, uv.y) * (1.0 - snowy));
   vec3 ambient = texture(uBloom, vec2(0.5, 0.6)).rgb + c * 0.3 + 0.03;
   c += ambient * pr * (snowy > 0.5 ? 0.9 : 0.22);
@@ -1933,17 +1992,24 @@ void main() {}`;
 export const BUILD_VS = COMMON + /* glsl */ `
 in vec3 aPos;
 in vec3 aNrm;
-in vec3 aUV;      /* along the wall (m), up the wall (m), building id */
+in vec3 aUV;      /* along the wall (m), up the wall (m), building id * 8 + part */
+in vec4 aDim;     /* scene.js: buildingMesh */
 uniform mat4 uVP;
 uniform float uMirror;
 out vec3 vPos;
 out vec3 vN;
-out vec3 vUV;
+out vec2 vUV;
+flat out vec2 vId;      /* building, part */
+flat out vec4 vBays;    /* bays, storeys, the wall's length and height (m) */
+flat out vec2 vKind;    /* the house's kind, 1 under a pitched roof */
 void main() {
   float r = length(aPos.xz - uCam.xz);
   vec3 p = aPos;
   p.y -= r * r / (2.0 * 6371e3 / 0.87);
-  vPos = p; vN = aNrm; vUV = aUV;
+  vPos = p; vN = aNrm; vUV = aUV.xy;
+  vId = vec2(floor(aUV.z / 8.0), mod(aUV.z, 8.0));
+  vBays = vec4(mod(aDim.xy, 256.0), aDim.zw * 0.01);
+  vKind = floor(aDim.xy / 256.0);
   if (uMirror > 0.5) p.y = -p.y;
   gl_Position = uVP * vec4(p, 1.0);
 }`;
@@ -1963,7 +2029,10 @@ vec3 roomLight(float h, float b) {
 export const BUILD_FS = COMMON + LIGHT + BSH + ROOM + /* glsl */ `
 in vec3 vPos;
 in vec3 vN;
-in vec3 vUV;
+in vec2 vUV;
+flat in vec2 vId;
+flat in vec4 vBays;
+flat in vec2 vKind;
 out vec4 o;
 uniform sampler2D uShadow;
 uniform float uMirror;
@@ -1975,100 +2044,263 @@ uniform float uLit;       /* share of windows lit now */
 uniform float uWinGain;
 uniform float uSnowLine;
 
+/* How much of a pixel w wide, centred on x, lies between a and b: what a
+   frame or a cornice thinner than a pixel should weigh in it. */
+float span(float x, float w, float a, float b) {
+  return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0);
+}
+
 void main() {
   if (uMirror > 0.5 && vPos.y < 0.0) discard;
   vec3 n = normalize(vN);
-  float id = vUV.z;
+  float id = vId.x, part = vId.y, kind = vKind.x;
   float h = hash12(vec2(id, 3.7));
   float h2 = hash12(vec2(id, 9.1));
-  bool roof = n.y > 0.5;
-  /* Bergen's palette: white and cream timber, ochre, oxblood, grey stone,
-     brick. Weighted toward white, as the city is. */
-  vec3 wall = h < 0.38 ? vec3(0.56, 0.55, 0.52)
-            : h < 0.52 ? vec3(0.50, 0.43, 0.32)
-            : h < 0.62 ? vec3(0.50, 0.32, 0.12)
-            : h < 0.72 ? vec3(0.31, 0.105, 0.07)
-            : h < 0.88 ? vec3(0.30, 0.29, 0.28)
-            : vec3(0.30, 0.14, 0.09);
-  wall *= 0.8 + 0.32 * h2;
-  /* Painted timber weathers: at full strength the colours read as a model
-     of a city rather than the city, so a fifth of it goes. More than half
-     did until 2026-12-22, and a June town was grey. */
-  wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))), wall, 0.72);
-  vec3 alb = roof ? mix(vec3(0.05, 0.05, 0.055), vec3(0.18, 0.07, 0.05), step(0.7, h2)) : wall;
-  /* A pitched roof (scene.js: roofOf) is slate or black-painted steel, red
-     tile, or grey. */
-  if (roof && n.y < 0.98)
-    alb = h2 < 0.5 ? vec3(0.075, 0.075, 0.08) : h2 < 0.78 ? vec3(0.2, 0.088, 0.06) : vec3(0.15, 0.15, 0.155);
-
+  bool wallish = part < 0.5 || part > 5.5;
   float dist = length(vPos - uCam);
-  float emit = 0.0;
-  if (!roof) {
-    /* Windows. Every block had the same 2.7 m by 3 m grid, and the city read
-       as a model of one; now each has its own storey and pitch, and one of
-       three kinds: punched windows, ribbons along each storey (the newer
-       blocks), or few (sheds and warehouses). Their pattern fades to its
-       average where a window would be smaller than a pixel. */
-    float h3 = hash12(vec2(id, 5.3)), h4 = hash12(vec2(id, 7.9)), kind = hash12(vec2(id, 11.3));
-    vec2 size = vec2(2.1 + 1.6 * h4, 2.8 + 0.7 * h3);
-    vec2 cell = vec2(vUV.x / size.x, (vUV.y - 0.6) / size.y);
-    vec2 f = fract(cell);
-    float wx = kind < 0.62 ? mix(0.2, 0.34, h3) : kind < 0.82 ? 0.04 : 0.3;
-    float few = kind < 0.82 ? 1.0 : 0.45;
-    /* A shop along the street under a share of them: one tall pane a bay. */
-    bool shop = h2 > 0.55;
-    vec2 aw = clamp(fwidth(cell), 1e-4, 0.5) * 0.6;    /* edges over a pixel, not on or off */
-    float win = smoothstep(wx - aw.x, wx + aw.x, f.x) * smoothstep(1.0 - wx + aw.x, 1.0 - wx - aw.x, f.x)
-              * smoothstep(0.3 - aw.y, 0.3 + aw.y, f.y) * smoothstep(0.78 + aw.y, 0.78 - aw.y, f.y) * step(shop ? 1.0 : 0.0, cell.y);
-    if (kind >= 0.82) win *= step(0.55, hash12(floor(cell) + id * 3.1));
-    if (shop) win = max(win, step(0.5, vUV.y) * step(vUV.y, 3.3) * step(0.12, fract(vUV.x / 4.6)) * step(fract(vUV.x / 4.6), 0.88));
-    float fw = max(fwidth(cell.x), fwidth(cell.y)), far = smoothstep(0.25, 0.9, fw);
-    win = mix(win, (1.0 - 2.0 * wx) * 0.48 * few, far);
-    float on = step(hash12(floor(cell) + id * 1.37), uLit);
-    /* By day a window gives back the sky and reads only a little darker
-       than the wall; black panes made every block a grid of dots. Not every
-       pane alike: a curtain, a blind, a reflection. */
-    float pane = mix(mix(0.28, 0.62, hash12(floor(cell) + id * 5.7)), 0.45, far);
-    alb = mix(alb, vec3(0.03, 0.035, 0.04), win * mix(pane, 0.85, uNight));
+  vec2 px = max(fwidth(vUV), vec2(1e-3)) * 0.8;    /* metres of wall to a pixel */
+
+  /* Bergen's palette. Timber: white, cream, ochre, oxblood, grey. The older
+     blocks: plaster in cream, sand, rose and pale grey, some brick. The
+     newer: white, greys, brick. */
+  vec3 wall;
+  if (kind < 0.5)
+    wall = h < 0.42 ? vec3(0.52, 0.51, 0.48) : h < 0.56 ? vec3(0.50, 0.43, 0.31) : h < 0.68 ? vec3(0.47, 0.30, 0.11)
+         : h < 0.82 ? vec3(0.29, 0.085, 0.055) : h < 0.92 ? vec3(0.27, 0.29, 0.30) : vec3(0.2, 0.26, 0.24);
+  else if (kind < 1.5)
+    wall = h < 0.26 ? vec3(0.48, 0.44, 0.35) : h < 0.46 ? vec3(0.46, 0.36, 0.22) : h < 0.6 ? vec3(0.44, 0.31, 0.24)
+         : h < 0.8 ? vec3(0.42, 0.41, 0.39) : vec3(0.27, 0.115, 0.075);
+  else if (kind < 3.5)
+    wall = h < 0.36 ? vec3(0.49, 0.475, 0.44) : h < 0.5 ? vec3(0.31, 0.305, 0.3) : h < 0.62 ? vec3(0.46, 0.32, 0.15) : h < 0.78 ? vec3(0.25, 0.115, 0.08)
+         : h < 0.9 ? vec3(0.36, 0.3, 0.22) : vec3(0.13, 0.135, 0.14);
+  else
+    wall = h < 0.35 ? vec3(0.4, 0.4, 0.39) : h < 0.6 ? vec3(0.26, 0.08, 0.055) : h < 0.8 ? vec3(0.2, 0.2, 0.205) : vec3(0.42, 0.37, 0.28);
+  wall *= 0.86 + 0.24 * h2;
+  /* Painted timber weathers: at full strength the colours read as a model
+     of a city rather than the city. */
+  wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))), wall, 0.78);
+  vec3 alb = wall;
+  float emit = 0.0, glass = 0.0, ao = 1.0;
+  vec2 pane = vec2(0.0);
+
+  if (part < 0.5 && vBays.x > 0.5) {
+    /* The wall: whole bays and whole storeys, fitted to it. In metres from
+       the bay's middle and the storey's floor. */
+    vec2 cell = vec2((vUV.x - 0.7) * vBays.x / (vBays.z - 1.4), (vUV.y - 0.5) * vBays.y / (vBays.w - 1.0));
+    vec2 size = vec2((vBays.z - 1.4) / vBays.x, (vBays.w - 1.0) / vBays.y);
+    pane = floor(cell);
+    float in01 = step(0.0, cell.x) * step(cell.x, vBays.x) * step(0.0, cell.y) * step(cell.y, vBays.y);
+    vec2 q = vec2((fract(cell.x) - 0.5) * size.x, fract(cell.y) * size.y);
+    float ground = 1.0 - step(1.0, cell.y), r = hash12(pane + id * 5.7);
+    /* Half the width of the opening, its sill and its head. */
+    vec3 w = kind < 0.5 ? vec3(0.62, 0.85, 2.3) : kind < 1.5 ? vec3(0.66, 0.8, 2.75)
+           : kind < 2.5 ? vec3(size.x * 0.5 - 0.09, 0.95, 2.7) : kind < 3.5 ? vec3(0.95, 0.75, 2.35) : vec3(0.8, 1.6, 2.7);
+    w.z = min(w.z, size.y - 0.3);
+    float shop = kind > 0.5 && kind < 2.5 && h2 > 0.35 ? ground : 0.0;
+    if (shop > 0.5) w = vec3(size.x * 0.5 - 0.28, 0.45, min(2.9, size.y - 0.45));
+    if (kind > 3.5) in01 *= step(0.55, r);
+    float edge = kind < 1.5 ? 0.13 : 0.07;
+    float hole = span(q.x, px.x, -w.x, w.x) * span(q.y, px.y, w.y, w.z) * in01;
+    float inner = span(q.x, px.x, -w.x + edge, w.x - edge) * span(q.y, px.y, w.y + edge, w.z - edge) * in01;
+    /* A post down the middle and, in the old houses, a bar across. */
+    float bars = kind > 1.5 && kind < 2.5 ? 0.0 : span(q.x, px.x, -0.05, 0.05);
+    if (kind < 1.5) bars = max(bars, span(q.y, px.y, mix(w.y, w.z, 0.68) - 0.045, mix(w.y, w.z, 0.68) + 0.045));
+    glass = inner * (1.0 - bars * 0.9);
+    vec3 frame = kind < 1.5 && h2 > 0.12 ? vec3(0.5, 0.49, 0.47) : kind > 2.5 ? vec3(0.42) : vec3(0.1);
+
+    float top = vBays.w;
+    if (kind < 0.5) {
+      /* Corner boards, painted as the frames. */
+      alb = mix(alb, frame, 0.85 * max(span(vUV.x, px.x, 0.0, 0.2), span(vUV.x, px.x, vBays.z - 0.2, vBays.z)));
+    } else if (kind < 1.5) {
+      /* A ground floor in darker stone, a band over it, and a cornice with
+         its own shadow. */
+      alb *= mix(1.0, 0.8, ground * step(1.5, vBays.y));
+      float line = 0.5 + size.y;
+      alb = mix(alb, wall * 1.22, span(vUV.y, px.y, line - 0.05, line + 0.25) * step(1.5, vBays.y));
+      alb = mix(alb, wall * 1.25, span(vUV.y, px.y, top - 0.45, top));
+      alb *= 1.0 - 0.45 * span(vUV.y, px.y, top - 0.85, top - 0.45);
+      /* Under each window a sill. */
+      alb = mix(alb, wall * 1.25, span(q.x, px.x, -w.x - 0.12, w.x + 0.12) * span(q.y, px.y, w.y - 0.14, w.y) * in01);
+    } else if (kind < 2.5) {
+      /* Slabs between the bands of glass, with a joint in each. */
+      alb *= 1.0 - 0.3 * span(abs(q.x), px.x, size.x * 0.5 - 0.05, size.x * 0.5);
+    } else if (kind < 3.5) {
+      alb *= 1.0 - 0.18 * span(q.y, px.y, 0.0, 0.12);
+    }
+    alb = mix(alb, frame, max(hole - glass, 0.0));
+    /* Flats have a balcony at every other bay: a white front before the
+       door, the shade of the slab above over it. */
+    if (kind > 2.5 && kind < 3.5) {
+      float on = step(0.5, fract((pane.x + floor(h * 7.0)) * 0.5)) * step(0.5, cell.y) * in01 * step(3.5, vBays.z);
+      float wide = span(q.x, px.x, -size.x * 0.44, size.x * 0.44);
+      alb *= 1.0 - 0.5 * on * wide * span(q.y, px.y, 1.05, size.y);
+      float front = on * wide * span(q.y, px.y, -0.15, 1.05);
+      alb = mix(alb, h2 < 0.6 ? vec3(0.46) : wall * 0.6 + 0.12, front);
+      glass *= 1.0 - front;
+    }
+    if (shop > 0.5) {
+      /* The sign over a shop, or its awning. */
+      vec3 sign = r > 0.7 ? vec3(0.32, 0.07, 0.05) : r > 0.5 ? vec3(0.06, 0.12, 0.1) : vec3(0.07);
+      alb = mix(alb, sign, span(q.x, px.x, -w.x, w.x) * span(q.y, px.y, w.z, w.z + 0.35) * in01 * step(0.3, r));
+    }
+    /* Where a window is smaller than a pixel, the average of all that. */
+    float fw = max(fwidth(cell.x), fwidth(cell.y)), far = smoothstep(0.35, 1.0, fw);
+    glass = mix(glass, clamp(2.0 * w.x * (w.z - w.y) / (size.x * size.y), 0.0, 1.0) * 0.72 * (kind > 3.5 ? 0.45 : 1.0), far);
+    float on = step(hash12(pane + id * 1.37), uLit);
+    emit = glass * on * (1.0 - smoothstep(0.25, 0.5, fw));    /* far off, the window points carry the light (WIN_VS) */
     /* Weather on the walls: faint streaks down them. */
-    alb *= mix(0.9 + 0.2 * vnoise(vec2(vUV.x * 0.8, id * 37.0)), 1.0, far);
+    alb *= mix(0.93 + 0.14 * vnoise(vec2(vUV.x * 0.8, id * 37.0)), 1.0, far);
+  } else if (part > 5.5) {
+    /* A dormer: a white front with one window in it. */
+    glass = span(vUV.x, px.x, 0.42, 1.48) * span(vUV.y, px.y, 0.3, vBays.w - 0.32);
+    alb = mix(vec3(0.46, 0.455, 0.44), vec3(0.4), glass);
+    emit = glass * step(hash12(vec2(id, floor(vPos.x))), uLit);
+  }
+  if (part < 0.5) {
+    /* The eaves' shade on the wall under them. */
+    if (vKind.y > 0.5) alb *= 1.0 - 0.42 * span(vUV.y, px.y, vBays.w - 0.75, vBays.w);
     /* Where a block meets the ground it darkens: plinth stone, the street's
        shade, grime splashed up. On a quay its foot is the quay's stone, so
        no pale wall stands straight in the water. Heights here are above the
        sea, the earth's curve (BUILD_VS) undone. */
-    alb *= mix(0.6, 1.0, smoothstep(-0.5, 3.5, vUV.y));
+    alb = mix(alb, vec3(0.12, 0.118, 0.112), 0.75 * span(vUV.y, px.y, -9.0, 0.45));
     vec2 dc = vPos.xz - uCam.xz;
     float y0 = vPos.y + dot(dc, dc) / (2.0 * 6371e3 / 0.87);
-    alb = mix(vec3(0.065, 0.066, 0.064), alb, smoothstep(1.4, 2.4, y0));
-    /* Far off, the window points carry the light (see WIN_VS). */
-    emit = win * on * (1.0 - smoothstep(0.25, 0.5, fw));
-  } else {
+    float foot = smoothstep(1.4, 2.4, y0);
+    alb = mix(vec3(0.065, 0.066, 0.064), alb, foot);
+    glass *= foot; emit *= foot;
+    ao = mix(0.45, 1.0, smoothstep(0.0, 8.0, vUV.y));
+  } else if (part < 1.5) {
+    /* A pitched roof is slate or black-painted steel, red tile, or grey; its
+       courses and the years show as faint bands and stains. */
+    alb = h2 < 0.48 ? vec3(0.07, 0.072, 0.08) : h2 < 0.8 ? vec3(0.17, 0.074, 0.05) : vec3(0.14, 0.142, 0.15);
+    alb *= 0.84 + 0.32 * vnoise(vec2(vUV.x * 0.5 + id, vUV.y * 9.0));
+    alb *= 1.0 - 0.25 * smoothstep(0.93, 1.0, vUV.y);
+  } else if (part < 2.5) {
+    /* A flat one is felt, gravel or, on a few, sedum. */
+    alb = h2 < 0.5 ? vec3(0.075, 0.077, 0.082) : h2 < 0.9 ? vec3(0.15, 0.147, 0.14) : vec3(0.085, 0.095, 0.04);
+    alb *= 0.8 + 0.4 * vnoise(vPos.xz * 0.21 + id);
+  } else if (part < 3.5) {
+    alb = kind > 0.5 ? wall * 0.8 + 0.06 : h2 > 0.12 ? vec3(0.44, 0.435, 0.42) : vec3(0.12);
+  } else if (part < 4.5) {
+    alb = h2 < 0.6 ? vec3(0.22, 0.1, 0.07) : vec3(0.2, 0.195, 0.19);
+  } else if (part < 5.5) {
+    alb = h2 < 0.5 ? vec3(0.28, 0.285, 0.29) : vec3(0.17, 0.172, 0.18);
+  }
+  if (n.y > 0.5) {
     float snow = smoothstep(uSnowLine - 40.0, uSnowLine + 60.0, vPos.y + 40.0 * h2);
     alb = mix(alb, vec3(0.75, 0.77, 0.8), snow);
   }
+  alb = mix(alb, vec3(0.025, 0.028, 0.032), glass);
+
   float sh = texture(uShadow, gridUV(vPos.xz)).r * bShade(vPos, n);
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) sh *= rainShade(rn.y);
-  float ao = roof ? 1.0 : mix(0.4, 1.0, smoothstep(0.0, 9.0, vUV.y));
   /* Far off, where a house is a pixel or two, its white wall and dark roof
      took turns from one pixel to the next and the far suburbs were a
      speckle of white dots, read as noise (2026-12-21). There a building
      goes toward the town's own grey and is lit more as the ground is, so
-     the settlement reads as a tone on the slope, as it does to the eye. */
-  float mpp = length(fwidth(vPos));
-  float far = smoothstep(2.5, 7.0, mpp);
-  alb = mix(alb, vec3(0.24, 0.235, 0.22), far * 0.75);
-  sh = mix(sh, 1.0, far * 0.5);
+     the settlement reads as a tone on the slope, as it does to the eye. By
+     distance: by the size of a pixel on the face, every flat roof seen
+     edge-on was far off too, and came out white (2026-12-22). */
+  float far = smoothstep(2200.0, 5200.0, dist);
+  alb = mix(alb, vec3(0.24, 0.235, 0.22), far * 0.6);
+  sh = mix(sh, 1.0, far * 0.4);
   ao = mix(ao, 1.0, far);
-  vec3 col = shade(alb, normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.6)), ao, sh);
+  vec3 col = shade(alb, normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.5)), ao, sh);
   /* Under a deck every wall saw the same sky, so a block's faces came out
      one flat tone and the city read as white boxes. Even through cloud the
      sky is brighter toward the sun, and a wall facing that way gets more. */
-  if (!roof) col *= 1.0 + 0.2 * dot(normalize(n.xz + 1e-5), normalize(uSunDir.xz + vec2(1e-4, 0.0)));
-  vec3 lamp = roomLight(hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 1.3), hash12(vec2(id, 21.7)));
-  col += lamp * emit * 1.9e-4 * uWinGain * mix(0.25, 2.0, pow(hash12(floor(vUV.xy / vec2(2.7, 3.0)) + id * 2.71), 2.0));
+  if (n.y < 0.5) col *= 1.0 + 0.2 * dot(normalize(n.xz + 1e-5), normalize(uSunDir.xz + vec2(1e-4, 0.0)));
+  /* The walls that face the fjord have their backs to the noon sun and see a
+     street in full light: a little of its warmth, or the town goes mauve. */
+  if (n.y < 0.5) col *= mix(vec3(1.0), vec3(1.1, 1.03, 0.9), smoothstep(0.25, 0.7, uSunDir.y) * (1.0 - 0.8 * max(uWx.x, uWx.y)));
+  if (glass > 0.01) {
+    /* A pane gives back the sky it faces, no two hung quite alike; some have
+       a curtain or a blind behind them. */
+    float t = hash12(pane + id * 3.3);
+    vec3 v = (vPos - uCam) / dist, r = reflect(v, normalize(n + vec3(0.0, (t - 0.35) * 0.16, 0.0)));
+    r.y = max(r.y, 0.03);
+    vec3 sky = mix(skyLUT(normalize(r)), deckLight(), clamp(max(uWx.x, uWx.y), 0.0, 1.0));
+    float c = 1.0 - max(dot(-v, n), 0.0);
+    col += sky * glass * (0.1 + 0.6 * c * c * c * c + 0.16 * t * t) * (0.35 + 0.65 * ao) * (1.0 - 0.6 * far);
+  }
+  vec3 lamp = roomLight(hash12(pane + id * 1.3), hash12(vec2(id, 21.7)));
+  col += lamp * emit * 1.9e-4 * uWinGain * mix(0.25, 2.0, pow(hash12(pane + id * 2.71), 2.0));
   col = fogged(col, vPos, rn);
   o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The trees the laser scan found near the town (tools/bake_trees.py): each an
+   upright sheet turned to the camera, with a crown painted on it as if it
+   were round. Broad-leaved ones are bare in winter; one in five is a spruce. */
+export const TREE_VS = COMMON + /* glsl */ `
+in vec4 aPos;      /* foot, height */
+uniform mat4 uVP;
+uniform float uMirror;
+out vec2 vQ;
+out vec3 vPos;
+flat out vec4 vTree;   /* seed, spruce, half its width, height */
+flat out vec3 vMid;
+void main() {
+  float seed = hash12(aPos.xz * 0.37), spruce = step(0.8, hash12(aPos.zx * 0.71 + 3.0));
+  vec2 to = uCam.xz - aPos.xz;
+  float r = length(to), wide = aPos.w * mix(0.5 + 0.2 * seed, 0.27, spruce);
+  vec2 side = vec2(-to.y, to.x) / r;
+  vQ = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vec3 p = vec3(aPos.x, aPos.y, aPos.z);
+  vMid = p + vec3(0.0, aPos.w * 0.6, 0.0);
+  p.xz += side * vQ.x * wide;
+  p.y += (vQ.y * 0.5 + 0.5) * aPos.w - r * r / (2.0 * 6371e3 / 0.87);
+  vPos = p;
+  vTree = vec4(seed, spruce, wide, aPos.w);
+  if (uMirror > 0.5) p.y = -p.y;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const TREE_FS = COMMON + LIGHT + BSH + /* glsl */ `
+in vec2 vQ;
+in vec3 vPos;
+flat in vec4 vTree;
+flat in vec3 vMid;
+out vec4 o;
+uniform sampler2D uShadow;
+uniform float uMirror;
+uniform float uSeason;
+void main() {
+  if (uMirror > 0.5 && vPos.y < 0.0) discard;
+  float seed = vTree.x;
+  vec2 q = vec2(vQ.x, (vQ.y - 0.05) / 0.95), m = vQ * vTree.zw * vec2(1.0, 0.5);
+  float a = vnoise(m * 0.75 + seed * 91.0), b = vnoise(m * 1.9 + seed * 47.0);
+  float lump = a * 0.65 + b * 0.35, green = smoothstep(0.08, 0.45, uSeason), leafy = max(green, vTree.y), k, e;
+  if (vTree.y > 0.5) {
+    /* A cone in tiers. */
+    float w = (1.0 - vQ.y) * 0.5;
+    e = w * (0.86 + 0.3 * fract(vQ.y * 3.5 + seed)) + (b - 0.5) * 0.2 - abs(vQ.x);
+    k = abs(vQ.x) / max(w, 0.05);
+  } else {
+    float r = length(q);
+    e = 0.72 + 0.4 * lump - r;
+    k = r;
+    /* Bare in winter: twigs with sky between them. */
+    if (e < 0.0 && !(abs(vQ.x) < 0.06 && vQ.y < 0.0)) discard;
+    if (b < mix(0.5, 0.12, leafy) * k) discard;
+    e = 1.0;
+  }
+  if (e < 0.0) discard;
+  vec3 back = normalize(vec3(uCam.x - vMid.x, 0.0, uCam.z - vMid.z)), side = vec3(-back.z, 0.0, back.x);
+  k = min(k, 0.97);
+  vec3 n = normalize(side * (vQ.x + (a - 0.5) * 1.1) + vec3(0.0, 1.0, 0.0) * (q.y * 0.8 + 0.3 + (b - 0.5) * 1.1) + back * sqrt(1.0 - k * k));
+  vec3 leaf = mix(vec3(0.052, 0.066, 0.026), vec3(0.09, 0.096, 0.04), fract(seed * 7.7));
+  vec3 alb = mix(mix(vec3(0.06, 0.05, 0.04), leaf, green), vec3(0.022, 0.036, 0.018), vTree.y);
+  alb *= 0.65 + 0.7 * lump;
+  float ao = clamp(0.3 + 0.5 * (vQ.y * 0.5 + 0.5) + 0.4 * (lump - 0.3), 0.1, 1.0);
+  float sh = texture(uShadow, gridUV(vMid.xz)).r * bShade(vec3(vPos.x, max(vPos.y, vMid.y - vTree.w * 0.2), vPos.z) + back * 1.5, n);
+  vec3 rn = rainTo(vPos);
+  if (uRain.x > 0.0) sh *= rainShade(rn.y);
+  o = vec4(fogged(shade(alb, n, ao, sh * (0.5 + 0.5 * ao)), vPos, rn), 1.0);
 }`;
 
 /* ------------------------------------------------------------------------ */

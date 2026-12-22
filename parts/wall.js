@@ -4,7 +4,7 @@
    and everything takes its colours from it, by the measurement in colour.js.
    A picture of your own is read here and goes nowhere. The equaliser is ten
    real filters, on music made here on the spot (parts/eq.js). */
-import { measure, palette, hex } from "./colour.js?v=45";
+import { measure, palette, hex } from "./colour.js?v=46";
 
 const fig = document.getElementById("try"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (fig) {
@@ -100,7 +100,7 @@ if (fig) {
       box.addEventListener("click", (e) => { const b = e.target.closest("[data-run]"); if (b) { touch(); w.cmd(b.dataset.run); } else if (!(w.block && performance.now() - w.block < 60) && !String(getSelection())) inp.focus({ preventScroll: true }); });
     },
     pal(box, w) { w.tint = () => { if (!now) return; const p = now.p; box.innerHTML = `<div class="pal">` + [["hi", p.hi], ["lo", p.lo], ["say", p.say], ["text", p.text], ["ink", p.ink], ["bg", p.surface.replace(/ \/ [\d.]+/, "")]].map(([n, c]) => `<div style="background:${c};color:${n === "ink" || n === "bg" ? p.text : p.ink}"><b>${n}</b><span>${c.startsWith("#") ? c : "#" + c.match(/\d+/g).slice(0, 3).map((v) => (+v).toString(16).padStart(2, "0")).join("").toUpperCase()}</span></div>`).join("") + `</div>`; }; w.tint(); },
-    eq(box, w) { box.innerHTML = `<div class="eq"></div>`; import("./eq.js?v=45").then(({ equaliser }) => { if (!wins.has(w.id)) return; const q = equaliser($(".eq", box), screen, t, touch); w.stop = q.stop; w.tint = q.tint; }); },
+    eq(box, w) { box.innerHTML = `<div class="eq"></div>`; import("./eq.js?v=46").then(({ equaliser }) => { if (!wins.has(w.id)) return; const q = equaliser($(".eq", box), screen, t, touch); w.stop = q.stop; w.tint = q.tint; }); },
   };
 
   /* ------------------------------------------------ hands */

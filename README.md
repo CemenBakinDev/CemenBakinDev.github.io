@@ -476,25 +476,38 @@ and frames run 33-50 ms there, which dropped the resolution on load in 4 of 6
 runs before. Test it with `_lab.html` without `scale=`, sampling
 `__state.scale` every few seconds, with fog at night (`wx=...,0.7,...`).
 
-Above the screen's own density it goes only on the GPU's timer
-(`EXT_disjoint_timer_query_webgl2`, renderer.js `gpuMs`, the median of the
-last thirty frames at this size). A screen under 1.5 device pixels to the
-CSS pixel may be drawn at up to 2x, for the browser to average down, while a
-step up would still take under half the beat, and steps back the moment a
-frame takes over two thirds of it. Without a timer (Safari, Firefox) it stays
-at the screen's density. At 1x every edge was a staircase and a reviewer's
-first complaint; guessed from the frame rate it would climb until it
-stuttered. To test the logic on a slow machine, set `__api.renderer.gpuMs`
-in a 640 x 400 lab page to a function that returns 2 and sample the scale,
-then make it return 13: on 2026-12-21 it climbed from 1.00 to 1.59 in twelve
-seconds and stepped back to 1.00, not below.
+**Pixels.** Since v46 (2026-12-22) every frame is drawn a fraction of a pixel
+to the side of the last (`JITTER` in renderer.js, 16 spots) and gathered with
+those before it (`RESOLVE_FS`), on two targets the size of the canvas. It took
+the place of FXAA and of drawing above the screen's density. The scene can be
+drawn with fewer rows than the canvas (up to 1.4 to 1): the samples fill it
+in. It starts at 1.1 and climbs only when the GPU's timer shows room (under
+60 % of the beat); climbing until it stuttered was a stutter every time. Land
+and houses keep up to 20 frames, water 1.6, a day's sky none. What moves must
+not be gathered: `uTurn` lets go while the hour is wound, the camera travels
+(scrolling) or rockets fly. Without that, the town dripped downward in a
+scroll and the fireworks ran together. After any change here, look at a frame
+in the middle of a scroll and at New Year's midnight, not at stills. A still
+scene (`still`, reduced motion) draws 16 frames and stops. Read the scale
+from `window.__bergen.scale`, not from `canvas.width`.
 
-**Pixels.** Since 2026-12-22 the canvas never has fewer pixels than the page:
-`state.scale` under 1 only shrinks the scene's own targets, and FINAL_FS
-scales up and sharpens (`crisp`, in brightness as shown, clipped to the
-neighbours, weaker at night). Before that the browser stretched the whole
-canvas. Read the scale from `window.__bergen.scale`, not from `canvas.width`.
-Over the beat it goes in one step to what the GPU's timer says will fit.
+**The town (v46).** `buildingMesh` in scene.js gives each house a kind from
+its size and roof: timber, plastered block, offices, flats with balconies,
+sheds. Whole bays and storeys are fitted to every wall and handed to BUILD_FS
+in `aDim`, which draws frames, sills, bands, cornices, shops and balconies in
+metres, each weighed by how much of a pixel it fills (`span`); the window
+points of the night use the same bays. Pitched roofs have eaves, a board
+along them, chimneys and dormers; flat ones a parapet and lift houses. The
+small things stop at 1 900 to 2 300 m. What the map does not say is made up,
+and the colophon says so. The trees near the town are the laser's own
+(`tools/bake_trees.py`, 9 894 within 3.6 km), one sheet each (TREE_VS); the
+ground is no longer raised by the canopy there (`woodsUp`).
+
+**Hidden houses.** From the fjord 4 738 of 11 491 houses can never be seen.
+`tools/bake_seen.mjs` finds out which, from 30 places the camera can reach,
+and writes assets/bergen/seen.bin; they are only drawn into the shadow map.
+Run it again after a change to buildings.bin, the terrain, the roofs, the
+trees' ground or the camera. It is not used when a camera is given (`cam=`).
 
 **Draw order.** Buildings, water, land, then the rest. The buildings hide the
 most; the land goes on under the fjord as its bed, so water drawn after it

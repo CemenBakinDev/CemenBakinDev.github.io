@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=45";
-import * as W from "./weather.js?v=45";
-import * as C from "./calendar.js?v=45";
-import * as FB from "./floibanen.js?v=45";
-import * as O from "./ocean.js?v=45";
-import * as RN from "./rain.js?v=45";
-import { Renderer, FW_MAX } from "./renderer.js?v=45";
+import * as A from "./astro.js?v=46";
+import * as W from "./weather.js?v=46";
+import * as C from "./calendar.js?v=46";
+import * as FB from "./floibanen.js?v=46";
+import * as O from "./ocean.js?v=46";
+import * as RN from "./rain.js?v=46";
+import { Renderer, FW_MAX } from "./renderer.js?v=46";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -43,8 +43,10 @@ async function bytes(url) {
   return buf;
 }
 
-export async function load(base) {
-  const [scene, terrain, stars, buildings, roads, floibanen] = await Promise.all([
+/* anywhere: the camera is not the opening's own, so nothing may be left out
+   for being hidden from there. */
+export async function load(base, anywhere) {
+  const [scene, terrain, stars, buildings, roads, floibanen, trees, shown] = await Promise.all([
     fetch(base + "scene.json").then((r) => r.json()),
     bytes(base + "terrain.bin"),
     bytes(base + "stars.bin"),
@@ -53,6 +55,10 @@ export async function load(base) {
     bytes(base + "roads.bin").catch(() => null),
     /* So is Fløibanen. */
     fetch(base + "floibanen.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    /* And the trees. */
+    bytes(base + "trees.bin").catch(() => null),
+    /* Which houses can be seen at all (tools/bake_seen.mjs). */
+    anywhere ? null : bytes(base + "seen.bin").catch(() => null),
   ]);
   const g = scene.grid, n = g.w * g.h;
   const vlen = new DataView(terrain.buffer, terrain.byteOffset, 4).getUint32(0, true);
@@ -77,7 +83,7 @@ export async function load(base) {
   /* The surface the eye sees is the ground plus whatever stands on it: the
      laser scan's treetops and roofs. */
   const heights = new Float32Array(n);
-  for (let i = 0; i < n; i++) heights[i] = v[i] * g.quant + g.offset + canopy[i] * 0.5;
+  for (let i = 0; i < n; i++) heights[i] = v[i] * g.quant + g.offset + canopy[i] * 0.5 * woodsUp(scene.camera, g, i % g.w, (i / g.w) | 0);
 
   const count = stars.length / 6;
   const dv = new DataView(stars.buffer, stars.byteOffset, stars.byteLength);
@@ -91,26 +97,85 @@ export async function load(base) {
     st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
-  return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera) };
+  return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera, shown),
+           trees: treePoints(trees, { grid: g, heights }) };
+}
+
+/* How much of the canopy the ground is raised by: none near the town, where
+   the trees stand on it themselves (TREE_VS) and the raised ground was dark
+   cones along the shore, all of it from 2.6 km. */
+function woodsUp(cam, g, c, r) {
+  const d = Math.hypot((c + 0.5) * g.res - g.w * g.res / 2 - cam.x, (r + 0.5) * g.res - g.h * g.res / 2 - cam.z);
+  const t = Math.min(1, Math.max(0, (d - 1900) / 700));
+  return t * t * (3 - 2 * t);
+}
+
+/* trees.bin (tools/bake_trees.py) as x, foot, z, height, each on the ground
+   the page draws. */
+function treePoints(raw, data) {
+  if (!raw || raw.length < 4) return null;
+  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), n = dv.getUint32(0, true);
+  const out = new Float32Array(n * 4);
+  let x = 0, z = 0;
+  for (let i = 0; i < n; i++) {
+    x += dv.getInt16(4 + i * 2, true); z += dv.getInt16(4 + 2 * n + i * 2, true);
+    out.set([x, heightAt(data, x, z) - 1, z, raw[4 + 4 * n + i] / 8 + 1], i * 4);
+  }
+  return out;
 }
 
 /* Long loops at startup stop every 30 ms and let the page answer input. */
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
-/* Outlines to triangles: four vertices per wall so each wall keeps its own
-   flat normal, and the roof filled by ear clipping. Interleaved as
-   position, normal, (along the wall, up the wall, building id). */
-async function buildingMesh(buf, cam) {
+/* What a face of a building is, for BUILD_FS. */
+const WALL = 0, SLOPE = 1, DECK = 2, TRIM = 3, BRICK = 4, BOX = 5, DORMER = 6;
+
+/* Outlines to houses: four vertices per wall so each wall keeps its own flat
+   normal, a roof with eaves, chimneys and dormers or a parapet, and the flat
+   ones filled by ear clipping. Interleaved as position, normal, (along the
+   wall, up the wall, building id * 8 + what it is); beside it four shorts a
+   vertex: bays and storeys, each with the house's kind or its roof's in the
+   high byte, and the wall's length and height in centimetres, so the shader
+   fits whole windows to every wall. */
+async function buildingMesh(buf, cam, shown) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const verts = [], idx = [], wins = [], sites = [];
+  const verts = [], dims = [], idx = [], wins = [], sites = [];
   /* What the camera can see of each building, nearest building first: about
      half the walls face away from it for good, and what is hidden behind a
      nearer block should be turned down by the depth test, not painted over.
      The shadow map still takes them all. A face counts as seen while its
      plane is no more than 70 m past the camera, which is farther than the
      camera wanders (frameParams). */
-  const seen = [], blocks = [];
+  const seen = [], big = [], blocks = [];
   const faces = (px, py, pz, nx, ny, nz) => nx * (cam.x - px) + ny * (cam.y - py) + nz * (cam.z - pz) > -70;
+  const NONE = [0, 0, 0, 0];
+  /* A flat face of three or four corners [x, y, z, along, up]. cast: it is
+     in the shadow map too (small things are not). */
+  const face = (pts, n, key, dim, cast) => {
+    const b = verts.length / 9;
+    for (const p of pts) { verts.push(p[0], p[1], p[2], n[0], n[1], n[2], p[3] || 0, p[4] || 0, key); dims.push(dim[0], dim[1], dim[2], dim[3]); }
+    const t = pts.length > 3 ? [b, b + 1, b + 2, b, b + 2, b + 3] : [b, b + 1, b + 2];
+    if (cast) idx.push(...t);
+    if (!hidden && faces(pts[0][0], pts[0][1], pts[0][2], n[0], n[1], n[2])) { seen.push(...t); if (cast && lean) big.push(...t); }
+  };
+  /* A house the front rows always hide is only in the shadow map. */
+  let hidden = false, lean = true;
+  const up3 = [0, 1, 0];
+  /* A box on a roof: its four sides and its lid. (ax, az) is its long way. */
+  const box = (x, y, z, ax, az, hl, hw, h, key, cast) => {
+    const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([s, t]) => [x + ax * hl * s - az * hw * t, z + az * hl * s + ax * hw * t]);
+    for (let i = 0; i < 4; i++) {
+      const p = c[i], q = c[(i + 1) % 4], mx = (p[0] + q[0]) / 2 - x, mz = (p[1] + q[1]) / 2 - z, l = Math.hypot(mx, mz) || 1;
+      face([[p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + h, q[1]], [p[0], y + h, p[1]]], [mx / l, 0, mz / l], key, NONE, cast);
+    }
+    face(c.map((p) => [p[0], y + h, p[1]]), up3, key, NONE, cast);
+  };
+  /* A mask baked for another set of houses would hide the wrong ones. */
+  if (shown) {
+    let n = 0;
+    for (let i = 0; i < buf.length; i += 9 + 2 * (dv.getUint8(i) - 1)) n++;
+    if (shown.length !== Math.ceil(n / 8)) shown = null;
+  }
   let o = 0, id = 0, t0 = performance.now();
   await breathe();
   while (o < buf.length) {
@@ -125,6 +190,7 @@ async function buildingMesh(buf, cam) {
       x += dv.getInt8(o); z += dv.getInt8(o + 1); o += 2;
       ring.push([x, z]);
     }
+    hidden = !!shown && !(shown[id >> 3] >> (id & 7) & 1);
     id++;
     let area = 0;
     for (let i = 0; i < n; i++) {
@@ -145,62 +211,150 @@ async function buildingMesh(buf, cam) {
     for (const [rx, rz] of ring) { sx += rx; sz += rz; }
     sites.push(sx / n, sz / n, top);
     const rf = roofOf(ring, area / 2, height, id), wallH = rf ? height - rf.rise : height, eave = foot + wallH;
-    let along = 0;
-    blocks.push([Math.hypot(sx / n - cam.x, sz / n - cam.z), seen.length]);
+    const size = Math.abs(area) / 2, key = id * 8, away = hidden ? 1e9 : Math.hypot(sx / n - cam.x, sz / n - cam.z);
+    /* What kind of house: 0 timber, 1 the older town's plastered blocks,
+       2 offices with glass in bands, 3 flats with balconies, 4 sheds and
+       warehouses. Guessed from size and roof; the map seldom says. */
+    const pick = C.hash(id, 51);
+    const kind = rf ? (size < 300 ? 0 : 1)
+               : size < 60 || height < 4.5 ? 4
+               : height < 9 ? (pick < 0.45 ? 0 : pick < 0.7 ? 4 : 3)
+               : pick < 0.36 ? 1 : pick < 0.62 ? 2 : pick < 0.94 ? 3 : 4;
+    const pitch = [2.5, 2.7, 3.2, 3.6, 4.5][kind] * (0.88 + 0.3 * C.hash(id, 53));
+    const storey = [2.8, 3.4, 3.5, 2.95, 4.2][kind] * (0.95 + 0.12 * C.hash(id, 57));
+    const storeys = Math.max(1, Math.round((wallH - 1) / storey));
+    lean = away < 3400 || height > 14;    /* small ones far off are nothing in the mirror */
+    blocks.push([away, seen.length, big.length]);
     for (let i = 0; i < n; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
-      const nx = dz / len, nz = -dx / len;
-      const b = verts.length / 9;
-      verts.push(x0, bottom, z0, nx, 0, nz, along, -4, id,
-                 x1, bottom, z1, nx, 0, nz, along + len, -4, id,
-                 x1, eave, z1, nx, 0, nz, along + len, wallH, id,
-                 x0, eave, z0, nx, 0, nz, along, wallH, id);
-      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-      if (faces(x0, bottom, z0, nx, 0, nz)) seen.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      const nx = dz / len, nz = -dx / len, N = [nx, 0, nz];
+      const bays = len < 2.2 ? 0 : Math.min(255, Math.max(1, Math.round((len - 2 * EDGE) / pitch)));
+      const dim = [bays + 256 * kind, storeys + (rf ? 256 : 0), Math.min(65535, Math.round(len * 100)), Math.round(wallH * 100)];
+      face([[x0, bottom, z0, 0, -4], [x1, bottom, z1, len, -4], [x1, eave, z1, len, wallH], [x0, eave, z0, 0, wallH]], N, key + WALL, dim, true);
       if (rf) {
         /* The roof face over this wall: from the eaves up to the stretch of
            ridge the wall's two ends rise to. Where both rise to one point it
            is a triangle: a hip, or (upright) a gable end. */
-        const [a0, c0] = rf.ridge(x0, z0), [a1, c1] = rf.ridge(x1, z1);
+        const [a0, c0] = rf.ridge(x0, z0, 0), [a1, c1] = rf.ridge(x1, z1, 0);
         const fx = (a0 + a1) / 2 - x0, fz = (c0 + c1) / 2 - z0, fy = rf.rise;
         let ux = -dz * fy, uy = dz * fx - dx * fz, uz = dx * fy;
         if (uy < -1e-4 || (Math.abs(uy) < 1e-4 && ux * nx + uz * nz < 0)) { ux = -ux; uy = -uy; uz = -uz; }
-        const ul = Math.hypot(ux, uy, uz) || 1;
-        const t = (ax, az) => along + Math.max(0, Math.min(len, ((ax - x0) * dx + (az - z0) * dz) / len));
-        const r = verts.length / 9;
-        verts.push(x0, eave, z0, ux / ul, uy / ul, uz / ul, along, wallH, id,
-                   x1, eave, z1, ux / ul, uy / ul, uz / ul, along + len, wallH, id,
-                   a1, top, c1, ux / ul, uy / ul, uz / ul, t(a1, c1), height, id,
-                   a0, top, c0, ux / ul, uy / ul, uz / ul, t(a0, c0), height, id);
-        idx.push(r, r + 1, r + 2, r, r + 2, r + 3);
-        if (faces(x0, eave, z0, ux / ul, uy / ul, uz / ul)) seen.push(r, r + 1, r + 2, r, r + 2, r + 3);
+        const ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
+        if (U[1] < 0.3) face([[x0, eave, z0, 0, wallH], [x1, eave, z1, len, wallH], [a1, top, c1, len / 2, height], [a0, top, c0, len / 2, height]], U, key + WALL, [256 * kind, dim[1], dim[2], dim[3]], true);
+        else {
+          /* The eaves reach half a metre past the wall, and lower by the
+             slope; at a gable the whole face goes past it too. A board
+             closes their edge. */
+          const out = Math.min(0.55, rf.hw * 0.2), fall = out * rf.rise / rf.hw;
+          const e0 = rf.push(x0, z0, out), e1 = rf.push(x1, z1, out);
+          const r0 = rf.ridge(e0[0], e0[1], out), r1 = rf.ridge(e1[0], e1[1], out), y = eave - fall;
+          face([[e0[0], y, e0[1], 0, 0], [e1[0], y, e1[1], len, 0], [r1[0], top, r1[1], len, 1], [r0[0], top, r0[1], 0, 1]], U, key + SLOPE, dim, true);
+          if (away < 1900) face([[e0[0], y - 0.28, e0[1]], [e1[0], y - 0.28, e1[1]], [e1[0], y + 0.04, e1[1]], [e0[0], y + 0.04, e0[1]]], N, key + TRIM, NONE, false);
+          /* Dormers along the slopes that can carry them. */
+          const steep = rf.rise / rf.hw;
+          if (away < 2000 && rf.hw > 3.8 && steep > 0.5 && len > 7 && C.hash(id, 61) < 0.55) {
+            const k = Math.floor((len - 2) / 5), t = 0.26, y0 = eave + rf.rise * t, tall = Math.min(1.7, rf.rise * 0.5), deep = tall / steep;
+            for (let j = 0; j < k; j++) {
+              const w = ((j + 0.5) / k), px = x0 + dx * w - nx * rf.hw * t, pz = z0 + dz * w - nz * rf.hw * t;
+              const wx = dx / len * 0.95, wz = dz / len * 0.95, bx = -nx * deep, bz = -nz * deep, y1 = y0 + tall;
+              face([[px - wx, y0, pz - wz, 0, 0], [px + wx, y0, pz + wz, 1.9, 0], [px + wx, y1, pz + wz, 1.9, tall], [px - wx, y1, pz - wz, 0, tall]], N, key + DORMER, [0, 0, 190, Math.round(tall * 100)], false);
+              for (const q of [-1, 1]) face([[px + wx * q, y0, pz + wz * q], [px + wx * q, y1, pz + wz * q], [px + wx * q + bx, y1, pz + wz * q + bz]], [dx / len * q, 0, dz / len * q], key + TRIM, NONE, false);
+              face([[px - wx * 1.2 + nx * 0.2, y1, pz - wz * 1.2 + nz * 0.2], [px + wx * 1.2 + nx * 0.2, y1, pz + wz * 1.2 + nz * 0.2], [px + wx * 1.2 + bx, y1 + 0.12, pz + wz * 1.2 + bz], [px - wx * 1.2 + bx, y1 + 0.12, pz - wz * 1.2 + bz]], up3, key + DECK, NONE, false);
+            }
+          }
+        }
       }
-      /* One point per window, on the same 2.7 m by 3 m grid the wall shader
-         draws, so near and far agree on where the windows are. */
+      /* One point per window, in the bays and storeys the wall shader draws,
+         so near and far agree on where the windows are. */
       /* A wall the camera can never see from its spot needs no windows. */
       const facing = nx * (cam.x - (x0 + x1) / 2) + nz * (cam.z - (z0 + z1) / 2);
-      const per = facing > 0 ? Math.floor(len / 2.7) : 0, floors = Math.floor((wallH - 0.6) / 3);
-      for (let k = 0; k < floors; k++)
-        for (let j = 0; j < per; j++) {
-          const u = (j + 0.5) * 2.7 / len;
-          const cell = Math.floor((along + (j + 0.5) * 2.7) / 2.7);
-          wins.push(x0 + dx * u + nx * 0.15, foot + k * 3 + 0.6 + 1.6, z0 + dz * u + nz * 0.15, nx, nz, id * 1.37 + cell * 0.013 + k * 0.071);
+      const bay = (len - 2 * EDGE) / Math.max(1, bays), rise = (wallH - 1) / storeys;
+      if (facing > 0 && !hidden) for (let k = 0; k < storeys; k++)
+        for (let j = 0; j < bays; j++) {
+          if (kind === 4 && C.hash(id * 31 + j, k) > 0.45) continue;
+          const u = (EDGE + (j + 0.5) * bay) / len;
+          wins.push(x0 + dx * u + nx * 0.15, foot + 0.5 + (k + 0.55) * rise, z0 + dz * u + nz * 0.15, nx, nz, id * 1.37 + (i * 40 + j) * 0.013 + k * 0.071);
         }
-      along += len;
     }
-    if (rf) continue;
+    if (rf) {
+      /* Chimneys, on the ridge or a little off it. */
+      if (away < 2300 && height > 5) {
+        const k = size > 260 ? 2 : C.hash(id, 63) < 0.8 ? 1 : 0;
+        for (let j = 0; j < k; j++) {
+          const t = (k > 1 ? j - 0.5 : (C.hash(id, 65) - 0.5)) * 1.1 * rf.lim, side = (C.hash(id, 67 + j) - 0.5) * 1.6;
+          box(rf.cx + rf.rx * t - rf.rz * side, top - 1, rf.cz + rf.rz * t + rf.rx * side, rf.rx, rf.rz, 0.55, 0.4, 2.1, key + BRICK, false);
+        }
+      }
+      continue;
+    }
+    /* A flat roof lies half a metre down behind its parapet. */
+    const rim = away < 1900 && size > 70 && height > 5 ? inset(ring, 0.4) : null;
+    const floor = rim ? top - 0.55 : top, deck = rim || ring;
+    if (rim) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, [x0, z0] = ring[i], [x1, z1] = ring[j], [a0, c0] = rim[i], [a1, c1] = rim[j];
+      const len = Math.hypot(x1 - x0, z1 - z0) || 1;
+      face([[x0, top, z0], [x1, top, z1], [a1, top, c1], [a0, top, c0]], up3, key + TRIM, NONE, true);
+      face([[a0, floor, c0], [a1, floor, c1], [a1, top, c1], [a0, top, c0]], [-(z1 - z0) / len, 0, (x1 - x0) / len], key + TRIM, NONE, false);
+    }
     const b = verts.length / 9;
-    for (const [rx, rz] of ring) verts.push(rx, top, rz, 0, 1, 0, 0, height, id);
-    const flat = top < cam.y + 70;
-    for (const t of earclip(ring)) { idx.push(b + t); if (flat) seen.push(b + t); }
+    for (const [rx, rz] of deck) { verts.push(rx, floor, rz, 0, 1, 0, 0, height, key + DECK); dims.push(0, 0, 0, 0); }
+    const flat = !hidden && top < cam.y + 70;
+    for (const t of earclip(deck)) { idx.push(b + t); if (flat) { seen.push(b + t); if (lean) big.push(b + t); } }
+    /* The lift's house, and the fans beside it. */
+    if (away < 2300 && size > 220 && height > 8) {
+      let lx = 1, lz = 0, best = 0;
+      for (let i = 0; i < n; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n], l = Math.hypot(x1 - x0, z1 - z0); if (l > best) { best = l; lx = (x1 - x0) / l; lz = (z1 - z0) / l; } }
+      const k = Math.min(6, 1 + Math.floor(size / 350));
+      for (let j = 0; j < k; j++) {
+        const s = (k > 1 ? j / (k - 1) - 0.5 : 0) * best * 0.62 + (C.hash(id * 7 + j, 71) - 0.5) * 3, t = (C.hash(id * 7 + j, 73) - 0.5) * 5;
+        const px = sx / n + lx * s - lz * t, pz = sz / n + lz * s + lx * t, big = j % 3 === 0;
+        const hl = big ? 2.6 : 1.1, hw = big ? 1.9 : 0.9;
+        if (![[hl, hw], [-hl, hw], [hl, -hw], [-hl, -hw]].every(([p, q]) => within(deck, px + lx * p - lz * q, pz + lz * p + lx * q))) continue;
+        box(px, floor, pz, lx, lz, hl, hw, big ? 2.9 : 1.3, key + BOX, big);
+      }
+    }
   }
-  const near = new Uint32Array(seen.length);
-  blocks.forEach((b, i) => { b[2] = i + 1 < blocks.length ? blocks[i + 1][1] : seen.length; });
-  let at = 0;
-  for (const [, from, to] of blocks.sort((a, b) => a[0] - b[0])) for (let i = from; i < to; i++) near[at++] = seen[i];
-  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), near, count: id, windows: new Float32Array(wins),
+  /* In order of distance; and the same without the small things (chimneys,
+     dormers, parapets' inner sides), for the mirror, where the waves blur
+     them away. */
+  const order = blocks.map((_, i) => i).sort((a, b) => blocks[a][0] - blocks[b][0]);
+  const sorted = (list, k) => {
+    const out = new Uint32Array(list.length);
+    let at = 0;
+    for (const i of order) for (let j = blocks[i][k], to = i + 1 < blocks.length ? blocks[i + 1][k] : list.length; j < to; j++) out[at++] = list[j];
+    return out;
+  };
+  const near = sorted(seen, 1), plain = sorted(big, 2);
+  return { verts: new Float32Array(verts), dims: new Uint16Array(dims), idx: new Uint32Array(idx), near, plain, count: id, windows: new Float32Array(wins),
            sites: new Float32Array(sites) };
+}
+
+/* Bare wall at each end, before the first window and after the last. */
+const EDGE = 0.7;
+
+/* An outline drawn in by d metres, or null where that would fold it. */
+function inset(ring, d) {
+  const n = ring.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = ring[(i + n - 1) % n], [x, z] = ring[i], [bx, bz] = ring[(i + 1) % n];
+    const l0 = Math.hypot(x - ax, z - az), l1 = Math.hypot(bx - x, bz - z);
+    if (l0 < 3 * d || l1 < 3 * d) return null;
+    /* The walls' inward normals, and the corner where the two moved walls meet. */
+    const n0x = -(z - az) / l0, n0z = (x - ax) / l0, n1x = -(bz - z) / l1, n1z = (bx - x) / l1;
+    const k = 1 + n0x * n1x + n0z * n1z;
+    if (k < 0.35) return null;
+    out.push([x + (n0x + n1x) * d / k, z + (n0z + n1z) * d / k]);
+  }
+  return out;
+}
+function within(ring, x, z) {
+  let on = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[j];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) on = !on;
+  }
+  return on;
 }
 
 /* Most of Bergen's houses, and its older blocks, have pitched roofs, and a
@@ -238,9 +392,16 @@ function roofOf(ring, area, height, id) {
   const rise = Math.min(hw * Math.tan((30 + 12 * C.hash(id, 43)) * D2R), height - 2.8, height * 0.45);
   if (rise < 1) return null;
   const lim = C.hash(id, 47) < 0.25 ? Math.max(0, hl - hw) : hl;
-  return { rise, ridge: (x, z) => {
-    const u = Math.max(-lim, Math.min(lim, (x - cx) * rx + (z - cz) * rz));
+  /* ridge: over > 0 lets a gable's ridge run that far past the wall. push:
+     a point of the outline moved out from the middle by d both ways. */
+  return { rise, hw, lim, cx, cz, rx, rz, ridge: (x, z, over) => {
+    const m = lim === hl ? lim + over : lim;
+    const u = Math.max(-m, Math.min(m, (x - cx) * rx + (z - cz) * rz));
     return [cx + rx * u, cz + rz * u];
+  }, push: (x, z, d) => {
+    const u = (x - cx) * rx + (z - cz) * rz, v = (z - cz) * rx - (x - cx) * rz;
+    const u2 = u + d * Math.max(-1, Math.min(1, u / hl)), v2 = v + d * Math.max(-1, Math.min(1, v / hw));
+    return [cx + rx * u2 - rz * v2, cz + rz * u2 + rx * v2];
   } };
 }
 
@@ -572,14 +733,15 @@ function litShare(ms) {
 }
 
 /* How green Bergen is, 0 to 1. The birch, the rowan and the grass come into
-   leaf over May and turn over October, and in between it is summer: from
-   the 10th of May to the 10th of June the green comes, from the 1st of
-   October to the 5th of November it goes. By the calendar, not the weather
+   leaf from late April and turn over October, and in between it is summer:
+   from the 20th of April to the 25th of May the green comes, so the 17th has
+   leaves on the trees, and from the 1st of October to the 5th of November it
+   goes. By the calendar, not the weather
    of the year: a guess at a usual year. */
 function seasonAt(ms) {
   const d = new Date(ms), y0 = Date.UTC(d.getUTCFullYear(), 0, 1), doy = (ms - y0) / 86400000;
   const s = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  return s(129, 160, doy) * (1 - s(273, 308, doy));
+  return s(110, 145, doy) * (1 - s(273, 308, doy));
 }
 
 /* How bright the name's sheet is against the white type it stands behind.
@@ -616,7 +778,7 @@ function whiteBalance(sunT, alt, cover) {
 export async function start(canvas, opts = {}) {
   const base = opts.base || "assets/bergen/";
   const reduced = !!opts.still;
-  const data = await load(base);
+  const data = await load(base, !!opts.camera);
   /* The bake chose the camera (it had to, to know what can be seen); the
      page may nudge it, never move it far, or it looks past the data. */
   const cam0 = { ...CAMERAS.fjord, ...data.camera, ...(opts.camera || {}) };
@@ -759,7 +921,7 @@ export async function start(canvas, opts = {}) {
     return [{ temperature: t, cloud: 0.3, cloudLow: 0.05, fog: 0, humidity: 0.75, windFrom: 160, wind: 3, rain: 0, symbol: null }, "assumed"];
   }
 
-  const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.5), name: null };
+  const state = { pointer: [0, 0], pointerS: [0, 0], scroll: 0, running: false, scale: opts.scale || Math.min(window.devicePixelRatio || 1, 1.1), name: null };
   const start0 = performance.now();
 
   /* Fog follows the forecast's nearest hour, which can go from most of
@@ -1151,6 +1313,9 @@ export async function start(canvas, opts = {}) {
 
   /* --------------------------------------------------------------- loop */
 
+  /* Frames left to draw of a scene that does not loop, for the edges to be
+     gathered (RESOLVE_FS), all at the moment the first was drawn. */
+  let settle = 0, held = 0;
   let raf = 0, lastT = 0, frames = 0, acc = 0, worst = 0, lastScaleChange = 0, lastLabels = 0, first = true;
   /* The first two seconds after the first frame are not judged: shaders
      compile on their first draw and the late data lands, so frames run at
@@ -1182,14 +1347,12 @@ export async function start(canvas, opts = {}) {
     clearTimeout(resized); resized = setTimeout(() => api.redraw(), 150);
   }, { passive: true });
   function size() {
-    /* The canvas never has fewer pixels than the page; only the scene behind
-       the last pass is drawn with fewer. Until 2026-12-22 the canvas shrank
-       with it and the browser stretched the picture, so on a laptop that could
-       not hold every pixel it was always a little soft. Above that it follows
-       the scene, up to the screen's own density: the last pass at every pixel
-       of a dense screen costs more than it shows. */
+    /* The canvas has the screen's own pixels, up to two to the page's; only
+       the scene behind it is drawn with fewer. Frames a fraction of a pixel
+       apart are gathered on it (RESOLVE_FS), which fills in up to about 1.4
+       times the rows drawn; a device that draws fewer still gets fewer. */
     const own = Math.min(window.devicePixelRatio || 1, 2);
-    const out = opts.scale || Math.min(own, Math.max(1, state.scale));
+    const out = opts.scale ? opts.out || opts.scale : Math.min(own, Math.max(1, state.scale * 1.4));
     const px = (n, s) => Math.max(2, Math.round(n * s));
     const w = px(canvas.clientWidth, out), h = px(canvas.clientHeight, out);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -1202,7 +1365,8 @@ export async function start(canvas, opts = {}) {
     const dt = lastT ? t - lastT : 16.7;
     lastT = t;
     size();
-    const f = frameParams((t - start0) / 1000);
+    if (first) { settle = slow ? 4 : 16; held = t; }
+    const f = frameParams(((reduced || slow ? held : t) - start0) / 1000);
     f.force = first;
     R.render(f);
     if (first) { first = false; warmUntil = t + 2000; opts.onFirstFrame && opts.onFirstFrame(); }
@@ -1219,21 +1383,11 @@ export async function start(canvas, opts = {}) {
       if (frames >= 30 || (frames >= 4 && acc > 1500)) {
         const avg = (acc - worst) / (frames - 1); acc = 0; frames = 0; worst = 0;
         if (t - lastScaleChange > 1200) {
-          /* Under one and a half device pixels to the CSS pixel every edge
-             is a stair and the far town's windows crawl. There the scene may
-             draw up to twice as many rows and columns, for the browser to
-             average down, as a high-density screen's does, but only on the
-             GPU's own timer: a step up only while it would still take under
-             half the beat, and a step back as soon as it takes over two
-             thirds. Guessed from the frame rate, it would climb until it
-             stuttered. */
-          const native = Math.min(window.devicePixelRatio || 1, 2), gpu = R.gpuMs();
-          const extra = native < 1.5 && gpu !== null;
-          const lim = extra && gpu * 1.13 < avg * 0.5 ? 2 : native;
-          if (extra && state.scale > native && gpu > avg * 0.67) {
-            state.scale = Math.max(native, state.scale * 0.92); lastScaleChange = t;
-          }
-          else if (avg > 50 && state.scale > 0.45) { state.scale = 0.45; lastScaleChange = t; }
+          /* Never more rows than the screen has: the frames gathered
+             (RESOLVE_FS) do for the edges what drawing up to twice as many
+             did, at a fraction of the price. */
+          const lim = Math.min(window.devicePixelRatio || 1, 2), gpu = R.gpuMs();
+          if (avg > 50 && state.scale > 0.45) { state.scale = 0.45; lastScaleChange = t; }
           else if (avg > 50) {
             slow = true;
             setInterval(() => api.redraw(), 60000);
@@ -1253,19 +1407,21 @@ export async function start(canvas, opts = {}) {
             ceiling = state.scale; ceilingUntil = t + 300000;
             state.scale *= 0.92; lastScaleChange = t;
           }
-          else if (avg < 17.5 && state.scale < lim) {
+          /* Up only when the GPU has room, where its timer says: climbing
+             until it stuttered was a stutter every time. */
+          else if (avg < 17.5 && state.scale < lim && (gpu === null || gpu < avg * 0.6)) {
             const top = t < ceilingUntil ? ceiling * 0.97 : lim;
             /* On the GPU's timer the room left is known, so it goes most of
                the way at once: at six per cent a step the picture took a
                quarter of a minute to become sharp. */
-            const room = extra ? Math.min(1.45, Math.max(1.06, 0.94 * Math.sqrt(avg * 0.5 / gpu))) : 1.06;
+            const room = gpu === null ? 1.06 : Math.min(1.45, Math.max(1.06, 0.97 * Math.sqrt(avg * 0.7 / gpu)));
             if (state.scale < top) { state.scale = Math.min(lim, top, state.scale * room); lastScaleChange = t; }
           }
         }
         if (recent.length >= 120 || lastScaleChange === t) recent = [];
       }
     }
-    if (!reduced && !slow) raf = requestAnimationFrame(tick);
+    if (!reduced && !slow || --settle > 0) raf = requestAnimationFrame(tick);
   }
 
   function stateFor(f) {

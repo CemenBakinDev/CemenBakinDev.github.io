@@ -6,7 +6,8 @@
      1. the world mirrored in the water plane, at half resolution;
      2. the world itself: water, terrain, then the sky behind them and the
         lights added over it, into a float buffer;
-     3. a bloom chain, down and up;
+     3. the last frames gathered into one, at the page's resolution
+        (RESOLVE_FS), and a bloom chain on that, down and up;
      4. the final pass to the canvas: exposure, tone, rain on the glass.
    Two more run only when something has moved: the sky-view table when the
    sun or moon has, and the shadow field when the key light has.
@@ -15,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=45";
-import { ATTRS } from "./gl.js?v=45";
-import * as O from "./ocean.js?v=45";
-import * as RN from "./rain.js?v=45";
+import * as S from "./shaders.js?v=46";
+import { ATTRS } from "./gl.js?v=46";
+import * as O from "./ocean.js?v=46";
+import * as RN from "./rain.js?v=46";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -29,6 +30,14 @@ const DRY = new Float32Array(4);
 export const FW_MAX = 128, FW_SPARKS = 160, FW_TRAIL = 4;
 /* Fløibanen: two cars, five faces each (no floor), two triangles a face. */
 export const CAR_VERTS = 2 * 5 * 6;
+
+/* Where in its pixel each frame looks: sixteen spots that fill it evenly
+   (Halton, bases 2 and 3), as offsets from the middle. */
+const JITTER = Array.from({ length: 16 }, (_, i) => [2, 3].map((b) => {
+  let v = 0, f = 1 / b;
+  for (let n = i + 1; n > 0; n = Math.floor(n / b), f /= b) v += f * (n % b);
+  return v - 0.5;
+}));
 
 export class Renderer {
   constructor(canvas, data) {
@@ -69,6 +78,7 @@ export class Renderer {
       terrain: this.program(S.TERRAIN_VS, S.TERRAIN_FS),
       water: this.program(S.TERRAIN_VS, S.WATER_FS),
       build: this.program(S.BUILD_VS, S.BUILD_FS),
+      tree: this.program(S.TREE_VS, S.TREE_FS),
       lum: this.program(S.FULL_VS, S.LUM_FS),
       adapt: this.program(S.FULL_VS, S.ADAPT_FS),
       win: this.program(S.WIN_VS, S.WIN_FS),
@@ -78,6 +88,7 @@ export class Renderer {
       flag: this.program(S.FLAG_VS, S.FLAG_FS),
       car: this.program(S.CAR_VS, S.CAR_FS),
       name: this.program(S.NAME_VS, S.NAME_FS),
+      resolve: this.program(S.FULL_VS, S.RESOLVE_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
@@ -142,6 +153,7 @@ export class Renderer {
     gl.bindAttribLocation(p, 0, "aPos");
     gl.bindAttribLocation(p, 1, "aNrm");
     gl.bindAttribLocation(p, 2, "aUV");
+    gl.bindAttribLocation(p, 3, "aDim");
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("link: " + gl.getProgramInfoLog(p));
     const u = {};
@@ -207,7 +219,11 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     let rb = null;
-    if (depth) {
+    let z = null;
+    if (depth === "read") {
+      z = this.tex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, z, 0);
+    } else if (depth) {
       rb = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
@@ -216,7 +232,7 @@ export class Renderer {
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (!ok) throw new Error("framebuffer incomplete");
-    return { t, fb, rb, w, h };
+    return { t, fb, rb, z, w, h };
   }
 
   free(tg) {
@@ -225,6 +241,7 @@ export class Renderer {
     gl.deleteTexture(tg.t);
     gl.deleteFramebuffer(tg.fb);
     if (tg.rb) gl.deleteRenderbuffer(tg.rb);
+    if (tg.z) gl.deleteTexture(tg.z);
   }
 
   textures() {
@@ -303,6 +320,9 @@ export class Renderer {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12);
       }
+      const db = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, db);
+      gl.bufferData(gl.ARRAY_BUFFER, b.dims, gl.STATIC_DRAW);
       const ib = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
@@ -316,10 +336,15 @@ export class Renderer {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12);
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, db);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 4, gl.UNSIGNED_SHORT, false, 8, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.near, gl.STATIC_DRAW);
+      const both = new Uint32Array(b.near.length + b.plain.length);
+      both.set(b.near); both.set(b.plain, b.near.length);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, both, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      this.buildMesh = { vao, count: b.idx.length, eye, near: b.near.length };
+      this.buildMesh = { vao, count: b.idx.length, eye, near: b.near.length, plain: b.plain.length };
 
       /* The buildings' shadow map (BSH_VS): depth from the key light, 16 bit,
          compared in the lookup so the edge comes out soft. 4096 by 2048
@@ -359,6 +384,19 @@ export class Renderer {
       gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
       gl.bindVertexArray(null);
       this.winMesh = { vao: wv, count: b.windows.length / 6 };
+    }
+
+    /* Trees, one upright sheet each (TREE_VS). */
+    if (this.data.trees) {
+      const tv = gl.createVertexArray();
+      gl.bindVertexArray(tv);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, this.data.trees, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribDivisor(0, 1);
+      gl.bindVertexArray(null);
+      this.treeMesh = { vao: tv, count: this.data.trees.length / 4 };
     }
 
     /* Stars. */
@@ -637,7 +675,7 @@ export class Renderer {
     this.free(this.scene);
     (this.streak || []).forEach((t) => this.free(t));
     (this.bloom || []).forEach((b) => this.free(b));
-    this.scene = this.target(w, h, true);
+    this.scene = this.target(w, h, "read");
     this.streakSetup(Math.max(1, w >> 1), Math.max(1, h >> 1));
     this.bloom = [];
     let bw = w, bh = h;
@@ -645,6 +683,68 @@ export class Renderer {
       bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1);
       this.bloom.push(this.target(bw, bh, false));
     }
+  }
+
+  /* What is gathered (RESOLVE_FS), at the canvas's own size: two, read and
+     written in turn. */
+  gather() {
+    const { width: w, height: h } = this.canvas;
+    if (this.hist && this.hist[0].w === w && this.hist[0].h === h) return;
+    (this.hist || []).forEach((t) => this.free(t));
+    this.hist = [this.target(w, h, false), this.target(w, h, false)];
+    this.histCur = 0;
+    this.back = null;
+  }
+
+  /* This frame moved by its fraction of a pixel. The labels and the name
+     keep the camera's own matrices. */
+  jittered(f) {
+    const [w, h] = this.size, j = JITTER[this.jit = ((this.jit ?? -1) + 1) % JITTER.length];
+    const x = 2 * j[0] / w, y = 2 * j[1] / h, vp = f.vp.slice(), inv = f.invVP.slice();
+    for (let c = 0; c < 16; c += 4) { vp[c] += x * vp[c + 3]; vp[c + 1] += y * vp[c + 3]; }
+    for (let r = 0; r < 4; r++) inv[12 + r] -= x * inv[r] + y * inv[4 + r];
+    return { ...f, vp, invVP: inv, jit: j };
+  }
+
+  resolve(f) {
+    const gl = this.gl, p = this.progs.resolve;
+    this.gather();
+    const from = this.hist[this.histCur], to = this.hist[this.histCur = 1 - this.histCur];
+    const back = new Float32Array(16), was = this.back || f.clear, inv = f.invClear;
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += was[k * 4 + r] * inv[c * 4 + k];
+      back[c * 4 + r] = s;
+    }
+    gl.useProgram(p.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+    gl.viewport(0, 0, to.w, to.h);
+    this.bind(p, "uScene", this.scene.t, 0);
+    this.bind(p, "uDepth", this.scene.z, 1);
+    this.bind(p, "uHist", from.t, 3);
+    this.bind(p, "uExp", this.exp[this.expCur].t, 6);
+    this.bind(p, "uExpWas", this.exp[1 - this.expCur].t, 7);
+    gl.uniform1f(p.u.uExposure, f.exposure);
+    gl.uniform2f(p.u.uIn, this.size[0], this.size[1]);
+    gl.uniform2f(p.u.uOut, to.w, to.h);
+    gl.uniform2f(p.u.uJit, f.jit[0], f.jit[1]);
+    gl.uniformMatrix4fv(p.u.uBack, false, back);
+    gl.uniform1f(p.u.uKeep, this.back && !f.force ? 1 : 0);
+    gl.uniform1f(p.u.uDay, f.night > 0.001 ? 0 : 1);
+    /* Two seconds of the scene's clock to a frame is somebody winding it. A
+       scrolling reader lifts the camera past the houses, and what one uncovers
+       behind another was dragged along in streaks; its slow drift is a
+       hundredth of that. */
+    const c = f.cam, k = this.wasCam || c, gone = Math.hypot(c[0] - k[0], c[1] - k[1], c[2] - k[2]);
+    const turn = this.wasMs != null && Math.abs(f.ms - this.wasMs) > 2000 ? 1 : 0;
+    const rockets = f.fw && f.fw.count ? 1 : 0;
+    gl.uniform1f(p.u.uTurn, Math.max(turn, rockets, Math.min(1, Math.max(0, (gone - 0.04) / 0.12))));
+    gl.uniform1f(p.u.uMost, rockets ? 1.2 : 2.5);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.back = f.clear;
+    this.wasMs = f.ms;
+    this.wasCam = c;
+    return to;
   }
 
   /* The mirror, half the screen's size, and its streaked copies
@@ -725,8 +825,10 @@ export class Renderer {
     }
   }
 
-  drawFrame(f) {
+  drawFrame(f0) {
     const gl = this.gl;
+    const f = this.jittered(f0);
+    f.clear = f0.vp; f.invClear = f0.invVP;
     const [w, h] = this.size;
 
     const moved = (a, b, eps) => !b || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > eps;
@@ -817,11 +919,12 @@ export class Renderer {
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(this.vaoEmpty);
     this.measure(f);
+    const whole = this.resolve(f);
 
     /* 3. Bloom. */
     const down = this.progs.down;
     gl.useProgram(down.p);
-    let src = this.scene;
+    let src = whole;
     for (let i = 0; i < this.bloom.length; i++) {
       const dst = this.bloom[i];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
@@ -829,8 +932,6 @@ export class Renderer {
       this.bind(down, "uSrc", src.t, 0);
       gl.uniform2f(down.u.uTexel, 1 / src.w, 1 / src.h);
       gl.uniform1f(down.u.uFirst, i === 0 ? 1 : 0);
-      gl.uniform1f(down.u.uExposure, f.exposure);
-      this.bind(down, "uExp", this.exp[this.expCur].t, 6);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       src = dst;
     }
@@ -853,10 +954,9 @@ export class Renderer {
     gl.useProgram(fin.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    this.bind(fin, "uScene", this.scene.t, 0);
+    this.bind(fin, "uScene", whole.t, 0);
     this.bind(fin, "uBloom", this.bloom[0].t, 3);
-    gl.uniform1f(fin.u.uExposure, f.exposure);
-    this.bind(fin, "uExp", this.exp[this.expCur].t, 6);
+    gl.uniform1f(fin.u.uSharp, (1 - 0.65 * f.night) * Math.min(1.9, 1 + 2 * (whole.h / h - 1)));
     gl.uniform1f(fin.u.uTime, f.time);
     gl.uniform2f(fin.u.uView, w, h);
     gl.uniform4fv(fin.u.uWx, f.wx);
@@ -865,7 +965,6 @@ export class Renderer {
     gl.uniform1f(fin.u.uNight, f.night);
     gl.uniform1f(fin.u.uHigh, f.high);
     gl.uniform3fv(fin.u.uWB, f.wb || NO_WB);
-    gl.uniform1f(fin.u.uPx, f.px);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     /* 5. The shade under the page's type. */
@@ -1016,7 +1115,25 @@ export class Renderer {
     this.bind(bp, "uShadow", this.shadow.t, 4);
     this.bindBShadow(bp, mirror);
     gl.bindVertexArray(this.buildMesh.eye);
-    if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.near, gl.UNSIGNED_INT, 0);
+    if (!(f.skip & 4)) {
+      const B = this.buildMesh;
+      gl.drawElements(gl.TRIANGLES, mirror ? B.plain : B.near, gl.UNSIGNED_INT, mirror ? B.near * 4 : 0);
+    }
+
+    /* Trees. */
+    if (this.treeMesh && !(f.skip & 64)) {
+      const rp = this.progs.tree;
+      gl.useProgram(rp.p);
+      this.common(rp, f);
+      gl.uniformMatrix4fv(rp.u.uVP, false, f.vp);
+      gl.uniform1f(rp.u.uMirror, m);
+      gl.uniform1f(rp.u.uKeyMoon, f.keyMoon ? 1 : 0);
+      gl.uniform1f(rp.u.uSeason, f.season || 0);
+      this.bind(rp, "uShadow", this.shadow.t, 4);
+      this.bindBShadow(rp, mirror);
+      gl.bindVertexArray(this.treeMesh.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.treeMesh.count);
+    }
 
     if (!mirror) {
       /* Water. */
