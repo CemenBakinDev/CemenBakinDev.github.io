@@ -345,6 +345,7 @@ code { font: 400 .86em/1.4 var(--mono); letter-spacing: 0; overflow-wrap: anywhe
 /* --- Time Heist, without an end (parts/dive.js) ------------------------------------
    The picture stays under it until the first frame is drawn, and for good
    where there is no WebGL2. */
+figure:not(:has(.dive)) .if-dive, figure:has(.dive) .if-still { display: none; }
 .dive-cv { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease); touch-action: pan-y; cursor: grab; }
 .dive-cv:active { cursor: grabbing; }
 .dive.is-in .dive-cv { opacity: 1; }
@@ -532,10 +533,11 @@ code { font: 400 .86em/1.4 var(--mono); letter-spacing: 0; overflow-wrap: anywhe
 .net-how li { padding: clamp(1.5rem, 2.6vw, 2.25rem); border-radius: var(--round); background: var(--card); }
 .net-how b { font-size: clamp(1.375rem, 1.95vw, 1.75rem); font-weight: 600; letter-spacing: -.014em; }
 .net-how p { margin: .6rem 0 0; }
+.net-last a { text-decoration: underline; text-underline-offset: .15em; }
 .net-last { max-width: 41rem; margin: 2.5rem auto 0; text-align: center; color: var(--ink-2); }
 @media (max-width: 60rem) { .net-bar { grid-template-columns: minmax(0, 1fr) auto; } .net-line { grid-row: 2; grid-column: 1 / -1; } }
 @media (max-width: 48rem) { .net-open, .net-how { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 40rem) { .net:not(.is-on) { --asp: 1; } .net-bar { grid-template-columns: minmax(0, 1fr); } .net-line { grid-row: auto; } .net-out { aspect-ratio: 1; } .net-hit button { border-radius: .4rem; } }
+@media (max-width: 40rem) { .net { --asp: 1; } .net-bar { grid-template-columns: minmax(0, 1fr); } .net-line { grid-row: auto; } .net-out { aspect-ratio: 1; } .net-hit button { border-radius: .4rem; } }
 
 .goals { list-style: none; margin: clamp(1.75rem, 3.4vw, 3rem) 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .goal { --card: #2f2f33; padding: clamp(1.5rem, 4.4vw, 4rem); background: var(--alt); border-radius: var(--round); }

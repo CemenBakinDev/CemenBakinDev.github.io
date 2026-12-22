@@ -21,20 +21,24 @@ const PIC = HEAD + `void main(){ net(uv*win.zw+win.xy,true); vec3 y=vec3(p[2128]
 const CELL = HEAD + `uniform vec2 grid; uniform float deep; uniform float top[64]; void main(){ vec2 c=floor(uv*grid), q=fract(uv*grid); int id=int(c.x+c.y*grid.x); if(id>63){ o=vec4(0); return; } net(q,deep>.5); float v=deep>.5?g[id>>2][id&3]:h[id>>2][id&3]; v/=top[id]; vec3 a=vec3(.055,.09,.17), b=vec3(.16,.33,.62), d=vec3(1.,.70,.33), e=vec3(1.,.95,.84); float k=clamp(v,0.,1.); vec3 z=k<.35?mix(a,b,k/.35):k<.75?mix(b,d,(k-.35)/.4):mix(d,e,(k-.75)/.25); o=vec4(z,1); }`;
 
 function start() {
-  const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { alpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl || !window.Worker) return;
+  const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { alpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl || !window.Worker) throw new Error("no WebGL2");
   const prog = (fs) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, "Net"), 0); gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, "Off"), 1); return { p, u: (k) => gl.getUniformLocation(p, k) }; };
   const pic = prog(PIC), cell = prog(CELL), ubo = (i, n) => { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, n, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, i, b); return b; }, bp = ubo(0, VEC * 16), bm = ubo(1, 32 * 16); gl.bindVertexArray(gl.createVertexArray());
   const m1 = new Float32Array(H).fill(1), m2 = new Float32Array(H).fill(1), pad = new Float32Array(VEC * 4);
   const view = $(".net-view"), main = $(".net-pic"), mx = main.getContext("2d"), tiles = $(".net-cells canvas"), tx = tiles.getContext("2d"), out = $(".net-out canvas"), ox = out.getContext("2d"), lines = $$(".net-line"), zoom = $("#net-far"), buttons = $(".net-cells .net-hit");
   const asp = small ? 1 : 16 / 9, GW = 8, GH = 8, LW = small ? 420 : 640, LH = Math.round(LW / asp); let net = null, fresh = false, on = !calm, layer = 2, probe = null, pics = 0, hist = [], marks = [], fall = null, seen = new Map(), lesson = null;
-  const wk = new Worker("parts/net-worker.js?v=43");
+  const wk = new Worker("parts/net-worker.js?v=44");
   wk.onerror = () => root.classList.add("is-bad");
   wk.onmessage = ({ data }) => { const was = net; net = data; fresh = true; if (data.why === "new") { hist = []; marks = []; fall = null; } if (data.why === "cut" && was) { marks.push(data.step); fall = null; } if (!hist.length || data.step > hist.at(-1)[0]) hist.push([data.step, data.err]); if (hist.length > 900) hist = hist.filter((_, i) => i % 2 || i > 600); wake(); };
 
   /* ---- what the net shows */
   function ask(p, w, h, win = [0, 0, 1, 1]) { if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); } gl.viewport(0, cv.height - h, w, h); gl.useProgram(p.p); gl.uniform2fv(p.u("w"), net.W); gl.uniform1f(p.u("asp"), asp); gl.uniform4f(p.u("win"), ...win); }
   const bank = () => { pad.set(net.P); gl.bindBuffer(gl.UNIFORM_BUFFER, bp); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, pad); gl.bindBuffer(gl.UNIFORM_BUFFER, bm); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Float32Array([...m1, ...m2])); };
-  const fit = (c, w) => { const h = Math.round(w / (c.clientWidth / c.clientHeight)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [c.width, c.height]; };
+  /* What one drawing costs decides how sharp and how often: a card that needs
+     longer gets fewer pixels and more rest, and the page stays free to scroll. */
+  let q = .3, cost = 0; const dot1 = new Uint8Array(4);
+  const pace = (t0) => { gl.readPixels(0, cv.height - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); const ms = performance.now() - t0; cost = ms; q = Math.max(.12, Math.min(1, q * Math.max(.4, Math.min(1.5, Math.sqrt(18 / Math.max(ms, 1)))))); };
+  const fit = (c, w) => { w = Math.max(64, Math.round(w * Math.ceil(q * 8) / 8)); const h = Math.round(w / (c.clientWidth / c.clientHeight)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [c.width, c.height]; };
   /* The same sums in plain numbers, for one point. */
   const fire = (u, v) => { const P = net.P, W = net.W, X = (u * 2 - 1) * asp, Y = v * 2 - 1, x = new Float32Array(64), a = new Float32Array(H), b = new Float32Array(H), S = (s) => (s > 0 ? s : s * .05); for (let i = 0; i < F; i++) { const q = X * W[i * 2] + Y * W[i * 2 + 1]; x[i] = Math.sin(q); x[i + F] = Math.cos(q); } for (let j = 0; j < H; j++) { let s = P[4096 + j]; for (let i = 0; i < 64; i++) s += P[j * 64 + i] * x[i]; a[j] = S(s) * m1[j]; } for (let j = 0; j < H; j++) { let s = P[8256 + j]; for (let i = 0; i < 64; i++) s += P[4160 + j * 64 + i] * a[i]; b[j] = S(s) * m2[j]; } return [a, b]; };
   const tops = () => { const a = new Float32Array(H).fill(.05), b = new Float32Array(H).fill(.05); for (let i = 0; i < 60; i++) { const [p, q] = fire((i * .6180339) % 1, (i + .5) / 60); for (let j = 0; j < H; j++) { a[j] = Math.max(a[j], p[j]); b[j] = Math.max(b[j], q[j]); } } return [a, b]; };
@@ -49,9 +53,9 @@ function start() {
 
   const vis = (e) => seen.get(e) !== false && seen.has(e); let id = 0, when = 0, words = "";
   function tick(now) {
-    id = 0; if (document.hidden || !net || gl.isContextLost()) return; const early = net.step < 400, gap = early ? 60 : 125;
-    if (!fresh) return; if (now - when < gap) { wake(); return; } when = now; fresh = false; bank(); const n = pics++;
-    if (vis(view)) { paintMain(); paintLine(); } if (vis(tiles)) { copy(); paintLine(); } if (vis(tiles) && (n % 2 === 0 || probe || !on)) paintCells(); if (vis(out)) paintOut(); say();
+    id = 0; if (document.hidden || !net || gl.isContextLost()) return; const early = net.step < 400, gap = Math.max(early ? 60 : 125, cost * 6);
+    if (!fresh) return; if (now - when < gap) { wake(); return; } when = now; fresh = false; const t0 = performance.now(); bank(); const n = pics++;
+    if (vis(view)) { paintMain(); paintLine(); } if (vis(tiles)) { copy(); paintLine(); } if (vis(tiles) && (n % 2 === 0 || probe || !on)) paintCells(); if (vis(out)) paintOut(); pace(t0); say(); if (!on && q < 1 && cost < 20) again();
   }
   const wake = () => { id ||= requestAnimationFrame(tick); }, again = () => { fresh = true; when = 0; wake(); };
   function say() { const a = `${t("Steg", "Step")} ${num(net.step)}`, b = `${t("feil", "error")} ${num(Math.sqrt(net.err) * 100, 1)} %`; if (words !== a + b) { words = a + b; $(".net-step").textContent = a; $(".net-err").textContent = b; } }
@@ -99,4 +103,4 @@ function start() {
   root.style.setProperty("--asp", asp); root.classList.add("is-on"); label(); hits(); if (calm) { on = false; label(); } teach("name", true);
   window.__net = { get net() { return net; }, m1, m2, teach, cutSend, get hist() { return hist; }, sheet: async (w) => { const c = sheet(); await LESSON[w](c.getContext("2d")); return c; }, main };
 }
-if (root) try { start(); } catch (e) { console.info("The net does not run here:", e.message); }
+if (root) try { start(); } catch (e) { root.classList.remove("is-on"); console.info("The net does not run here:", e.message); }

@@ -10,7 +10,7 @@ const frame = document.querySelector("#d-timeheist .frame"), fig = frame && fram
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const SEA = 6;          /* how far an island's sea reaches: past the frame when the island fills it */
-const V = "?v=43";
+const V = "?v=44";
 
 /* Light and water. The colours of the blocks are the game's, the weather is ours. */
 const hex = (h) => [16, 8, 0].map((s) => { const c = (h >> s & 255) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
@@ -176,7 +176,9 @@ async function start() {
   const move = (dt) => { if (play) { z += dt / 7.5; } else if (want !== null) { z += (want - z) * (1 - Math.exp(-dt * 6)); if (Math.abs(want - z) < .0004) { z = want; want = null; } } while (z < 0) { z += N; if (want !== null) want += N; } if (!grab) { yaw = play ? yaw * Math.exp(-dt * .5) + spinV : yaw + .018 * dt + spinV; spinV *= Math.exp(-dt * 5); } if (document.activeElement !== bar || play) bar.value = ((z % N) + N) % N; bar.style.setProperty("--at", ((z % N) / N * 100).toFixed(2) + "%"); };
 
   let slow = 0, count = 0;
-  const tick = (t) => { id = 0; if (!seen || document.hidden || gl.isContextLost()) return; const dt = last ? Math.min((t - last) / 1000, .06) : .016; if (last) { count++; if (t - last > 24) slow++; if (count === 60) { if (slow > 20 && scale > .55) { scale *= .84; } slow = count = 0; } } last = t; clock += dt; size(); move(dt); words(); draw(clock); if (!calm || play || want !== null || grab || Math.abs(spinV) > 1e-4) id = requestAnimationFrame(tick); };
+  /* A machine that cannot keep up gets the still back, and its page. */
+  let crawl = 0, stopped = false;
+  const tick = (t) => { id = 0; if (stopped || !seen || document.hidden || gl.isContextLost()) return; const dt = last ? Math.min((t - last) / 1000, .06) : .016; if (last) { crawl = t - last > 120 ? crawl + 1 : 0; if (crawl > 6) { stopped = true; frame.classList.remove("is-in", "dive"); cv.remove(); ui.remove(); return; } count++; if (t - last > 24) slow++; if (count === 60) { if (slow > 20 && scale > .55) { scale *= .84; } slow = count = 0; } } last = t; clock += dt; size(); move(dt); words(); draw(clock); if (!calm || play || want !== null || grab || Math.abs(spinV) > 1e-4) id = requestAnimationFrame(tick); };
   function wake() { if (!id && seen && !document.hidden) { last = 0; id = requestAnimationFrame(tick); } }
   new IntersectionObserver((e) => { seen = e.at(-1).isIntersecting; wake(); }).observe(frame); document.addEventListener("visibilitychange", wake); new ResizeObserver(wake).observe(frame); document.addEventListener("fullscreenchange", wake);
   cv.addEventListener("webglcontextlost", () => frame.classList.remove("dive", "is-in"));
