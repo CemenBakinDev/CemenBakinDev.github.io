@@ -38,7 +38,7 @@ async function start() {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!gl) return;
   const small = innerWidth < 640, want = small ? 130000 : 320000;
-  const worker = new Worker(new URL("survey-worker.js?v=51", import.meta.url));
+  const worker = new Worker(new URL("survey-worker.js?v=52", import.meta.url));
   const got = await new Promise((ok, no) => { worker.onmessage = (e) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data)); worker.onerror = no; worker.postMessage({ base: new URL("../assets/bergen/", import.meta.url).href, count: want }); });
   worker.terminate();
 

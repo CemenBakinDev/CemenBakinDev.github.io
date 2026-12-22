@@ -15,7 +15,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=51";
+import { context } from "./bergen/gl.js?v=52";
 
 const hero = document.querySelector(".hero");
 const canvas = hero && hero.querySelector("canvas.live");
@@ -111,8 +111,8 @@ function line(s, i) {
   const when = s.pinned
     ? (i ? "Bergen, " : "Bergen ") + dateText(s.ms, i) + (i ? ", " : " kl. ") + clock(s.ms, i)
     : (i ? "Bergen at " : "Bergen kl. ") + clock(s.ms, i);
-  const head = s.pinned ? (i ? "A moment other than now: " : "Et annet øyeblikk: ")
-    : (i ? "Not a picture: " : "Ikke et bilde: ");
+  /* Another moment has its date, a yellow dot and the way back to now. */
+  const head = s.pinned ? "" : (i ? "Not a picture: " : "Ikke et bilde: ");
   /* The opening: what it is, and then what it is really like out there. */
   if (storm) {
     const real = s.conditions.wx;
@@ -481,7 +481,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=51");
+    const { start } = await import("./bergen/scene.js?v=52");
     api = await start(canvas, {
       still: reduced,
       storm: true,

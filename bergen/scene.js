@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=51";
-import * as W from "./weather.js?v=51";
-import * as C from "./calendar.js?v=51";
-import * as FB from "./floibanen.js?v=51";
-import * as O from "./ocean.js?v=51";
-import * as RN from "./rain.js?v=51";
-import { Renderer, FW_MAX } from "./renderer.js?v=51";
+import * as A from "./astro.js?v=52";
+import * as W from "./weather.js?v=52";
+import * as C from "./calendar.js?v=52";
+import * as FB from "./floibanen.js?v=52";
+import * as O from "./ocean.js?v=52";
+import * as RN from "./rain.js?v=52";
+import { Renderer, FW_MAX } from "./renderer.js?v=52";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -98,7 +98,7 @@ export async function load(base, anywhere) {
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
   return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera, shown, (x, z) => heightAt({ grid: g, heights }, x, z)),
-           trees: treePoints(trees, { grid: g, heights }) };
+           trees: treePoints(trees, { grid: g, heights, camera: scene.camera }, canopy) };
 }
 
 /* How much of the canopy the ground is raised by: none near the town, where
@@ -112,16 +112,36 @@ function woodsUp(cam, g, c, r) {
 
 /* trees.bin (tools/bake_trees.py) as x, foot, z, height, each on the ground
    the page draws. */
-function treePoints(raw, data) {
+function treePoints(raw, data, canopy) {
   if (!raw || raw.length < 4) return null;
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), n = dv.getUint32(0, true);
-  const out = new Float32Array(n * 4);
+  const own = [], more = [], g = data.grid, cam = data.camera;
+  /* Metres of leaves over the ground there, by the scan. */
+  const leaves = (x, z) => {
+    const c = Math.floor((x + g.w * g.res / 2) / g.res), r = Math.floor((z + g.h * g.res / 2) / g.res);
+    return c < 0 || r < 0 || c >= g.w || r >= g.h ? 0 : canopy[r * g.w + c] / 2;
+  };
   let x = 0, z = 0;
   for (let i = 0; i < n; i++) {
     x += dv.getInt16(4 + i * 2, true); z += dv.getInt16(4 + 2 * n + i * 2, true);
-    out.set([x, heightAt(data, x, z) - 1, z, raw[4 + 4 * n + i] / 8 + 1], i * 4);
+    const h = raw[4 + 4 * n + i] / 8 + 1;
+    own.push([x, heightAt(data, x, z) - 1, z, h]);
+    /* The scan gives the tallest tree in each stretch of wood; the others
+       that stand round it are put there. Alone, each had to be drawn twice as
+       wide as a tree is to close the wood, and a hillside was a model
+       railway's (2026-12-22). None in the open, where it stands alone. */
+    for (let k = 0; k < 2; k++) {
+      const a = 6.283 * C.hash(i, 201 + k), d = 6 + 6 * C.hash(i, 211 + k), u = x + Math.cos(a) * d, v = z + Math.sin(a) * d;
+      const y = heightAt(data, u, v);
+      if (y > 2 && leaves(u, v) > 5.5) more.push([u, y - 1, v, h * (0.6 + 0.35 * C.hash(i, 221 + k))]);
+    }
   }
-  return out;
+  /* Nearest first, so a tree hides those behind it before they are painted;
+     and the scan's own before the rest, as the mirror draws only them. */
+  const near = (a, b) => Math.hypot(a[0] - cam.x, a[2] - cam.z) - Math.hypot(b[0] - cam.x, b[2] - cam.z);
+  const pts = new Float32Array([...own.sort(near), ...more.sort(near)].flat());
+  pts.own = own.length;
+  return pts;
 }
 
 /* Long loops at startup stop every 30 ms and let the page answer input. */

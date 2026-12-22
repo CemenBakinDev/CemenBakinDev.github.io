@@ -357,7 +357,19 @@ h1 {
 }
 .hero.is-live .readout { --dot: #30d158; }
 .hero.is-storm .readout, .hero.is-pinned .readout { --dot: #ffd60a; }
-.hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+/* Where there is room the moment and its weather are one line, and where the
+   sun stands is said only while the hours are being wound: two lines and
+   three buttons were a lot for an opening (five reviews, 2026-12-22). */
+@media (min-width: 60rem) {
+  .hero-foot:has(.time-panel[hidden]) .readout .minor { display: none; }
+  .hero-foot:has(.time-panel[hidden]) { align-items: center; }
+}
+@media (min-width: 64rem) {
+  .hero-foot:has(.time-panel[hidden]) .readout > span:not(.dot) { display: flex; flex-wrap: wrap; }
+  [data-lang="nb"] .hero-foot .readout > [lang="en"], [data-lang="en"] .hero-foot .readout > [lang="nb"] { display: none !important; }
+  .hero-foot:has(.time-panel[hidden]) .rd-facts { margin-left: 0; }
+}
+.hero-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; }
 @media (min-width: 60rem) {
   .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
@@ -381,6 +393,8 @@ h1 {
   cursor: pointer;
   transition: background-color .24s var(--ease), transform .24s var(--ease);
 }
+/* The two buttons do something here; this one leads down the page: a link. */
+.hero:not(.is-still) .hero-links > a { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 .7rem; text-shadow: 0 0 1em rgb(0 0 0 / .4); }
 .hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .28); text-decoration: none; }
 .hero-links > *:active, .golive:active { transform: scale(.97); }
 .hero-links > [aria-expanded="true"], .hero-links > .time-back:not(.is-here) { background: #fff; color: #1d1d1f; }
@@ -455,8 +469,11 @@ h1 {
   .hero-foot:has(.time-panel:not([hidden])) .rd-pre { display: none; }
   .time-panel .moments { margin: 0; justify-content: center; }
   .time-panel .time-note { display: none; }
+  /* The name makes room for it, a little smaller and higher. */
+  .hero-in { transition: transform .5s var(--out); transform-origin: 50% 100%; }
+  .hero:has(.time-panel:not([hidden])) .hero-in { transform: translateY(-5.2rem) scale(.78); }
 }
-@media (min-width: 76rem) { .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+@media (min-width: 76rem) { .hero:has(.time-panel:not([hidden])) .hero-in { transform: translateY(-3.3rem) scale(.78); } .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
 
 /* Offered over the sky, out of the text's way, so its arrival moves nothing. */
 .golive { position: absolute; z-index: 3; top: calc(var(--bar-h) + 1.2rem); left: 50%; translate: -50% 0; }
@@ -496,9 +513,10 @@ h1 {
 .home .topbar.is-broken { --va: .85; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
-  --veil: 255 255 255; --va: .44;
+  --veil: 255 255 255; --va: .62;
   --ink: #111113;
 }
+.home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) .secnav a { -webkit-text-stroke: .25px currentColor; }
 
 /* --- arriving on a page --------------------------------------------------
    Position only, never opacity: an animation that stalls on its first frame

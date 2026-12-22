@@ -4,7 +4,7 @@
    and day. Times are cut to the minute the same way on both sides, as in
    tools/check_astro.mjs. If MET does not answer, the box says so. */
 
-import * as A from "./bergen/astro.js?v=51";
+import * as A from "./bergen/astro.js?v=52";
 
 const LAT = 60.3913, LON = 5.3221;
 const box = document.querySelector("[data-livecheck]");

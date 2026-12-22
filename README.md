@@ -344,6 +344,25 @@ row had named, after the quay:
   when the sun is behind them.
 - The far blocks each have a tone of their own; pale ones were the brightest thing there.
 
+**The last weak points (v52, 2026-12-22).**
+
+- Woods: `treePoints()` adds up to two trees round each scanned one where the canopy is
+  over 5.5 m (8 174), so each can be as slim as a tree. Before, 9 894 had to be twice as wide
+  to close the wood: a model railway. Sorted nearest first; the mirror draws only the
+  scanned ones, half as wide again. Costs 0.1 ms over v51.
+- `backlit()`: a high sun behind the town (May forenoon) leaves only shaded sides in view,
+  so the open sky and fjord in front light them more, and cloud shadows are thinner.
+- A closed sheet over a hole in the heaps goes over evenly (`own` in SKY_FS), and lets
+  through 0.4 of the moon, without its low orange: the holes were brown patches with a knot.
+- Within 170 m the waves are flatter (`foot` in WATER_FS): crumpled foil at a phone's foot.
+- The foot is one line from 64rem, the link down the page
+  has no pill, and the sun's height shows only with the time panel open. The open panel
+  lifts and shrinks the name (first.css), which it otherwise covers.
+- Aurora: a fold's brightness is the least over a stretch of the sheet (a double fold was a
+  bright hairline), and it opens 60 s in. The clouds' threads lie by viewing direction.
+- Firefox: `_evidence/last/scripts/ff.py` serves the page with a probe that reports errors,
+  frame rate and pictures back, for a headless Firefox with a profile of its own.
+
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from
 November to April, green from mid-May to the end of September, a month's turn

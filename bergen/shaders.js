@@ -157,13 +157,19 @@ float cloudOver(vec2 xz, float cover) {
 /* The share of the sun that gets past them to p. A sheet that is closed has
    no holes to let it through: there shade() dims it evenly, as before. */
 float gSun = -1.0;
+/* 1 when the sun stands high behind the town as the camera sees it, a summer
+   forenoon: all that is in view is then a shaded side. */
+float backlit() {
+  if (uSunDir.y < 0.1) return 0.0;
+  return smoothstep(0.35, 0.95, dot(normalize(uSunDir.xz), vec2(0.643, 0.766))) * smoothstep(0.1, 0.4, uSunDir.y);
+}
 void cloudSun(vec3 p) {
   float cover = max(uWx.x, uWx.y);
   if (cover < 0.04 || cover > 0.96 || uSunDir.y < 0.03) return;
   vec2 q = p.xz + uSunDir.xz / max(uSunDir.y, 0.12) * (CLOUD_LOW + 350.0 - p.y);
   float hole = 1.0 - smoothstep(0.0, 0.13, cloudOver(q, cover));
   float even = 1.0 - 0.88 * cover;
-  gSun = mix(mix(0.2, 1.0, hole), even, smoothstep(0.82, 0.96, cover));
+  gSun = mix(mix(mix(0.3, 0.6, backlit()), 1.0, hole), even, smoothstep(0.82, 0.96, cover));
 }
 
 /* The veil's own light, and the rainbow in it. Drops send back the light
@@ -1163,7 +1169,11 @@ void main() {
     /* The map is coarser than the screen: what is finer, the torn threads of a
        cloud's edge, is put on here, on the cloud itself, so it moves with it. */
     if (k.a > 0.004 && k.a < 0.996) {
-      vec2 q = (d.xz * (k.b / k.a * 40000.0) - cloudDrift()) / 95.0 + d.y * (k.b / k.a * 40000.0) * vec2(0.011, -0.013);
+      /* Laid out by where one looks, moving as a cloud 8 km off does. By the
+         cloud's own distance, which comes in steps, the threads broke into
+         little stairs along every edge; on a level sheet they were streaks. */
+      vec2 q = vec2(atan(d.x, -d.z), d.y) * 150.0;
+      q.x -= dot(cloudDrift(), vec2(-0.766, 0.643)) / 53.0;
       float n = vnoiseS(q) * 0.5 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.3 + 7.0) * 0.3 + vnoiseS(mat2(0.28, 0.96, -0.96, 0.28) * q * 5.1) * 0.2;
       float to = clamp(k.a + (n - 0.55) * 3.4 * k.a * (1.0 - k.a), 0.0, 1.0);
       k *= to / k.a;
@@ -1171,15 +1181,21 @@ void main() {
     float closed = max(smoothstep(0.8, 0.98, cover), smoothstep(0.05, 0.75, rn.z));
     float a = max(k.a, closed) * uCloud.z;      /* a closed sheet has no holes */
     if (a > 0.002) {
-      bool any = k.a > 0.01;
-      float sun = any ? k.r / k.a : 0.8, up = any ? k.g / k.a : 0.2, dist = any ? k.b / k.a * 40000.0 : 1000.0 / max(d.y, 0.02);
+      bool any = k.a > 0.0005;   /* under where it starts to show, or its rim is a line of the default's colour */
+      float sun = any ? k.r / k.a : 0.5, up = any ? k.g / k.a : 0.2, dist = any ? k.b / k.a * 40000.0 : 1000.0 / max(d.y, 0.02);
+      /* Where a closed sheet fills a hole between the heaps, their last thin
+         edge says nothing sure about the light: it goes over into the sheet's
+         own evenly. Cut off sharply the holes were flat brown patches with a
+         knot in them on an overcast night (2026-12-22). */
+      float own = mix(1.0, smoothstep(0.1, 1.0, k.a), closed);
+      sun = mix(0.5, sun, own); up = mix(0.2, up, own); dist = mix(1000.0 / max(d.y, 0.02), dist, own);
       /* A cloud throws light on, toward where it was going most of all: the
          rim round the sun is on fire, the side away from it plain white. */
       float mu = max(sd, 0.0), ph = 0.13 + 0.34 * pow(mu, 6.0) + 0.8 * pow(mu, 40.0);
       /* A low sun gilds them: the eye sees that against their blue shade. */
       float gold = smoothstep(0.24, 0.03, uSunDir.y) * smoothstep(-0.06, 0.0, uSunDir.y);
       ph += 0.2 * gold;
-      vec3 c = (uSunCol * ph + uMoonCol * (0.1 + 0.6 * pow(max(md, 0.0), 8.0))) * sun + amb * mix(0.17, 0.42, up);
+      vec3 c = (uSunCol * ph + vec3(dot(uMoonCol, vec3(0.3333))) * mix(uMoonCol / max(dot(uMoonCol, vec3(0.3333)), 1e-12), vec3(0.85, 0.95, 1.2), closed) * mix(1.0, 0.4, closed) * (0.1 + 0.6 * pow(max(md, 0.0), 8.0))) * sun + amb * mix(0.17, 0.42, up);
       /* Just after sunset the sun still finds them up there. */
       float after = smoothstep(0.03, -0.02, uSunDir.y) * smoothstep(-0.16, -0.05, uSunDir.y);
       c += skyLUT(normalize(vec3(uSunDir.x, 0.03, uSunDir.z))) * vec3(1.25, 0.82, 0.78) * after * sun * (0.75 + 0.5 * mu);
@@ -1192,7 +1208,7 @@ void main() {
          places as by day: the other way round the two cancelled out at dusk. */
       vec2 off = uCam.xz + d.xz * dist - TOWN;
       float near = 1.0 / (1.0 + dot(off, off) / 1.6e7);
-      c += (mix(vec3(0.5, 0.56, 0.8), vec3(0.92, 0.8, 0.78), near) * (1.6 + 9.0 * near) * 1.0e-6 * uNight + uFlash) * (0.3 + 0.9 * (1.0 - up)) * mix(mix(1.5, 0.75, sun), mix(0.55, 3.6, smoothstep(0.05, 0.62, sun)), closed);
+      c += (mix(vec3(0.5, 0.56, 0.8), vec3(0.8, 0.75, 0.8), near) * (1.6 + 9.0 * near) * 1.0e-6 * uNight + uFlash) * (0.3 + 0.9 * (1.0 - up)) * mix(mix(1.5, 0.75, sun), mix(0.6, 2.3, smoothstep(0.05, 0.62, sun)), closed);
       /* The air in front of it. */
       vec3 low = skyLUT(normalize(vec3(d.x, max(d.y, 0.04), d.z)));
       c = mix(mix(low, c, 1.0 - closed), c, exp(-dist / mix(52000.0, 26000.0, closed)));
@@ -1237,7 +1253,7 @@ out vec3 vS;             /* along the sheet, height over its edge, which sheet *
 out float vSeen;         /* how much of the sheet the eye looks along */
 const float TOP = 3.4;
 vec2 line(float u, float k) {
-  float T = uTime + 30.0, p = k * 2.1;   /* starts where it hangs best over the town */
+  float T = uTime + 60.0, p = k * 2.1;   /* starts where it hangs best over the town */
   float base = k < 0.5 ? 9.6 : k < 1.5 ? 14.0 : k < 2.5 ? 7.0 : k < 3.5 ? 4.6 : 2.9;
   float big = sin(u * (4.3 + 0.7 * k) + p + T * 0.017), mid = u * (10.5 - 0.8 * k) + p * 1.7 - T * 0.05;
   float small = u * (31.0 - 2.0 * k) + p * 3.0 + T * 0.13;
@@ -1250,12 +1266,19 @@ vec2 plan(vec2 l) { return vec2(sin(l.x), cos(l.x)) * l.y; }
 void main() {
   float k = float(gl_InstanceID), n = float(gl_VertexID >> 1), top = float(gl_VertexID & 1);
   float du = 2.4 / ${CURTAIN_N}.0, u = n * du - 1.2;
-  vec2 l = line(u, k), a = plan(l), t = plan(line(u + du * 0.5, k)) - plan(line(u - du * 0.5, k));
-  float across = abs(t.x * a.y - t.y * a.x) / max(length(t) * length(a), 1e-6);
+  vec2 l = line(u, k), a = plan(l);
+  /* The least of it over a stretch: a fold in a fold, two pixels wide, was
+     a bright hairline up through the whole sheet (2026-12-22). */
+  float across = 1.0;
+  for (int i = -2; i <= 2; i++) {
+    float v = u + float(i) * 5.0 * du;
+    vec2 b = plan(line(v, k)), t = plan(line(v + du * 0.5, k)) - plan(line(v - du * 0.5, k));
+    across = min(across, abs(t.x * b.y - t.y * b.x) / max(length(t) * length(b), 1e-6));
+  }
   /* Brighter toward a fold, but gone at the fold itself: a sheet has some
      thickness, and an edge as sharp as the triangles' read as cut glass. In
      the fjord a third less, or it fights the name. */
-  vSeen = smoothstep(0.0, 0.42, across) / sqrt(across * across + 0.06) * (uMirror > 0.5 ? 0.68 : 1.0);
+  vSeen = 1.15 * smoothstep(0.06, 0.95, across) / sqrt(across * across + 0.06) * (uMirror > 0.5 ? 0.68 : 1.0);
   float h = top * TOP;
   /* Near enough the length along the sheet: it grows with both. */
   vS = vec3(u * 11.0 + 0.55 * l.y + 7.0 * (l.x - u), h, k);
@@ -1282,7 +1305,7 @@ float vnoiseS(vec2 p) {
   return textureLod(uNoise, (i + f + 0.5) / 256.0, 0.0).r;
 }
 void main() {
-  float s = vS.x, h = vS.y, k = vS.z, T = uTime + 30.0;
+  float s = vS.x, h = vS.y, k = vS.z, T = uTime + 60.0;
   float wide = vnoiseS(vec2(s * 0.42 + T * 0.035, k * 9.0 + T * 0.02));
   float ray = vnoiseS(vec2(s * 3.1 - T * 0.10, k * 5.0 + T * 0.11));
   float fine = vnoiseS(vec2(s * 9.0 + T * 0.13, k * 3.0 + T * 0.3));
@@ -1394,6 +1417,11 @@ vec3 shade(vec3 alb, vec3 n, float ao, float sh) {
      alone, and a town lit from behind read blue-grey (2026-12-21). */
   diff += (uSunCol * max(uSunDir.y, 0.0) * (1.0 - 0.88 * cover) + uMoonCol * max(uMoonDir.y, 0.0))
         * vec3(0.125, 0.115, 0.1) * (1.0 - n.y) * (0.4 + 0.6 * ao);
+  /* With the sun behind the town, a summer forenoon, everything the camera
+     sees is a shaded side, and town and wood were grey-blue and dull. They
+     look out on a bright fjord and half a sky lit from the front: that light. */
+  float behind = backlit() * (1.0 - smoothstep(0.5, 0.9, cover));
+  diff *= 1.0 + vec3(0.85, 0.7, 0.45) * behind;
   /* Under a thick deck the light is the deck's own: grey with a touch of
      blue, so a low sun no longer gilds the walls that face it. Cover is the
      same for every pixel, so this costs nothing under a clearer sky. */
@@ -1849,6 +1877,10 @@ void main() {
          * 0.004 * min(uWx.w, 4.0) * smoothstep(1500.0, 100.0, dist);
     s += rs; sP += rs; sF += rs;
   }
+  /* Right under the camera, the foot of a tall phone, each wavelet is dozens of
+     pixels long and the water looked like crumpled foil: flatter there. */
+  float foot = mix(0.55, 1.0, smoothstep(30.0, 170.0, dist));
+  s *= foot; sP *= foot; sF *= foot;
   vec3 N = normalize(vec3(-s.x, 1.0 / (1.0 + 0.8 * rise), -s.y));
   float cosV = max(0.0, dot(N, -V));
   /* Averaged over the slopes in the pixel (Bruneton, Neyret and Holzschuch
@@ -2644,7 +2676,8 @@ flat out vec3 vMid;
 void main() {
   float seed = hash12(aPos.xz * 0.37), spruce = step(0.5 + 0.42 * vnoise(aPos.xz / 70.0), hash12(aPos.zx * 0.71 + 3.0));
   vec2 to = uCam.xz - aPos.xz;
-  float r = length(to), wide = aPos.w * mix(0.34 + 0.36 * fract(seed * 5.3), 0.2 + 0.1 * seed, spruce);
+  float r = length(to), wide = aPos.w * mix(0.24 + 0.24 * fract(seed * 5.3), 0.15 + 0.08 * seed, spruce);   /* half of it: a crown is about as wide as two thirds of its height */
+  if (uMirror > 0.5) wide *= 1.5;   /* only the scan's own trees are drawn there (treePoints): blurred, they close the wood alone */
   vec2 side = vec2(-to.y, to.x) / r;
   vQ = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec3 p = vec3(aPos.x, aPos.y, aPos.z);

@@ -349,7 +349,16 @@ h1 {
 }
 .hero.is-live .readout { --dot: #30d158; }
 .hero.is-storm .readout, .hero.is-pinned .readout { --dot: #ffd60a; }
-.hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+@media (min-width: 60rem) {
+  .hero-foot:has(.time-panel[hidden]) .readout .minor { display: none; }
+  .hero-foot:has(.time-panel[hidden]) { align-items: center; }
+}
+@media (min-width: 64rem) {
+  .hero-foot:has(.time-panel[hidden]) .readout > span:not(.dot) { display: flex; flex-wrap: wrap; }
+  [data-lang="nb"] .hero-foot .readout > [lang="en"], [data-lang="en"] .hero-foot .readout > [lang="nb"] { display: none !important; }
+  .hero-foot:has(.time-panel[hidden]) .rd-facts { margin-left: 0; }
+}
+.hero-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; }
 @media (min-width: 60rem) {
   .hero-foot { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: end; }
 }
@@ -368,6 +377,7 @@ h1 {
   cursor: pointer;
   transition: background-color .24s var(--ease), transform .24s var(--ease);
 }
+.hero:not(.is-still) .hero-links > a { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 .7rem; text-shadow: 0 0 1em rgb(0 0 0 / .4); }
 .hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .28); text-decoration: none; }
 .hero-links > *:active, .golive:active { transform: scale(.97); }
 .hero-links > [aria-expanded="true"], .hero-links > .time-back:not(.is-here) { background: #fff; color: #1d1d1f; }
@@ -433,8 +443,10 @@ h1 {
   .hero-foot:has(.time-panel:not([hidden])) .rd-pre { display: none; }
   .time-panel .moments { margin: 0; justify-content: center; }
   .time-panel .time-note { display: none; }
+  .hero-in { transition: transform .5s var(--out); transform-origin: 50% 100%; }
+  .hero:has(.time-panel:not([hidden])) .hero-in { transform: translateY(-5.2rem) scale(.78); }
 }
-@media (min-width: 76rem) { .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+@media (min-width: 76rem) { .hero:has(.time-panel:not([hidden])) .hero-in { transform: translateY(-3.3rem) scale(.78); } .hero-foot:has(.time-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
 .golive { position: absolute; z-index: 3; top: calc(var(--bar-h) + 1.2rem); left: 50%; translate: -50% 0; }
 .home .topbar:not(.is-scrolled) {
   --ink: #fff;
@@ -456,9 +468,10 @@ h1 {
 .home .topbar.is-broken { --va: .85; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
-  --veil: 255 255 255; --va: .44;
+  --veil: 255 255 255; --va: .62;
   --ink: #111113;
 }
+.home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) .secnav a { -webkit-text-stroke: .25px currentColor; }
 @keyframes page-in { from { transform: translateY(12px); } }
 main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 @media (prefers-reduced-motion: reduce) {
@@ -466,13 +479,13 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of the still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBACdASogABIAPtFWo0uoJKMhsAgBABoJYzOBYO8gvwJf+GN3EPgVj51AER1ewAD+7EQ7l8/n8njrYNywLFtZSKDa+kTKuWVEbTqSw5V4Ee0c6LUgMKEj2x1S0kjSxES8sGqLYyTvh+YlIACp3SDWm6farVPmcvHVFcoJUIGCsfEEGE1HG4dzfMcUonjjw2qlxZeyv9YWJCjQAAA=") center / cover no-repeat; }
+.scene { background: url("data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAACQBACdASogABIAPtFYpUuoJSOhsAgBABoJZQCdIVyC4pE38NzZgQQF7ltEDJgA/sA0V7LsNZZefuxpS8N8xw2dLH3MgHkArcU96y1eGnWq8L4QFFJkEFmkNlKl7a9k4C3vdeQ3A2auwbVZHxaQSWWndg3r0u3QayNgsfguZVa9PmgQ9vHFzKg2i30AAA==") center / cover no-repeat; }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAwBACdASoQACIAPs1QokunpKMhtVgIAPAZiWMApxQOny0Wr3mbIntZLpAA/swcx0flSeALfH2wj1i88XpGXUvkf6zDMpiaL3Avjttr/vJlwJo6gCJJZ5VFaTYFHVOOAKw/spVhTiq2XJJ6YyMgAA=="); }
+.scene { background-image: url("data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAADQAwCdASoQACIAPtFUpkuoJKOhqqwBABoJQBYdggFxDriPmgQ3UwAA/oRi8BmsFjnoP5RKjRI8KMKGIPxD4nD7uIO5EP4q9rTY4d17D7cUXng5f0kBl6vq4V4B3JAcLp3RxyfMvCiQzMtvc6C57AAA"); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=51" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=51"></noscript>
+<link rel="stylesheet" href="styles.css?v=52" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=52"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 <script>
@@ -770,8 +783,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=51" defer></script>
-<script type="module" src="home.js?v=51"></script>
-<script type="module" src="parts/survey.js?v=51"></script>
+<script src="main.js?v=52" defer></script>
+<script type="module" src="home.js?v=52"></script>
+<script type="module" src="parts/survey.js?v=52"></script>
 </body>
 </html>

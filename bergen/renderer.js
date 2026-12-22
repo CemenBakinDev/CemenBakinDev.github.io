@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=51";
-import { ATTRS } from "./gl.js?v=51";
-import * as O from "./ocean.js?v=51";
-import * as RN from "./rain.js?v=51";
+import * as S from "./shaders.js?v=52";
+import { ATTRS } from "./gl.js?v=52";
+import * as O from "./ocean.js?v=52";
+import * as RN from "./rain.js?v=52";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -406,7 +406,7 @@ export class Renderer {
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
       gl.vertexAttribDivisor(0, 1);
       gl.bindVertexArray(null);
-      this.treeMesh = { vao: tv, count: this.data.trees.length / 4 };
+      this.treeMesh = { vao: tv, count: this.data.trees.length / 4, own: this.data.trees.own };
     }
 
     /* Stars. */
@@ -1145,7 +1145,7 @@ export class Renderer {
       this.bind(rp, "uShadow", this.shadow.t, 4);
       this.bindBShadow(rp, mirror);
       gl.bindVertexArray(this.treeMesh.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.treeMesh.count);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mirror ? this.treeMesh.own : this.treeMesh.count);
     }
 
     if (!mirror) {
