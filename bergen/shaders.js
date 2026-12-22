@@ -1903,6 +1903,15 @@ void main() {
      the two mix their spread is still the sea's. */
   float pick = smoothstep(0.3, 0.7, vnoiseS(vPos.xz / 95.0 + 11.0));
   const mat2 R1 = mat2(0.97815, -0.20791, 0.20791, 0.97815), R2 = mat2(0.97815, 0.20791, -0.20791, 0.97815);
+  /* The crests were all as high and lay all one way, and the eye took them for
+     a texture (2026-12-22). So the patch is bent by a slow noise, which turns
+     them ten degrees or so here and there, and they come in sets: rougher and
+     smoother stretches of a hundred metres, drawn out across the wind, with
+     smaller ones in them, wandering off with the gusts. */
+  vec2 wv = vec2(sin(uWx2.y), -cos(uWx2.y)), wp = vec2(dot(vPos.xz - uGust * 0.35, wv), dot(vPos.xz - uGust * 0.35, vec2(-wv.y, wv.x)));
+  uv0 += (vec2(vnoiseS(vPos.xz / 71.0 + 5.0), vnoiseS(vPos.zx / 83.0 + 17.0)) - 0.5) * 20.0 * uSea.x;
+  float sets = vnoiseS(wp / vec2(62.0, 150.0) + 2.0) * 0.55 + vnoiseS(mat2(0.9, -0.44, 0.44, 0.9) * wp / vec2(21.0, 48.0) + 8.0) * 0.45;
+  sets = mix(0.08, 1.12, smoothstep(0.26, 0.8, sets));   /* over 1.2 they were a fingerprint */
   vec2 uv1 = R1 * uv0, dx1 = R1 * dx0, dy1 = R1 * dy0;
   vec2 uv2 = R2 * uv0 + vec2(0.537, 0.281), dx2 = R2 * dx0, dy2 = R2 * dy0;
   /* Each copy is read twice: filtered over the pixel, for the light, and
@@ -1921,13 +1930,14 @@ void main() {
     P2 = textureLod(uSurf0, uv2, 0.0).xy * R2;
   }
   float w1 = 1.0 - pick, w2 = pick, wn = inversesqrt(w1 * w1 + w2 * w2);
-  vec2 sA = (A1.xy * w1 + A2.xy * w2) * wn;
+  vec2 sA = (A1.xy * w1 + A2.xy * w2) * wn * sets;
   foamA = A1.a * w1 + A2.a * w2;
   float varA = (max(A1.z - dot(A1.xy, A1.xy), 0.0) * w1 * w1 + max(A2.z - dot(A2.xy, A2.xy), 0.0) * w2 * w2) * wn * wn;
   vec4 B = textureGrad(uSurf1, uvB, dxB, dyB);
+  B.xy *= mix(1.15, 1.25 * sets, 0.6);
   vec2 s = sA + B.xy * qT;
   float varB = (max(B.z - dot(B.xy, B.xy), 0.0) + uSea.z) * q * q;
-  vec2 sP = (P1 * w1 + P2 * w2) * wn + B.xy * qT;
+  vec2 sP = (P1 * w1 + P2 * w2) * wn * sets + B.xy * qT;
   vec2 sF = sP + (textureLod(uSurf1, uvB, 0.0).xy - B.xy) * q;
   float var = varA + varB;
   if (uWx.w > 0.05) {
@@ -2710,7 +2720,15 @@ void main() {
     float snow = smoothstep(uSnowLine - 40.0, uSnowLine + 60.0, vPos.y + 40.0 * h2);
     alb = mix(alb, vec3(0.75, 0.77, 0.8), snow);
   }
-  alb = mix(alb, vec3(0.025, 0.028, 0.032), glass);
+  /* From across the fjord a house is a few pixels, and near-white walls beside
+     black panes and red tiles were a restless field of small boxes. The pale
+     walls come down toward the others, the tiles are less red and the panes less
+     black. The dark roofs stay: they are what gives the town its lines, and
+     lifted too it was all milk. In full only in the sun; a grey day has no glare to
+     take down, and the town went dim (2026-12-22). */
+  float over = smoothstep(700.0, 1700.0, dist) * step(part, 6.5), lum = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+  alb = mix(alb, mix(vec3(lum), alb, part > 0.5 && part < 1.5 ? 0.62 : 0.88) * pow(0.2 / max(lum, 0.2), 0.24 + 0.38 * smoothstep(0.2, 0.5, uSunDir.y) * (1.0 - 0.9 * max(uWx.x, uWx.y))) * vec3(1.03, 1.0, 0.95), over);
+  alb = mix(alb, mix(vec3(0.025, 0.028, 0.032), alb, 0.3 * over), glass);
 
   float sh = texture(uShadow, gridUV(vPos.xz)).r * bShade(vPos, n);
   vec3 rn = rainTo(vPos);
@@ -2722,7 +2740,7 @@ void main() {
      the settlement reads as a tone on the slope, as it does to the eye. By
      distance: by the size of a pixel on the face, every flat roof seen
      edge-on was far off too, and came out white (2026-12-22). */
-  float far = smoothstep(2200.0, 5200.0, dist);
+  float far = smoothstep(1700.0, 5000.0, dist);
   /* A mile off the big pale blocks were the brightest thing in the town: each
      gets a tone of its own. */
   if (part < 0.5) alb *= mix(1.0, 0.55 + 0.42 * hash12(vec2(id, 33.0)), smoothstep(1900.0, 3000.0, dist) * step(0.5, kind));

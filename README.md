@@ -403,6 +403,15 @@ row had named, after the quay:
 - Far mountains keep half the gullies and a third of the crags; the clouds' shade is lighter.
 - Cost 0.3 to 0.6 ms of 17 (`gpu.mjs`). Checked in Zen 1.24.3b headless with a clean profile; not Safari.
 
+**Quay and ripples (v56, 2026-12-22).**
+
+- WATER_FS: the wave patch is bent by a slow noise and its height varies (`sets`), so crests turn and come
+  in stretches. Over 1.2 times the height, or bent by 34 m, they looked like a fingerprint.
+- BUILD_FS (`over`): from 700 m the pale walls come down toward the others, tiles less red, panes less black.
+  Dark roofs stay; lifting them too was milk. In full only in the sun.
+- No street trees were added to soften the quay: near the town trees stand where the laser found them.
+- Cost, flicker and the contrast behind the name are as in v55.
+
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from
 November to April, green from mid-May to the end of September, a month's turn
