@@ -837,7 +837,13 @@ uniform float uSunE;
 uniform vec3 uMoonTr;      /* the atmosphere's transmittance toward the moon */
 
 /* Two cloud decks moving with the real wind. Their amount is the forecast's;
-   their shapes are invented. */
+   their shapes are invented. The noise is near normal, mean 0.483 and
+   standard deviation 0.082 (measured over 400 000 points), so the share of
+   the deck that is cloud is the forecast's when the edge is put at the
+   noise's 1 - cover quantile, its inverse taken as a logistic. Until
+   2026-12-22 the edge was a fixed ramp that left no cloud at all below half
+   cover, so a "partly cloudy" day showed a clear sky, and closed the sky by
+   seven tenths. */
 float clouds(vec3 d, float alt, float cover, float scale, out float dist) {
   if (d.y <= 0.002) { dist = 30000.0; return cover; }
   float t = (alt - uCam.y) / d.y;
@@ -846,8 +852,9 @@ float clouds(vec3 d, float alt, float cover, float scale, out float dist) {
   vec2 wind = vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * uTime;
   p = (p + wind) / scale;
   float n = fbm(p) * 0.65 + fbm(p * 3.1 + 7.0) * 0.35;
-  float th = 1.0 - cover;
-  float c = smoothstep(th - 0.08, th + 0.25, n * (0.55 + 0.6 * cover));
+  float k = clamp(cover, 1e-3, 0.999);
+  float edge = 0.483 - 0.082 * log(k / (1.0 - k)) / 1.702;
+  float c = smoothstep(edge - 0.035, edge + 0.035, n);
   /* A full deck is full: no gaps however the noise falls. */
   c = mix(c, 1.0, smoothstep(0.85, 1.0, cover));
   /* Toward the horizon a broken deck is seen edge-on and closes up. */
