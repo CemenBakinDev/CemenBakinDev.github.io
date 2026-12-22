@@ -350,7 +350,7 @@
             <tr><th lang="en">Stars</th><th lang="nb">Stjerner</th><td>30 KB</td></tr>
             <tr><th lang="en">Street lights</th><th lang="nb">Gatelys</th><td>17 KB</td></tr>
             <tr><th lang="en">Fløibanen’s line</th><th lang="nb">Fløibanens trasé</th><td>3 KB</td></tr>
-            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>113 KB</td></tr>
+            <tr><th lang="en">The renderer, all of it, compressed</th><th lang="nb">Rendereren, hele, komprimert</th><td>114 KB</td></tr>
             <tr><th lang="en">December, May and the New Year only: where the decorations go</th><th lang="nb">Bare desember, mai og nyttår: hvor pynten skal</th><td>17 KB</td></tr>
           </tbody>
         </table>
@@ -445,8 +445,8 @@
       <details>
         <summary><span lang="en">Details</span><span lang="nb">Detaljer</span></summary>
         <div>
-      <p lang="en">As the server sends it, it is 13.5 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the font: until it arrives, the browser draws with Arial, scaled to the real face’s width measured on this site’s own text, so the name does not move when it lands.</p>
-      <p lang="nb">Slik serveren sender den, er den 13,5 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er skriftens skyld: til den kommer, tegner nettleseren med Arial, skalert til den ekte skriftens bredde målt på sidens egen tekst, så navnet ikke flytter seg når den lander.</p>
+      <p lang="en">As the server sends it, it is 13.6 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the font: until it arrives, the browser draws with Arial, scaled to the real face’s width measured on this site’s own text, so the name does not move when it lands.</p>
+      <p lang="nb">Slik serveren sender den, er den 13,6 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er skriftens skyld: til den kommer, tegner nettleseren med Arial, skalert til den ekte skriftens bredde målt på sidens egen tekst, så navnet ikke flytter seg når den lander.</p>
       <p lang="en">Measured with Lighthouse’s phone settings, the network slowed for real rather than simulated, in three runs: the HTML has arrived at 0.76 s and the first screen is painted at 0.92 to 0.95 s, while the rest of the styles are still loading until 1.61 to 1.65 s, the still (the dusk one, since it was dusk) until 2.66 to 2.69 s and the typeface until 2.73 to 2.79 s. Before, the page could not paint until its stylesheets had arrived.</p>
       <p lang="nb">Målt med Lighthouses mobilinnstillinger, med nettet faktisk bremset og ikke simulert, i tre kjøringer: HTML-en er kommet etter 0,76 s og første skjerm er malt etter 0,92 til 0,95 s, mens resten av stilene fortsatt laster til 1,61 til 1,65 s, stillbildet (skumringsbildet, siden det var skumring) til 2,66 til 2,69 s og skriften til 2,73 til 2,79 s. Før kunne siden ikke males før stilarkene var kommet.</p>
       <p class="how"><code>python3 tools/first_screen.py --check</code> · <code>tools/fallbacks.html</code> · <code>npx lighthouse https://alexanderfomin.no/ --throttling-method=devtools</code></p>
