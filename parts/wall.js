@@ -1,7 +1,7 @@
 /* Daedalus, to try: choose a picture and the bar and the terminal take their
    colours from it, by the measurement in colour.js. A picture of your own is
    read here and goes nowhere. */
-import { measure, palette, hex } from "./colour.js?v=41";
+import { measure, palette, hex } from "./colour.js?v=42";
 
 const fig = document.getElementById("try");
 if (fig) {

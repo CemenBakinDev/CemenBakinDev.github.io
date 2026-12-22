@@ -14,7 +14,7 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=41";
+import { context } from "./bergen/gl.js?v=42";
 
 const hero = document.querySelector(".hero");
 /* The caption of the still that is not showing goes, so the readout below
@@ -260,7 +260,10 @@ function placePeaks(list) {
      centred plaque would not fit: it becomes a flag instead, its text set
      from the hairline inward, so the line still stands at the text's edge
      on the spot it names rather than somewhere under the middle. */
-  const shown = list.filter((p) => !p.hidden && p.y > 0.08).sort((a, b) => a.x - b.x);
+  /* In a very low window a summit can stand so high that its plaque would lie
+     on the top bar: 104 px is the bar and the plaque over its hairline. */
+  const top = Math.max(0.08, 104 / hero.clientHeight);
+  const shown = list.filter((p) => !p.hidden && p.y > top).sort((a, b) => a.x - b.x);
   const span = new Map();
   for (const p of shown) {
     const px = p.x * w, half = marks.get(p.name).offsetWidth / 2;
@@ -593,7 +596,7 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=41");
+    const { start } = await import("./bergen/scene.js?v=42");
     api = await start(canvas, {
       still: reduced,
       shade: shadeBoxes(),

@@ -55,7 +55,7 @@ vec3 deckFrom(vec3 zenith) {
   vec3 tot = e * 0.55 + sky * 0.7;
   float L = dot(tot, vec3(0.2126, 0.7152, 0.0722)) / PI;
   vec3 tint = tot / max(1e-12, dot(tot, vec3(0.3333)));
-  return L * mix(vec3(0.9, 0.95, 1.0), tint, 0.1);
+  return L * mix(vec3(0.87, 0.945, 1.04), tint, 0.07);
 }
 vec3 deckDay() { return deckFrom(skyLUT(vec3(0.0, 1.0, 0.0))); }
 /* At night the deck is lit from below by the town. Bergen's street lights
@@ -400,7 +400,7 @@ void main() {
   o = vec4(n, 0.0, 0.0, 1.0);
 }`;
 
-/* One fragment for each strength over the name (x: 0 to 0.85 in steps of
+/* One fragment for each strength over the name (x: 0 to 0.6 in steps of
    0.025) and each line (y): the least strength at the foot, from 0.15 up,
    that leaves no more than one point in twenty behind the line short of
    what it needs. If not even 0.85 does, the line is served as well as it
@@ -446,7 +446,9 @@ void main() {
 /* The lightest pair that serves every line (the darkness it lays on the
    picture, summed up its height), eased toward from the last one; uRate is the share of the way
    taken now, rising and falling, and 1 jumps. If some line cannot be
-   served, the most over the name, and at the foot what the lines ask. */
+   served, the most over the name, and at the foot what the lines ask. The
+   most is 0.6: at 0.85 one small line over a bright roof turned the whole
+   fjord black (2026-12-22), and the name never needs more. */
 export const SHADE_PICK_FS = /* glsl */ `#version 300 es
 precision highp float;
 out vec4 o;
@@ -456,9 +458,9 @@ uniform int uBoxes;
 uniform vec2 uRate;
 ${SCRIM}
 void main() {
-  vec2 best = vec2(0.85);
+  vec2 best = vec2(0.85, 0.6);
   float cost = 1e9;
-  for (int k = 0; k < 35; k++) {
+  for (int k = 0; k < 25; k++) {
     float sf = 0.15;
     for (int b = 0; b < 3; b++) if (b < uBoxes) sf = max(sf, texelFetch(uSolve, ivec2(k, b), 0).r);
     float sn = float(k) * 0.025, c = 0.0;
@@ -467,7 +469,7 @@ void main() {
   }
   if (cost > 1e8) {
     best.x = 0.15;
-    for (int b = 0; b < 3; b++) if (b < uBoxes) { float v = texelFetch(uSolve, ivec2(34, b), 0).r; best.x = max(best.x, v > 8.0 ? v - 9.0 : v); }
+    for (int b = 0; b < 3; b++) if (b < uBoxes) { float v = texelFetch(uSolve, ivec2(24, b), 0).r; best.x = max(best.x, v > 8.0 ? v - 9.0 : v); }
   }
   vec2 prev = texelFetch(uPrev, ivec2(0), 0).rg;
   o = vec4(mix(prev, best, mix(vec2(uRate.y), vec2(uRate.x), step(prev, best))), 0.0, 1.0);
@@ -987,13 +989,18 @@ void main() {
   float silver = pow(max(0.0, sd), 12.0) * 2.0;
   vec3 lit = uSunCol * (0.12 + silver) + uMoonCol * 0.12 + amb * 0.5;
   vec3 glow = vec3(0.85, 0.76, 0.68) * 2.2e-6 * uNight;
-  vec3 cHigh = lit * 1.1 + glow * 0.3;
   float thick = smoothstep(0.4, 1.0, cover);
   vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0)) * mix(vec3(1.0), 0.85 * rainHue(), shower);
   vec3 cLow = mix(lit * 0.6 + glow, deck, thick);
+  /* Behind a sky the forecast calls full there is more cloud, not the sunset:
+     a December noon under a deck came out pink where the deck was thin, and
+     the whole picture brown with it (2026-12-22). */
+  float shut = smoothstep(0.7, 0.98, uWx.x);
+  high = mix(high, 1.0, 0.92 * shut);
+  vec3 cHigh = mix(lit * 1.1 + glow * 0.3, deck * 1.18, shut);
   /* A thick deck reaches the horizon: there is no strip of clear sky
      under it, only the same grey. */
-  float fade1 = mix(exp(-dist1 / 45000.0), 1.0, thick * 0.9), fade2 = exp(-dist2 / 90000.0);
+  float fade1 = mix(exp(-dist1 / 45000.0), 1.0, thick * 0.9), fade2 = mix(exp(-dist2 / 90000.0), 1.0, 0.95 * shut);
   col = mix(col, cHigh, high * fade2);
   col = mix(col, cLow, low * fade1);
 
@@ -1415,7 +1422,9 @@ void main() {
   /* It repeats every 7.9 m, which far off is a grid of dots: pushed about by
      a slow noise, no two copies lie in line. */
   uvB += 0.8 * vec2(vnoiseS(vPos.xz / 31.0), vnoiseS(vPos.zx / 27.0 + 9.0));
-  vec3 hor = skyLUT(normalize(vec3(V.x, 0.02, V.z)));
+  /* Under a full deck the horizon is the deck, toward the sun as well: the
+     haze over the water kept the sunset's orange on a grey day. */
+  vec3 hor = mix(skyLUT(normalize(vec3(V.x, 0.02, V.z))), deckLight() * 0.95, smoothstep(0.7, 0.98, uWx.x));
 
   /* Gusts: the wind is not the same everywhere. Patches of stronger and
      weaker air drift downwind, and the short patch's wavelets come with
@@ -1541,7 +1550,9 @@ void main() {
   float own = mix(mix(0.33, 0.6, rise), mix(0.86, 0.985, smoothstep(0.7, 3.0, length(dy0) * 128.0)), high);
   float vg = max(uSea.z * q * q + own * max(var - uSea.z * q * q, 0.0), 1.1e-5);
   vec2 sG = s + (sF - s) * sqrt(1.0 - own);
-  float lit = 1.0 - 0.9 * cover;
+  /* None through a full deck: a tenth of the sun is still a hundred times the
+     water, and lay on it as an orange stain (2026-12-22). */
+  float lit = (1.0 - 0.9 * cover) * (1.0 - smoothstep(0.7, 0.97, cover));
   vec3 sun = glint(uSunCol, uSunDir, V, sG, vg) * lit * mix(sh, 1.0, uKeyMoon);
   /* On ruffled water a high sun's path is wide and, as bright as it really is,
      a white hole in the picture that swallows the name lying over it. It is
@@ -1671,6 +1682,7 @@ uniform vec4 uWx2;         /* temperature, wind toward, wind speed, humidity */
 uniform float uLens;       /* 0 to turn the drops off (reduced motion) */
 uniform float uNight;
 uniform float uHigh;       /* 0 below ten degrees of sun .. 1 from about thirty */
+uniform float uPx;         /* rows drawn to a row of the page */
 uniform vec3 uWB;          /* the eye's white balance (scene.js: whiteBalance) */
 
 float hash12(vec2 p) {
@@ -1716,6 +1728,24 @@ vec3 fxaa(vec2 uv, float E) {
   vec3 b = 0.5 * a + 0.25 * (texture(uScene, uv - dir * 0.5).rgb + texture(uScene, uv + dir * 0.5).rgb);
   float lB = fxL(b, E);
   return (lB < lMin || lB > lMax) ? a : b;
+}
+
+/* What the smoothing above and the screen's own averaging soften, given back:
+   the pixel's difference from its four neighbours, about one of the page's
+   pixels away, is made larger. Judged and clipped in brightness as shown, so
+   a ridge gets crisper and no edge a white line round it. */
+vec3 crisp(vec3 c, vec2 uv, float E) {
+  vec2 r = max(uPx * 0.8, 1.0) / vec2(textureSize(uScene, 0));
+  float l = fxL(c, E);
+  float a = fxL(texture(uScene, uv + vec2(r.x, 0.0)).rgb, E), b = fxL(texture(uScene, uv - vec2(r.x, 0.0)).rgb, E);
+  float d = fxL(texture(uScene, uv + vec2(0.0, r.y)).rgb, E), e = fxL(texture(uScene, uv - vec2(0.0, r.y)).rgb, E);
+  float lo = min(l, min(min(a, b), min(d, e))), hi = max(l, max(max(a, b), max(d, e)));
+  float s = l + (l - 0.25 * (a + b + d + e)) * mix(0.65, 0.2, uNight);
+  s = clamp(s, lo - 0.25 * (hi - lo), hi + 0.12 * (hi - lo));
+  s = clamp(s, 0.0, 0.985);
+  /* Back from fxL to light. */
+  float s2 = s * s, l2 = min(l * l, 0.9702);
+  return c * clamp((s2 / (1.0 - s2)) / max(l2 / (1.0 - l2), 1e-6), 0.5, 1.8);
 }
 
 /* Drops on the lens: a grid of cells, each with one drop that slides down
@@ -1783,11 +1813,11 @@ void main() {
     under = max(a.z, b.z) * wet;
   }
   float E = uExposure * pow(10.0, texelFetch(uExp, ivec2(0), 0).r);
-  vec3 c = fxaa(uv - off * wet, E) * E;
+  vec3 c = crisp(fxaa(uv - off * wet, E), uv - off * wet, E) * E;
   /* Off the drops, the glass is a little misted: blur toward the bloom. */
   vec3 bl = texture(uBloom, uv - off * wet).rgb;
   c += bl * 0.45;
-  c = mix(c, c * 0.85 + bl * 0.5 + 0.004, wet * 0.35 * (1.0 - under));
+  c = mix(c, c * 0.85 + bl * 0.5 + 0.004, wet * 0.15 * (1.0 - under));
 
   /* Thinner against the sky, where a bright streak shows most. */
   float pr = precip(uv, uTime, snowy) * clamp(uWx.w / 3.0, 0.0, 1.0) * uLens
@@ -1801,7 +1831,7 @@ void main() {
   /* A grey day is grey all the way down: mountains, city and water came out
      one murk. Under a thick deck by day the midtones are pulled apart a
      little, as a printer grades an overcast photograph; night is left alone. */
-  float grade = 0.55 * smoothstep(0.45, 0.9, max(uWx.x, uWx.y)) * (1.0 - uNight);
+  float grade = 0.8 * smoothstep(0.45, 0.9, max(uWx.x, uWx.y)) * (1.0 - uNight);
   c = mix(c, c * c * (3.0 - 2.0 * c), max(grade, 0.3 * uHigh));
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * uHigh), 0.0);
   /* A low sun leaves the sky between its yellow horizon and the blue above
@@ -2005,12 +2035,24 @@ uniform sampler2D uLum;
 uniform sampler2D uPrev;
 uniform float uLevel;
 uniform vec4 uEx;          /* prior, key, fence, rate (1 = jump) */
+uniform vec2 uCut;         /* after a leap in time: the share of the way to go this frame, brighter and darker; 0 when there was none */
 void main() {
   vec2 m = textureLod(uLum, vec2(0.5), uLevel).rg;
   float logLum = m.x / max(m.y, 1e-6);
   float target = clamp(uEx.y - logLum / log(10.0), uEx.x - uEx.z, uEx.x + uEx.z);
-  float prev = texelFetch(uPrev, ivec2(0), 0).r;
-  o = vec4(mix(prev, target, uEx.w), 0.0, 0.0, 1.0);
+  /* x: the exposure; y: how bright the frame came out with it. */
+  vec2 prev = texelFetch(uPrev, ivec2(0), 0).rg;
+  float lum = logLum / log(10.0), e = mix(prev.x, target, uEx.w);
+  /* The time control can bring noon to a picture exposed for midnight, some
+     five thousand times too bright: the frame was white until the exposure
+     had come down (2026-12-22). What eases then is what is seen, not the
+     exposure: from the brightness of the last frame to that of the new
+     light, never past it. */
+  if (uCut.x > 0.0) {
+    float to = target + lum;
+    e = mix(prev.y, to, to > prev.y ? uCut.x : uCut.y) - lum;
+  }
+  o = vec4(e, e + lum, 0.0, 1.0);
 }`;
 
 /* ------------------------------------------------------------------------ */

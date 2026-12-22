@@ -240,6 +240,9 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
   [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-tall.webp"); }
   [data-light="night"] .poster { background-image: url("assets/bergen/poster-night-tall.webp"); }
 }
+/* In a low window the live scene looks further down, to keep the town over the
+   type (scene.js: setLift); the still shows its lower part to match. */
+@media (min-aspect-ratio: 37/20) and (max-height: 45rem) { .poster { background-position: 50% 100%; } }
 [data-light] .poster { opacity: 0; transition: opacity .7s ease; }
 [data-light].poster-in .poster { opacity: 1; }
 /* The caption under the name says which still it is. */
@@ -311,7 +314,7 @@ h1 {
 @media (max-width: 40rem) { .hero { padding-bottom: max(clamp(2.25rem, 5.5vh, 3rem), calc(env(safe-area-inset-bottom) + 1rem)); } }
 .affil {
   margin: 0 0 clamp(.4rem, 1.2vh, .75rem);
-  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+  font-size: clamp(1.0625rem, 1.875vw, 1.5rem);
   font-weight: 400; line-height: 1.25; letter-spacing: -.01em;
   text-shadow: 0 0 1.6em rgb(0 0 0 / .42), 0 0 .5em rgb(0 0 0 / .22);
 }

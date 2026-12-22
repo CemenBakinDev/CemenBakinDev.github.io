@@ -462,6 +462,32 @@ in a 640 x 400 lab page to a function that returns 2 and sample the scale,
 then make it return 13: on 2026-12-21 it climbed from 1.00 to 1.59 in twelve
 seconds and stepped back to 1.00, not below.
 
+**Pixels.** Since 2026-12-22 the canvas never has fewer pixels than the page:
+`state.scale` under 1 only shrinks the scene's own targets, and FINAL_FS
+scales up and sharpens (`crisp`, in brightness as shown, clipped to the
+neighbours, weaker at night). Before that the browser stretched the whole
+canvas. Read the scale from `window.__bergen.scale`, not from `canvas.width`.
+Over the beat it goes in one step to what the GPU's timer says will fit.
+
+**Draw order.** Buildings, water, land, then the rest. The buildings hide the
+most; the land goes on under the fjord as its bed, so water drawn after it
+paints that bed for nothing (2.5 ms). Only faces that can turn to the camera
+are drawn, near blocks first (`buildMesh.near`); the shadow map still takes
+all of them. To find what a frame costs, put a timer query round each draw
+call (`_evidence/light/scripts/gpu.mjs`): leaving a part out and timing the
+rest misleads, since what it hid is then shaded.
+
+**Winding the time.** Midnight's exposure is about 5 000 times noon's, and it
+used to lag 0.7 s behind the light: a white flash. Now the time drawn glides
+to the one chosen (`glide`, 0.13 s), and for a second and a half after a leap
+ADAPT_FS eases the brightness seen and not the exposure (`uCut`). Check with
+`_evidence/light/scripts/flash.mjs`: no white area, and no frame more than
+0.05 brighter than the last (it was 0.80).
+
+**A low window.** Where the line over the name would lie on the town the
+camera looks further down (`setLift`, up to 2.4 degrees), and first.css shows
+the still's lower part to match. Look at 1280 x 640 and 1280 x 560 too.
+
 **Pages, not templates.** The shell (head, top bar, contact field) is repeated
 in each file rather than templated; a change to the bar has to be made in all
 five. If you add a page, copy an existing one and change the
@@ -580,7 +606,8 @@ After a change to it, to the hero's type or to the scene's light, measure the
 contrast behind the name, the line over it and the bar at several hours of a
 December and a June day (`_evidence/shade/scripts/shade.mjs` and `shade.py`),
 and look at the shade over a few seconds of glints (`breathe.mjs`): it should
-rise at once and fall slowly, and not breathe.
+rise at once and fall slowly, and not breathe. The strength over the name stops at 0.6: a line no shade can
+serve used to push it to 0.85, and the whole fjord went black.
 
 **The screens.** Every screenshot stands in a laptop, a tablet or a phone drawn
 by `tools/devices.html`: metal edge, shadow, transparent ground. What is on the

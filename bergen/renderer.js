@@ -15,10 +15,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=41";
-import { ATTRS } from "./gl.js?v=41";
-import * as O from "./ocean.js?v=41";
-import * as RN from "./rain.js?v=41";
+import * as S from "./shaders.js?v=42";
+import { ATTRS } from "./gl.js?v=42";
+import * as O from "./ocean.js?v=42";
+import * as RN from "./rain.js?v=42";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -271,7 +271,7 @@ export class Renderer {
        in turn. Full float: in half float an easing step of a few thousandths
        rounds to nothing, and the exposure would stall short of its target. */
     this.exp = [0, 1].map(() => {
-      const t = this.tex(1, 1, gl.R32F, gl.RED, gl.FLOAT, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
+      const t = this.tex(1, 1, gl.RG32F, gl.RG, gl.FLOAT, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
       const fb = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -307,7 +307,19 @@ export class Renderer {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      this.buildMesh = { vao, count: b.idx.length };
+      /* The same vertices with only what the camera sees, nearest first
+         (scene.js: buildingMesh). */
+      const eye = gl.createVertexArray();
+      gl.bindVertexArray(eye);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      for (let i = 0; i < 3; i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.near, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      this.buildMesh = { vao, count: b.idx.length, eye, near: b.near.length };
 
       /* The buildings' shadow map (BSH_VS): depth from the key light, 16 bit,
          compared in the lookup so the edge comes out soft. 4096 by 2048
@@ -853,6 +865,7 @@ export class Renderer {
     gl.uniform1f(fin.u.uNight, f.night);
     gl.uniform1f(fin.u.uHigh, f.high);
     gl.uniform3fv(fin.u.uWB, f.wb || NO_WB);
+    gl.uniform1f(fin.u.uPx, f.px);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     /* 5. The shade under the page's type. */
@@ -897,7 +910,7 @@ export class Renderer {
       src: this.target(w, h, false, gl.RGBA8),
       need: this.target(w, h, false),
       count: this.target(64 * 3, h, false),
-      solve: T ? T.solve : this.target(35, 3, false),
+      solve: T ? T.solve : this.target(25, 3, false),
     };
   }
 
@@ -947,7 +960,7 @@ export class Renderer {
       const ps = this.progs.shadeSolve;
       gl.useProgram(ps.p);
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.solve.fb);
-      gl.viewport(0, 0, 35, 3);
+      gl.viewport(0, 0, 25, 3);
       this.bind(ps, "uCount", T.count.t, 0);
       gl.uniform4fv(ps.u.uBox, box);
       gl.uniform1i(ps.u.uBoxes, n);
@@ -986,6 +999,24 @@ export class Renderer {
     const view = mirror ? this.refl : this.scene;
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+
+    /* The buildings, which stand before all the rest, then the water, then the
+       land: under the fjord the land goes on as its bed, which must find the
+       water there already or be painted for nothing (2.5 ms, 2026-12-22). */
+    /* Buildings. */
+    const bp = this.progs.build;
+    gl.useProgram(bp.p);
+    this.common(bp, f);
+    gl.uniformMatrix4fv(bp.u.uVP, false, f.vp);
+    gl.uniform1f(bp.u.uMirror, m);
+    gl.uniform1f(bp.u.uLit, f.lit);
+    gl.uniform1f(bp.u.uWinGain, f.winGain);
+    gl.uniform1f(bp.u.uSnowLine, f.snowLine);
+    gl.uniform1f(bp.u.uKeyMoon, f.keyMoon ? 1 : 0);
+    this.bind(bp, "uShadow", this.shadow.t, 4);
+    this.bindBShadow(bp, mirror);
+    gl.bindVertexArray(this.buildMesh.eye);
+    if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.near, gl.UNSIGNED_INT, 0);
 
     if (!mirror) {
       /* Water. */
@@ -1036,21 +1067,6 @@ export class Renderer {
     const tm = mirror ? this.terrainMeshCoarse : this.terrainMesh;
     gl.bindVertexArray(tm.vao);
     if (!(f.skip & 2)) gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
-
-    /* Buildings. */
-    const bp = this.progs.build;
-    gl.useProgram(bp.p);
-    this.common(bp, f);
-    gl.uniformMatrix4fv(bp.u.uVP, false, f.vp);
-    gl.uniform1f(bp.u.uMirror, m);
-    gl.uniform1f(bp.u.uLit, f.lit);
-    gl.uniform1f(bp.u.uWinGain, f.winGain);
-    gl.uniform1f(bp.u.uSnowLine, f.snowLine);
-    gl.uniform1f(bp.u.uKeyMoon, f.keyMoon ? 1 : 0);
-    this.bind(bp, "uShadow", this.shadow.t, 4);
-    this.bindBShadow(bp, mirror);
-    gl.bindVertexArray(this.buildMesh.vao);
-    if (!(f.skip & 4)) gl.drawElements(gl.TRIANGLES, this.buildMesh.count, gl.UNSIGNED_INT, 0);
 
     /* Fløibanen. */
     if (f.funicular) {
@@ -1221,6 +1237,7 @@ export class Renderer {
     this.bind(a, "uPrev", src.t, 1);
     gl.uniform1f(a.u.uLevel, this.lumLevel);
     gl.uniform4f(a.u.uEx, f.exPrior, f.exKey, f.exFence, f.exRate);
+    gl.uniform2f(a.u.uCut, f.cut[0], f.cut[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.expCur = 1 - this.expCur;
   }

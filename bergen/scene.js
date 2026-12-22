@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=41";
-import * as W from "./weather.js?v=41";
-import * as C from "./calendar.js?v=41";
-import * as FB from "./floibanen.js?v=41";
-import * as O from "./ocean.js?v=41";
-import * as RN from "./rain.js?v=41";
-import { Renderer, FW_MAX } from "./renderer.js?v=41";
+import * as A from "./astro.js?v=42";
+import * as W from "./weather.js?v=42";
+import * as C from "./calendar.js?v=42";
+import * as FB from "./floibanen.js?v=42";
+import * as O from "./ocean.js?v=42";
+import * as RN from "./rain.js?v=42";
+import { Renderer, FW_MAX } from "./renderer.js?v=42";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -103,6 +103,14 @@ const breathe = () => new Promise((r) => setTimeout(r, 0));
 async function buildingMesh(buf, cam) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const verts = [], idx = [], wins = [], sites = [];
+  /* What the camera can see of each building, nearest building first: about
+     half the walls face away from it for good, and what is hidden behind a
+     nearer block should be turned down by the depth test, not painted over.
+     The shadow map still takes them all. A face counts as seen while its
+     plane is no more than 70 m past the camera, which is farther than the
+     camera wanders (frameParams). */
+  const seen = [], blocks = [];
+  const faces = (px, py, pz, nx, ny, nz) => nx * (cam.x - px) + ny * (cam.y - py) + nz * (cam.z - pz) > -70;
   let o = 0, id = 0, t0 = performance.now();
   await breathe();
   while (o < buf.length) {
@@ -138,6 +146,7 @@ async function buildingMesh(buf, cam) {
     sites.push(sx / n, sz / n, top);
     const rf = roofOf(ring, area / 2, height, id), wallH = rf ? height - rf.rise : height, eave = foot + wallH;
     let along = 0;
+    blocks.push([Math.hypot(sx / n - cam.x, sz / n - cam.z), seen.length]);
     for (let i = 0; i < n; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
@@ -148,6 +157,7 @@ async function buildingMesh(buf, cam) {
                  x1, eave, z1, nx, 0, nz, along + len, wallH, id,
                  x0, eave, z0, nx, 0, nz, along, wallH, id);
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      if (faces(x0, bottom, z0, nx, 0, nz)) seen.push(b, b + 1, b + 2, b, b + 2, b + 3);
       if (rf) {
         /* The roof face over this wall: from the eaves up to the stretch of
            ridge the wall's two ends rise to. Where both rise to one point it
@@ -164,6 +174,7 @@ async function buildingMesh(buf, cam) {
                    a1, top, c1, ux / ul, uy / ul, uz / ul, t(a1, c1), height, id,
                    a0, top, c0, ux / ul, uy / ul, uz / ul, t(a0, c0), height, id);
         idx.push(r, r + 1, r + 2, r, r + 2, r + 3);
+        if (faces(x0, eave, z0, ux / ul, uy / ul, uz / ul)) seen.push(r, r + 1, r + 2, r, r + 2, r + 3);
       }
       /* One point per window, on the same 2.7 m by 3 m grid the wall shader
          draws, so near and far agree on where the windows are. */
@@ -181,9 +192,14 @@ async function buildingMesh(buf, cam) {
     if (rf) continue;
     const b = verts.length / 9;
     for (const [rx, rz] of ring) verts.push(rx, top, rz, 0, 1, 0, 0, height, id);
-    for (const t of earclip(ring)) idx.push(b + t);
+    const flat = top < cam.y + 70;
+    for (const t of earclip(ring)) { idx.push(b + t); if (flat) seen.push(b + t); }
   }
-  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), count: id, windows: new Float32Array(wins),
+  const near = new Uint32Array(seen.length);
+  blocks.forEach((b, i) => { b[2] = i + 1 < blocks.length ? blocks[i + 1][1] : seen.length; });
+  let at = 0;
+  for (const [, from, to] of blocks.sort((a, b) => a[0] - b[0])) for (let i = from; i < to; i++) near[at++] = seen[i];
+  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), near, count: id, windows: new Float32Array(wins),
            sites: new Float32Array(sites) };
 }
 
@@ -607,6 +623,24 @@ export async function start(canvas, opts = {}) {
   data.camera = cam0;
   const R = await new Renderer(canvas, data).init();
   if (opts.shade) R.setShade(opts.shade);
+  /* How much further down the camera looks, in degrees, where the window is so
+     low that the line over the name would lie on the town: white roofs behind
+     white type, and the shade went to black trying to save it (1280 x 640,
+     2026-12-22). The near shore stands 3.45 degrees under the horizon. Found
+     anew when the window changes size, and not when a panel moves the type:
+     the picture should not move for that. */
+  let lift = 0, liftFor = "";
+  function setLift(boxes) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, key = w + "x" + h;
+    if (!w || !h || !boxes || !boxes.length || key === liftFor) return;
+    liftFor = key;
+    lift = 0;
+    if (w <= h) return;
+    const top = Math.max(...boxes.map((b) => b.y1)) + 0.015;
+    const half = Math.tan(cam0.fov * D2R / 2) * h / w;
+    lift = Math.max(0, Math.min(2.4, cam0.pitch - 1.5 + 3.45 - Math.atan((0.5 - top) * 2 * half) / D2R));
+  }
+  setLift(opts.shade);
   R.setStreets(streetLamps(data));
   data.roads = null;
   const funicular = data.floibanen ? FB.line(data.floibanen) : null;
@@ -661,6 +695,21 @@ export async function start(canvas, opts = {}) {
   const clock = opts.now || (() => Date.now());
   let pinned = null;
   const now = () => (pinned ? pinned.ms + (performance.now() - pinned.at) : clock());
+  /* The time drawn goes to the time chosen instead of leaping there: a pixel
+     on the dial is some minutes and a press can be half a day, so the light
+     went in steps (2026-12-22). lag is how far behind it still is; leapt,
+     when the light last changed faster than the clock. */
+  const glide = { lag: 0, last: null, t: 0, leapt: -9 };
+  function shown(tSec) {
+    const to = now(), dt = Math.min(0.1, Math.max(0, tSec - glide.t));
+    if (reduced || slow) glide.lag = 0;
+    glide.lag *= Math.exp(-dt / 0.13);
+    if (Math.abs(glide.lag) < 1000) glide.lag = 0;
+    const ms = to - glide.lag;
+    if (glide.last !== null && Math.abs(ms - glide.last - (tSec - glide.t) * 1000) > 5000) glide.leapt = tSec;
+    glide.last = ms; glide.t = tSec;
+    return ms;
+  }
   const refreshWeather = async () => {
     try {
       const f = await W.weather();
@@ -842,7 +891,7 @@ export async function start(canvas, opts = {}) {
   }
 
   function frameParams(tSec) {
-    const ms = now();
+    const ms = shown(tSec);
     const s = A.sun(ms, LAT, LON), m = A.moon(ms, LAT, LON);
     const [c, wxSource] = weatherAt(ms);
     const fog = fogAt(c.fog, tSec);
@@ -877,7 +926,7 @@ export async function start(canvas, opts = {}) {
        the fjord under the name. It also turns a little left, so Ulriken
        stands whole in the picture and Fløyen closes it. */
     const tall = smooth(0.95, 0.5, aspect);
-    const tilt = 1.5 + 5.5 * tall;
+    const tilt = 1.5 + 5.5 * tall + lift;
     const heading = (cam0.heading - 4.5 * tall + Math.sin(drift * 0.021) * 0.9 + state.pointerS[0] * 1.6) * D2R;
     const pitch = (cam0.pitch - tilt + Math.sin(drift * 0.017) * 0.3 - state.pointerS[1] * 0.8 - state.scroll * 2.5) * D2R;
     const eye = [cam0.x + Math.sin(drift * 0.013) * 40, cam0.y + state.scroll * 60 + Math.sin(drift * 0.03) * 1.5, cam0.z + Math.cos(drift * 0.011) * 30];
@@ -920,9 +969,15 @@ export async function start(canvas, opts = {}) {
        it looks like evening, so noon in summer is let up half a stop, and the
        last pass gives it the contrast and colour that would cost. */
     const high = smooth(10, 32, s.apparent);
-    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent) + 0.09 * high);
+    /* Under a deck by day there is no bright sky to spare: it takes a little more. */
+    const dull = smooth(0.6, 0.95, c.cloud) * smooth(-3, 4, s.apparent);
+    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent) + 0.09 * high + 0.05 * dull * (1 - high));
     const fence = 0.8 - 0.45 * night;
-    const rate = state.exT == null ? 1 : Math.min(1, Math.max(0, tSec - state.exT) * 1.5);
+    const since = state.exT == null || reduced || slow ? 9 : Math.max(0, tSec - state.exT);
+    const rate = Math.min(1, since * 1.5);
+    /* For a second and a half after a leap the eye follows what it sees
+       (ADAPT_FS): up over half a second, down a good deal faster. */
+    const cut = since < 9 && tSec - glide.leapt < 1.5 ? [1 - Math.exp(-since / 0.28), 1 - Math.exp(-since / 0.09)] : [0, 0];
     state.exT = tSec;
     return {
       ms, sun: s, moon: m, conditions: c,
@@ -946,7 +1001,7 @@ export async function start(canvas, opts = {}) {
       season: seasonAt(ms),
       /* Adapted on the GPU (renderer.measure); this is a manual nudge. */
       exposure: opts.exposure || 1,
-      exPrior: prior, exKey: key, exFence: fence, exRate: rate,
+      exPrior: prior, exKey: key, exFence: fence, exRate: rate, cut,
       debug: opts.debug || 0,
       pxAngle: fovY / h,
       lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
@@ -1125,10 +1180,18 @@ export async function start(canvas, opts = {}) {
     clearTimeout(resized); resized = setTimeout(() => api.redraw(), 150);
   }, { passive: true });
   function size() {
-    const w = Math.max(2, Math.round(canvas.clientWidth * state.scale));
-    const h = Math.max(2, Math.round(canvas.clientHeight * state.scale));
+    /* The canvas never has fewer pixels than the page; only the scene behind
+       the last pass is drawn with fewer. Until 2026-12-22 the canvas shrank
+       with it and the browser stretched the picture, so on a laptop that could
+       not hold every pixel it was always a little soft. Above that it follows
+       the scene, up to the screen's own density: the last pass at every pixel
+       of a dense screen costs more than it shows. */
+    const own = Math.min(window.devicePixelRatio || 1, 2);
+    const out = opts.scale || Math.min(own, Math.max(1, state.scale));
+    const px = (n, s) => Math.max(2, Math.round(n * s));
+    const w = px(canvas.clientWidth, out), h = px(canvas.clientHeight, out);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    R.resize(w, h);
+    R.resize(px(canvas.clientWidth, state.scale), px(canvas.clientHeight, state.scale));
   }
 
   function tick(t) {
@@ -1174,7 +1237,12 @@ export async function start(canvas, opts = {}) {
             setInterval(() => api.redraw(), 60000);
             opts.onSlow && opts.onSlow(avg);
           }
-          else if (avg > 21 && state.scale > 0.45) { state.scale *= 0.82; lastScaleChange = t; }
+          /* The GPU's timer says how far over it is, so it goes there in one
+             step and not five, a second and more of stutter apart. */
+          else if (avg > 21 && state.scale > 0.45) {
+            const fit = gpu === null ? 0.82 : Math.min(0.9, Math.max(0.55, Math.sqrt(13 / gpu)));
+            state.scale = Math.max(0.45, state.scale * fit); lastScaleChange = t;
+          }
           /* Missing one vsync in thirty still averages under 21 ms, and
              is a hitch every half second that anyone sees: step down a
              little, and stay under the scale that stuttered rather than
@@ -1185,7 +1253,11 @@ export async function start(canvas, opts = {}) {
           }
           else if (avg < 17.5 && state.scale < lim) {
             const top = t < ceilingUntil ? ceiling * 0.97 : lim;
-            if (state.scale < top) { state.scale = Math.min(lim, top, state.scale * 1.06); lastScaleChange = t; }
+            /* On the GPU's timer the room left is known, so it goes most of
+               the way at once: at six per cent a step the picture took a
+               quarter of a minute to become sharp. */
+            const room = extra ? Math.min(1.45, Math.max(1.06, 0.94 * Math.sqrt(avg * 0.5 / gpu))) : 1.06;
+            if (state.scale < top) { state.scale = Math.min(lim, top, state.scale * room); lastScaleChange = t; }
           }
         }
         if (recent.length >= 120 || lastScaleChange === t) recent = [];
@@ -1205,11 +1277,11 @@ export async function start(canvas, opts = {}) {
     pause() { state.running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     redraw() { first = true; if (!raf) { state.running = true; raf = requestAnimationFrame(tick); } },
     pointer(x, y) { state.pointer = [x, y]; },
-    /* Show another moment (ms since epoch), or null for now. `jump` lets
-       the eye adapt at once, as after a cut, instead of over a second. */
+    /* Show another moment (ms since epoch), or null for now. `jump` cuts
+       to it; without, the time drawn glides there. */
     setTime(ms, jump) {
       pinned = ms == null ? null : { ms, at: performance.now() };
-      if (jump) state.exT = null;
+      glide.lag = jump || glide.last === null ? 0 : now() - glide.last;
       lastLabels = 0;
       if (reduced || slow) api.redraw();
     },
@@ -1246,7 +1318,7 @@ export async function start(canvas, opts = {}) {
     hushName(on) { state.nameHush = !!on; if (reduced || slow) api.redraw(); },
     /* Where the page's lines of type lie, for the shade under them
        (renderer.js: setShade). */
-    setShade(boxes) { R.setShade(boxes); if (reduced || slow) api.redraw(); },
+    setShade(boxes) { R.setShade(boxes); setLift(boxes); if (reduced || slow) api.redraw(); },
     scroll(p) { state.scroll = p; },
     get scale() { return state.scale; },
     /* Render n frames back to back and wait for the GPU each time: the cost
