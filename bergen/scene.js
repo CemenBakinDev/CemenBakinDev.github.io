@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=54";
-import * as W from "./weather.js?v=54";
-import * as C from "./calendar.js?v=54";
-import * as FB from "./floibanen.js?v=54";
-import * as O from "./ocean.js?v=54";
-import * as RN from "./rain.js?v=54";
-import { Renderer, FW_MAX } from "./renderer.js?v=54";
+import * as A from "./astro.js?v=55";
+import * as W from "./weather.js?v=55";
+import * as C from "./calendar.js?v=55";
+import * as FB from "./floibanen.js?v=55";
+import * as O from "./ocean.js?v=55";
+import * as RN from "./rain.js?v=55";
+import { Renderer, FW_MAX } from "./renderer.js?v=55";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -1407,7 +1407,7 @@ export async function start(canvas, opts = {}) {
     const want = state.nameHush ? 0 : 1, dt = Math.min(0.1, Math.max(0, tSec - (nm.t1 ?? tSec)));
     nm.t1 = tSec;
     nm.here = reduced || slow ? want : Math.min(1, Math.max(0, (nm.here ?? want) + Math.sign(want - (nm.here ?? want)) * dt * 3));
-    return { corners: nm.corners, gain: NAME_GAIN * (1 + 0.5 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
+    return { corners: nm.corners, gain: NAME_GAIN * (storm ? 1.5 : 1) * (1 + 0.5 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
   }
 
   /* --------------------------------------------------------------- loop */

@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=54";
-import { ATTRS } from "./gl.js?v=54";
-import * as O from "./ocean.js?v=54";
-import * as RN from "./rain.js?v=54";
+import * as S from "./shaders.js?v=55";
+import { ATTRS } from "./gl.js?v=55";
+import * as O from "./ocean.js?v=55";
+import * as RN from "./rain.js?v=55";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -45,9 +45,11 @@ const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 function columnGain(f) {
   if (f.storm || !f.sea) return 1;
   /* The more the wind spreads them; on nearly still water they need no help. */
-  return 1 + COLUMN * ramp(1.8, 6.5, f.sea.U) * (1 + ramp(3, 12, f.sea.U)) * ramp(0, 0.4, f.night);
+  return 1 + COLUMN * ramp(1.8, 6.5, f.sea.U) * (1 + ramp(3, 12, f.sea.U)) * ramp(0, 0.4, f.night) * (1 + Math.min(1, f.rain ? f.rain.u[0] : 0));
 }
 const COLUMN = 7;
+/* Halvings of the streaks' copies that the water reads. */
+const MIPS = 4;
 
 export class Renderer {
   constructor(canvas, data) {
@@ -83,6 +85,7 @@ export class Renderer {
       oceanSurf: this.program(S.FULL_VS, S.SURFACE_FS),
       oceanCtl: this.program(S.FULL_VS, S.FOAM_CTL_FS),
       streak: this.program(S.FULL_VS, S.STREAK_FS),
+      half: this.program(S.FULL_VS, S.HALF_FS),
       puff: this.program(S.FULL_VS, S.PUFF_FS),
       cloud: this.program(S.FULL_VS, S.CLOUD_FS),
       sky: this.program(S.FAR_VS, S.SKY_FS),
@@ -254,6 +257,7 @@ export class Renderer {
     const gl = this.gl;
     gl.deleteTexture(tg.t);
     gl.deleteFramebuffer(tg.fb);
+    (tg.mips || []).forEach((m) => this.free(m));
     if (tg.rb) gl.deleteRenderbuffer(tg.rb);
     if (tg.z) gl.deleteTexture(tg.z);
   }
@@ -766,12 +770,12 @@ export class Renderer {
 
   /* The mirror, half the screen's size, and its streaked copies
      (STREAK_FS). Copies 0, 2, 4, 6, 8 stack up one texture and 1, 3, 5, 7
-     another, each starting on a multiple of 16 rows with 16 rows of margin,
+     another, each starting on a multiple of 16 rows with 32 rows of margin,
      so the mipmaps the water reads (up to the fourth) never mix two copies.
      The mirror itself is copy 0, drawn into the first texture's bottom rows
      (this.refl names that corner), where the texture's edge is its margin. */
   streakSetup(rw, rh) {
-    const gl = this.gl, P = 16;
+    const gl = this.gl, P = 32;
     const lv = [], top = [0, 0];
     for (let k = 0, rows = rh; k <= 8; k++, rows = Math.max(1, Math.ceil(rows / 2))) {
       const tex = k & 1, first = top[tex] === 0 ? 0 : top[tex] + P;
@@ -782,8 +786,11 @@ export class Renderer {
       const tg = this.target(rw, h, false);
       gl.bindTexture(gl.TEXTURE_2D, tg.t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, MIPS);
       gl.generateMipmap(gl.TEXTURE_2D);
+      /* Drawn beside it and copied in: drawing into a level while the one above is
+         read is refused by some browsers however the levels are fenced off. */
+      tg.mips = Array.from({ length: MIPS }, (_, m) => this.target(Math.max(1, rw >> (m + 1)), Math.max(1, h >> (m + 1)), false));
       return tg;
     });
     this.refl = { t: this.streak[0].t, fb: this.streak[0].fb, w: rw, h: rh };
@@ -818,7 +825,7 @@ export class Renderer {
     const from = this.mhist[this.mcur], to = this.mhist[this.mcur = 1 - this.mcur];
     const c = f.cam, k = this.mcam || c, gone = Math.hypot(c[0] - k[0], c[1] - k[1], c[2] - k[2]);
     const busy = Math.abs(f.ms - (this.mms ?? f.ms)) > 2000 || (f.fw && f.fw.count) || (f.flash && f.flash.some((x) => x > 0));
-    const keep = !this.mback || f.force ? 0 : busy ? 1 : 2 + 14 * (1 - Math.min(1, Math.max(0, (gone - 0.04) / 0.12)));
+    const keep = !this.mback || f.force ? 0 : busy ? 1 : 4 + 14 * (1 - Math.min(1, Math.max(0, (gone - 0.15) / 0.5)));
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vaoEmpty);
@@ -858,7 +865,19 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       from = [l.first, l.rows, dst.h];
     }
-    for (const t of this.streak) { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); }
+    const q = this.progs.half;
+    gl.useProgram(q.p);
+    for (const t of this.streak) {
+      t.mips.forEach((m, i) => {
+        this.bind(q, "uSrc", i ? t.mips[i - 1].t : t.t, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, m.fb);
+        gl.viewport(0, 0, m.w, m.h);
+        gl.uniform2f(q.u.uTo, m.w, m.h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, t.t);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, i + 1, 0, 0, 0, 0, m.w, m.h);
+      });
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
   }

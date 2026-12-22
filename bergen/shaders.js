@@ -191,7 +191,7 @@ vec3 rained(vec3 col, vec3 d, vec3 rn, vec3 hor, vec3 deck) {
   c += uSunCol * 0.05 * pow(mu, 10.0) * (1.0 - cover) * smoothstep(-0.02, 0.06, uSunDir.y);
   /* The town lights the rain that falls on it, amber low over the roofs. */
   vec2 to = normalize(TOWN - uCam.xz);
-  c += vec3(1.0, 0.7, 0.42) * 1.0e-5 * uNight * exp(-max(d.y, 0.0) / 0.09) * (0.35 + 0.65 * smoothstep(0.75, 1.0, dot(normalize(d.xz), to)));
+  c += vec3(1.0, 0.7, 0.42) * 2.6e-5 * uNight * exp(-max(d.y, 0.0) / 0.075) * (0.35 + 0.65 * smoothstep(0.75, 1.0, dot(normalize(d.xz), to)));
   if (uRain.w > 0.0) {
     float th = degrees(acos(clamp(-dot(d, uSunDir), -1.0, 1.0)));
     vec3 p = (vec3(th) - vec3(42.2, 41.5, 40.8)) / 0.5, q = (vec3(th) - vec3(50.4, 51.3, 52.4)) / 0.8;
@@ -721,7 +721,22 @@ uniform vec2 uTo;    /* this copy: first row, rows */
 void main() {
   float t = clamp((gl_FragCoord.y - uTo.x) / uTo.y, 0.0, 1.0);
   float y = clamp(uFrom.x + t * uFrom.y, uFrom.x + 0.5, uFrom.x + uFrom.y - 0.5);
-  o = textureLod(uSrc, vec2(gl_FragCoord.x / float(textureSize(uSrc, 0).x), y / uFrom.z), 0.0);
+  /* Four rows, 1 3 3 1, not the two under it: with two a lamp's light went from
+     one row to the next in a jump as the camera moved, and its column on the
+     water blinked (2026-12-22). HALF_FS is the same for the mipmaps. */
+  float x = gl_FragCoord.x / float(textureSize(uSrc, 0).x), lo = uFrom.x + 0.5, hi = uFrom.x + uFrom.y - 0.5;
+  o = 0.5 * (textureLod(uSrc, vec2(x, clamp(y - 0.75, lo, hi) / uFrom.z), 0.0)
+           + textureLod(uSrc, vec2(x, clamp(y + 0.75, lo, hi) / uFrom.z), 0.0));
+}`;
+export const HALF_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uSrc;    /* the level above */
+uniform vec2 uTo;          /* this level's size */
+void main() {
+  vec2 uv = gl_FragCoord.xy / uTo, e = 0.75 / vec2(textureSize(uSrc, 0));
+  o = 0.25 * (textureLod(uSrc, uv - e, 0.0) + textureLod(uSrc, uv + e, 0.0)
+            + textureLod(uSrc, uv + vec2(e.x, -e.y), 0.0) + textureLod(uSrc, uv + vec2(-e.x, e.y), 0.0));
 }`;
 
 /* ------------------------------------------------------------------------ */
@@ -1042,7 +1057,7 @@ vec4 lowClouds(vec3 d) {
   vec4 c = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     /* On the turn, so no two share a row: square to the map they left a weave. */
-    vec2 q = uv + mat2(0.894, 0.447, -0.447, 0.894) * (vec2(i & 1, i >> 1) * 1.6 - 0.8) / vec2(textureSize(uCloudA, 0));
+    vec2 q = uv + mat2(0.894, 0.447, -0.447, 0.894) * (vec2(i & 1, i >> 1) * 1.6 - 0.8) * (1.0 + 3.0 * smoothstep(0.85, 1.0, max(uWx.x, uWx.y))) / vec2(textureSize(uCloudA, 0));
     c += mix(texture(uCloudA, q), texture(uCloudB, q), uCloud.x);
   }
   return c * 0.25;
@@ -1189,14 +1204,15 @@ void main() {
          own evenly. Cut off sharply the holes were flat brown patches with a
          knot in them on an overcast night (2026-12-22). */
       float own = mix(1.0, smoothstep(0.1, 1.0, k.a), closed);
-      sun = mix(0.5, sun, own); up = mix(0.2, up, own); dist = mix(1000.0 / max(d.y, 0.02), dist, own);
+      sun = mix(mix(0.5, 0.24, uNight), sun, own);   /* at night 0.5 was a pale patch with a dark knot in it */
+      up = mix(0.2, up, own); dist = mix(1000.0 / max(d.y, 0.02), dist, own);
       /* A cloud throws light on, toward where it was going most of all: the
          rim round the sun is on fire, the side away from it plain white. */
       float mu = max(sd, 0.0), ph = 0.13 + 0.34 * pow(mu, 6.0) + 0.8 * pow(mu, 40.0);
       /* A low sun gilds them: the eye sees that against their blue shade. */
       float gold = smoothstep(0.24, 0.03, uSunDir.y) * smoothstep(-0.06, 0.0, uSunDir.y);
       ph += 0.2 * gold;
-      vec3 c = (uSunCol * ph + vec3(dot(uMoonCol, vec3(0.3333))) * mix(uMoonCol / max(dot(uMoonCol, vec3(0.3333)), 1e-12), vec3(0.85, 0.95, 1.2), closed) * mix(1.0, 0.4, closed) * (0.1 + 0.6 * pow(max(md, 0.0), 8.0))) * sun + amb * mix(0.17, 0.42, up);
+      vec3 c = (uSunCol * ph + vec3(dot(uMoonCol, vec3(0.3333))) * mix(uMoonCol / max(dot(uMoonCol, vec3(0.3333)), 1e-12), vec3(0.85, 0.95, 1.2), closed) * mix(1.0, 0.4, closed) * (0.1 + 0.6 * pow(max(md, 0.0), 8.0))) * sun + amb * mix(0.25, 0.43, up);
       /* Just after sunset the sun still finds them up there. */
       float after = smoothstep(0.03, -0.02, uSunDir.y) * smoothstep(-0.16, -0.05, uSunDir.y);
       c += skyLUT(normalize(vec3(uSunDir.x, 0.03, uSunDir.z))) * vec3(1.25, 0.82, 0.78) * after * sun * (0.75 + 0.5 * mu);
@@ -1209,7 +1225,7 @@ void main() {
          places as by day: the other way round the two cancelled out at dusk. */
       vec2 off = uCam.xz + d.xz * dist - TOWN;
       float near = 1.0 / (1.0 + dot(off, off) / 1.6e7);
-      c += (mix(vec3(0.5, 0.56, 0.8), vec3(0.8, 0.75, 0.8), near) * (1.6 + 9.0 * near) * 1.0e-6 * uNight + uFlash) * (0.3 + 0.9 * (1.0 - up)) * mix(mix(1.5, 0.75, sun), mix(0.6, 2.3, smoothstep(0.05, 0.62, sun)), closed);
+      c += (mix(vec3(0.5, 0.56, 0.8), vec3(0.8, 0.75, 0.8), near) * (1.6 + 9.0 * near) * 1.0e-6 * uNight + uFlash) * (0.3 + 0.9 * (1.0 - up)) * mix(mix(1.5, 0.75, sun), mix(0.75, 1.8, smoothstep(0.05, 0.62, sun)), closed);
       /* The air in front of it. */
       vec3 low = skyLUT(normalize(vec3(d.x, max(d.y, 0.04), d.z)));
       c = mix(mix(low, c, 1.0 - closed), c, exp(-dist / mix(52000.0, 26000.0, closed)));
@@ -1219,7 +1235,7 @@ void main() {
 
   /* Less than half of it: one looks up at the very cloud it falls from, and its folds
      are the picture; as much as over the land left the sky a blank wall. */
-  if (uRain.x > 0.0) col = rained(col, d, vec3(rn.x * mix(0.42, 0.22, smoothstep(0.0, 0.5, uNight)), rn.yz), skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay());
+  if (uRain.x > 0.0) col = rained(col, d, vec3(rn.x * mix(0.42, 0.3, smoothstep(0.0, 0.5, uNight)), rn.yz), skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay());
 
   /* Fog: the layer's own band along the horizon, uneven like its top, with
      the sky clear above it unless the forecast has cloud too. */
@@ -1325,12 +1341,16 @@ void main() {
   float lit = smoothstep(0.18, 0.68, wide), r = 0.62 * ray + 0.38 * fine;
   r *= r;
   float tall = 0.14 + 0.24 * lit + 0.62 * r;
-  float hem = smoothstep(0.0, 0.035 + 0.05 * (1.0 - lit), h);
+  /* The lower edge glows into the dark: a hard one was a pencil line round every
+     fold, and the sheets looked cut from glass. Uneven too, as the rays reach
+     down differently (2026-12-22). */
+  float foot = 0.10 * ray + 0.05 * fine;
+  float hem = smoothstep(0.0, 1.0, clamp((h - foot * 0.6) / (0.17 + 0.12 * (1.0 - lit)), 0.0, 1.0));
   vec3 c = vec3(0.04, 1.0, 0.34) * exp(-h / tall)
          + vec3(0.56, 0.06, 1.0) * 1.2 * smoothstep(0.1, 0.8, h) * exp(-h / (tall * 2.4))
-         + vec3(1.0, 0.10, 0.45) * 0.55 * lit * exp(-h * h / 0.003);
+         + vec3(1.0, 0.10, 0.45) * 0.4 * lit * exp(-h * h / 0.02);
   float weight = k < 0.5 ? 1.0 : k < 1.5 ? 0.65 : k < 2.5 ? 0.9 : 0.6;
-  o = vec4(c * hem * smoothstep(3.4, 2.4, h) * vSeen * (0.05 + lit) * (0.22 + 1.7 * r) * weight * 3.4e-5, 0.0);
+  o = vec4(c * hem * smoothstep(3.4, 2.4, h) * vSeen * (0.05 + lit) * (0.22 + 1.7 * r) * weight * 4.3e-5, 0.0);
 }`;
 
 /* ------------------------------------------------------------------------ */
@@ -1477,13 +1497,15 @@ vec3 fogged(vec3 col, vec3 p, vec3 rn) {
   }
   /* As bright as the deck looks in the same direction, so a summit in the
      cloud goes into the sky behind it instead of standing out pale. */
-  vec3 cloudCol = deckLight() * mix(0.68, 0.6, uNight) * rainHue();
+  vec3 cloudCol = deckLight() * mix(0.68, 0.42 - 0.14 * smoothstep(150.0, 700.0, p.y), uNight) * rainHue();
   /* At night the city lights its own air: a warm dome low over the town,
      thicker when the air is wet. */
-  inscat += vec3(1.0, 0.8, 0.62) * 3.5e-7 * uNight * (0.6 + uWx2.w + 9.0 * uWx.z) * exp(-max(p.y, 0.0) / 400.0);
+  inscat += vec3(1.0, 0.74, 0.5) * 3.5e-7 * uNight * (0.6 + uWx2.w + 9.0 * uWx.z + 9.0 * smoothstep(0.0, 1.5, rn.y)) * exp(-max(p.y, 0.0) / 400.0);
   col = col * tr + inscat * (1.0 - tr);
-  col = mix(col, cloudCol, inCloud * 0.88);
-  if (uRain.x > 0.0) col = rained(col, d, rn, hor, deck);
+  col = mix(col, cloudCol, inCloud * mix(0.88, 0.5, uNight));   /* at night Ulriken was gone altogether */
+  /* At night less of it, as in the sky (SKY_FS), or a far mountain was one pale
+     cut-out against a darker sky (2026-12-22). */
+  if (uRain.x > 0.0) col = rained(col, d, vec3(rn.x * mix(1.0, 0.34, uNight), rn.yz), hor, deck);
   /* Fog proper: the layer in the valleys (fogWalk). */
   if (uWx.z > 0.0) {
     vec3 fw = fogWalk(d, dist);
@@ -1627,6 +1649,9 @@ void main() {
   /* On a hillside the gullies hold the trees and the ribs are bare. */
   float steep = smoothstep(0.08, 0.35, length(fall)) * smoothstep(20.0, 90.0, vH) * (1.0 - urban);
   vec3 cut = uMirror > 0.5 || steep < 0.01 ? vec3(0.0) : gullies(vPos.xz, fall, foot) * steep;
+  /* Far off the big shapes carry a mountain; every rib as dark as near by made it
+     mottled (2026-12-22). */
+  cut *= mix(1.0, 0.5, smoothstep(2500.0, 6000.0, length(vPos - uCam)));
   float wood = smoothstep(2.8, 5.4, can - cut.z * 1.6 + (n1 - 0.5) * 3.0) * (1.0 - urban);
   float built = smoothstep(2.0, 6.0, can) * urban;
   /* Crowns and knolls stand up. Laid flat on the ground the pattern was
@@ -1673,7 +1698,7 @@ void main() {
      steeper and higher it is. Without anything between a gully and a pixel
      the hills were smears beside a crisp town (2026-12-22). Laid on the
      upright sheet, as relief() is, and gone where it is under a pixel. */
-  float crag = 0.0, bold = mix(1.0, 0.7, smoothstep(3500.0, 6500.0, length(vPos - uCam))), open = (1.0 - wood) * (1.0 - urban) * smoothstep(15.0, 60.0, vH);
+  float crag = 0.0, bold = mix(1.0, 0.35, smoothstep(3000.0, 6500.0, length(vPos - uCam))), open = (1.0 - wood) * (1.0 - urban) * smoothstep(15.0, 60.0, vH);
   if (uMirror < 0.5 && open > 0.01) {
     float f1 = smoothstep(0.75, 0.3, fp / 15.0), f2 = smoothstep(0.75, 0.3, fp / 6.0);
     vec2 u1 = mat2(0.8, 0.6, -0.6, 0.8) * up, u2 = mat2(0.97, 0.24, -0.24, 0.97) * up;
@@ -1819,7 +1844,7 @@ vec3 mirrorAt(vec2 s, float sd, vec3 V) {
   /* A blur along one axis alone leaves every wall's edge a straight line down
      the water, so across it is never less than a fifth of it. */
   float byT = sd / uPxAngle, bxT = byT * max(grz, 0.2);
-  float lx = min(log2(max(1.0, 3.5 * bxT)), 4.0);
+  float lx = min(log2(max(1.0, 2.2 * bxT)), 4.0);
   float ky = clamp(log2(max(1.0, 3.5 * byT)) - lx, 0.0, 7.999);
   float sy = clamp(suv.y, 0.0, 1.0);
   int k = int(ky);

@@ -391,6 +391,18 @@ row had named, after the quay:
 - Frame-to-frame flicker, 99.9th percentile of 255: aurora 44 to 8, an overcast night 92 to 8, dusk
   60 to 9, day 33 to 10. GPU cost at night 16.9 ms against 16.8.
 
+**The weak points after that (v55, 2026-12-22).**
+
+- The mirror's blurred copies were halved two pixels at a time, so a lamp's light jumped from one
+  texel to the next as the camera moved. STREAK_FS and HALF_FS weigh four (1 3 3 1). Each mipmap is drawn
+  beside the texture and copied in; drawing into a level in place fails in Chrome.
+- Aurora: the lower edge glows out instead of ending in a line, and uneven (`hem`). The name's
+  reflection is half as strong again under it.
+- Wet nights: less veil over the land, more town light in the rain, Ulriken's summit no longer gone in
+  the cloud, and holes in a closed deck no longer pale at night (`own`).
+- Far mountains keep half the gullies and a third of the crags; the clouds' shade is lighter.
+- Cost 0.3 to 0.6 ms of 17 (`gpu.mjs`). Checked in Zen 1.24.3b headless with a clean profile; not Safari.
+
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from
 November to April, green from mid-May to the end of September, a month's turn
