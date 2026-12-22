@@ -297,13 +297,34 @@ it lives in shaders.js now:
   an upright sheet across the view, not flat on the ground: flat, slopes seen from
   the side squeezed it into strokes like brushed fur, which two reviewers named
   first. Too much of the coarse octaves looks like camouflage paint.
-- Clouds are read off a deck that curves down toward the horizon, have curls at
-  the edge, light tops and shaded bases. On a flat plane they were streaks.
 - The shade under the name is navy, not near-black: over a cloud in the water
   near-black came out brown.
 
 It costs about a tenth more GPU time than v44 (17.2 against 15.7 ms at 1440 x 900
 and 1.5x by day, `gpu.mjs`); the frame rate on the real page was the same.
+
+**The weather (v49, 2026-12-22).** The owner asked for clouds and rain that make
+"Se Bergen nå" as striking as the aurora. In shaders.js:
+
+- `CLOUD_FS` walks through a volume 950 to 2450 m up (noise cube: `PUFF_FS`, 64
+  to a side, made at load) and toward the sun from each step. `drawClouds` in
+  renderer.js draws it into a 1280 x 448 map of the sky ahead, a fortieth a frame,
+  and `SKY_FS` fades from map to map. The map holds shares of sun and sky, no
+  colour, so light still follows every frame. A new map after a leap in time takes
+  20 frames and comes up while the page dissolves.
+- Under half cover: heaps. Toward full: a sheet, bright where it is thin.
+  Coarse steps longer than 1/96 of the path drew dashes along the cloud tops.
+- `cloudOver` says where they are, for the sky and for `cloudSun`, their shadows
+  on land. Its edge is the noise's quantile, so cover stays the forecast's.
+- Rain: the veil hides a fifth of what Atlas measured (`rain.u[2]`), less still
+  in the sky; scraps of cloud hang on the slopes (`fogged`); a wet day is exposed
+  darker and has its windows lit (`wetDay` in scene.js).
+- Drops on the lens may only brighten: dark ones read as smudges or birds, sharp
+  ones as insects.
+- Lamps on ruffled water are given back as columns (`WATER_FS`), in one amber:
+  subtracting the sky colour by colour turned them red.
+- A jump in time takes 18 % off the resolution when the GPU is above 9 ms, or
+  the dissolve stutters. Look at all of it with `_lab.html?wx=`.
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

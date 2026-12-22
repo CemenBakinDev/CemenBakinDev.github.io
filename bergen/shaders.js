@@ -58,7 +58,7 @@ vec3 deckFrom(vec3 zenith) {
   vec3 tot = e * 0.55 + sky * 0.7;
   float L = dot(tot, vec3(0.2126, 0.7152, 0.0722)) / PI;
   vec3 tint = tot / max(1e-12, dot(tot, vec3(0.3333)));
-  return L * mix(vec3(0.87, 0.945, 1.04), tint, 0.07);
+  return L * mix(vec3(0.95, 0.963, 1.02), tint, 0.07);
 }
 vec3 deckDay() { return deckFrom(skyLUT(vec3(0.0, 1.0, 0.0))); }
 /* At night the deck is lit from below by the town. Bergen's street lights
@@ -71,11 +71,27 @@ float hash12(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
+/* The town's middle, on the grid. */
+const vec2 TOWN = vec2(200.0, 300.0);
+/* The cloud map: 92 degrees across round where the camera looks, 32 up. */
+vec2 cloudUV(vec3 d, float mid) {
+  float a = atan(d.x, -d.z) - mid;
+  a -= 6.2831853 * floor(a / 6.2831853 + 0.5);
+  return vec2(0.5 + a / 1.6057, asin(clamp(d.y, 0.0, 1.0)) / 0.5585);
+}
 float vnoise(vec2 p) { return texture(uNoise, p / 256.0).r; }
 float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; }
   return s;
+}
+
+/* Value noise read with a smooth step between texels instead of a
+   straight line, so a bank's top is rounded, not a row of tents. */
+float vnoiseS(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return texture(uNoise, (i + f + 0.5) / 256.0).r;
 }
 
 /* How much thicker than the cleanest air the haze is, for the aerial
@@ -119,7 +135,36 @@ float rainShade(float mm) { return 1.0 - 0.8 * smoothstep(0.05, 0.6, mm); }
 
 /* In the blue hour what light there is is blue, and a shower, which the grey
    deck lights by day, is blue with it. */
-vec3 rainHue() { return mix(vec3(1.0), vec3(0.96, 1.13, 1.48), smoothstep(0.02, -0.06, uSunDir.y) * (1.0 - uNight)); }
+vec3 rainHue() {
+  /* By day too a wet deck is the colder for the light it swallows. */
+  vec3 day = mix(vec3(1.0), vec3(0.9, 1.0, 1.13), smoothstep(0.0, 1.0, uRain.x));
+  return mix(vec3(1.0), mix(day, vec3(0.96, 1.13, 1.48), smoothstep(0.02, -0.06, uSunDir.y)), 1.0 - uNight);
+}
+
+/* Where the low clouds are, seen from above: how far the weather is over the
+   edge of a cloud at a point of the ground, 0 at its rim and up. The
+   forecast says how much of the sky they cover, not where, so the shapes are
+   noise and the edge is set to leave that share of it. The sky (CLOUD_FS)
+   and the clouds' shadows on the land (cloudSun) read the same. */
+const float CLOUD_LOW = 950.0, CLOUD_TALL = 1500.0;
+vec2 cloudDrift() { return vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * uTime; }
+float cloudOver(vec2 xz, float cover) {
+  vec2 q = (xz - cloudDrift()) / 1500.0;
+  float n = vnoiseS(q) * 0.6 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.3 + 5.3) * 0.4;
+  /* The edge at the noise's own quantile, so what is left is the forecast's share. */
+  return n - (0.74 - 0.32 * cover - 0.3 * smoothstep(0.75, 1.0, cover) + 0.2 * smoothstep(0.1, 0.0, cover));
+}
+/* The share of the sun that gets past them to p. A sheet that is closed has
+   no holes to let it through: there shade() dims it evenly, as before. */
+float gSun = -1.0;
+void cloudSun(vec3 p) {
+  float cover = max(uWx.x, uWx.y);
+  if (cover < 0.04 || cover > 0.96 || uSunDir.y < 0.03) return;
+  vec2 q = p.xz + uSunDir.xz / max(uSunDir.y, 0.12) * (CLOUD_LOW + 350.0 - p.y);
+  float hole = 1.0 - smoothstep(0.0, 0.13, cloudOver(q, cover));
+  float even = 1.0 - 0.88 * cover;
+  gSun = mix(mix(0.1, 1.0, hole), even, smoothstep(0.82, 0.96, cover));
+}
 
 /* The veil's own light, and the rainbow in it. Drops send back the light
    they stand in, mostly the grey deck's, a little darker than the sky low
@@ -134,11 +179,13 @@ vec3 rained(vec3 col, vec3 d, vec3 rn, vec3 hor, vec3 deck) {
   if (hid < 1e-3) return col;
   float cover = max(uWx.x, uWx.y);
   deck += vec3(0.84, 0.84, 0.87) * 5.5e-6 * uNight + uFlash;
-  vec3 c = mix(mix(hor, deck, 0.6) * 0.66, deck * 0.88, smoothstep(0.4, 0.95, cover));
+  vec3 c = mix(mix(hor, deck, 0.6) * 0.66, deck * mix(0.6, 0.62, uNight), smoothstep(0.4, 0.95, cover));
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.99, 1.04), c, 0.35) * rainHue();
   float mu = max(dot(d, uSunDir), 0.0);
   c += uSunCol * 0.05 * pow(mu, 10.0) * (1.0 - cover) * smoothstep(-0.02, 0.06, uSunDir.y);
-  c += vec3(0.95, 0.78, 0.6) * 1.2e-6 * uNight * exp(-max(d.y, 0.0) / 0.06);
+  /* The town lights the rain that falls on it, amber low over the roofs. */
+  vec2 to = normalize(TOWN - uCam.xz);
+  c += vec3(1.0, 0.7, 0.42) * 1.0e-5 * uNight * exp(-max(d.y, 0.0) / 0.09) * (0.35 + 0.65 * smoothstep(0.75, 1.0, dot(normalize(d.xz), to)));
   if (uRain.w > 0.0) {
     float th = degrees(acos(clamp(-dot(d, uSunDir), -1.0, 1.0)));
     vec3 p = (vec3(th) - vec3(42.2, 41.5, 40.8)) / 0.5, q = (vec3(th) - vec3(50.4, 51.3, 52.4)) / 0.8;
@@ -158,13 +205,6 @@ vec3 rained(vec3 col, vec3 d, vec3 rn, vec3 hor, vec3 deck) {
    in the forecast none of it runs. */
 const float FOG_NEAR = 420.0;
 float fogMax() { return 30.0 + 100.0 * clamp(uWx.z, 0.0, 1.0); }
-/* Value noise read with a smooth step between texels instead of a
-   straight line, so a bank's top is rounded, not a row of tents. */
-float vnoiseS(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return texture(uNoise, (i + f + 0.5) / 256.0).r;
-}
 /* The fog at a point: its top as a share of 1.4 x fogMax(), and how thick
    it is there, 0.25 to 1. Baked into a map (FOG_BAKE_FS) when the fog has
    drifted, so a ray reads both with one texture fetch per stretch. */
@@ -828,6 +868,142 @@ void main() {
 }`;
 
 /* ------------------------------------------------------------------------ */
+/* The clouds' stuff: a cube of noise that tiles, 64 to a side, made once at
+   load, a slice at a time. Red is billows (Perlin noise swelled by cells, as
+   Schneider and Vos made theirs, 2015), green finer cells, to eat the edges
+   with. */
+export const PUFF_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 o;
+uniform float uZ;
+vec3 h33(vec3 p, float n) {
+  p = mod(p, n);
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+float cells(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = p - i;
+  float d = 1.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(x, y, z), v = g + h33(i + g, n) - f;
+    d = min(d, dot(v, v));
+  }
+  return 1.0 - sqrt(d);
+}
+float grad(vec3 i, vec3 f, float n) { return dot(h33(i, n) * 2.0 - 1.0, f); }
+float perlin(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec2 e = vec2(0.0, 1.0);
+  return mix(mix(mix(grad(i, f, n), grad(i + e.yxx, f - e.yxx, n), u.x), mix(grad(i + e.xyx, f - e.xyx, n), grad(i + e.yyx, f - e.yyx, n), u.x), u.y),
+             mix(mix(grad(i + e.xxy, f - e.xxy, n), grad(i + e.yxy, f - e.yxy, n), u.x), mix(grad(i + e.xyy, f - e.xyy, n), grad(i + e.yyy, f - e.yyy, n), u.x), u.y), u.z);
+}
+void main() {
+  vec3 p = vec3(vUV, uZ);
+  float w4 = cells(p, 4.0), w8 = cells(p, 8.0), w16 = cells(p, 16.0);
+  float pn = clamp(0.5 + 0.8 * (perlin(p, 4.0) + 0.5 * perlin(p, 8.0) + 0.25 * perlin(p, 16.0)), 0.0, 1.0);
+  float w = w4 * 0.625 + w8 * 0.25 + w16 * 0.125;
+  o = vec4(clamp((pn - (w - 1.0)) / (2.0 - w), 0.0, 1.0), w8 * 0.65 + w16 * 0.35, 0.0, 1.0);
+}`;
+
+/* The low clouds, solid: a volume between 950 and 2450 m that every line of
+   sight is walked through, a step at a time, and from each step toward the
+   sun to see how much of its light is left there. That is far too much for
+   every frame, and clouds are slow: they are drawn into a map of the sky the
+   camera sees, a strip a frame, and the sky fades from one map to the next
+   (renderer.js: drawClouds). What is kept has no colour in it, only how much
+   sun and how much sky reaches the cloud, how far off it is and how much it
+   hides, so the light on it still changes with every frame. */
+export const CLOUD_FS = COMMON + /* glsl */ `
+precision highp sampler3D;
+in vec2 vUV;
+out vec4 o;
+uniform sampler3D uPuff;
+uniform float uMid;
+uniform vec3 uKey;
+float gCover, gShut, gAmt;
+/* How thick the cloud is at p, 0 to 1; fine is 0 where only its bulk counts. */
+float puff(vec3 p, float fine) {
+  float h = (p.y - CLOUD_LOW) / CLOUD_TALL;
+  if (h < -0.12 || h > 1.0) return 0.0;
+  vec3 q = p; q.xz -= cloudDrift();
+  /* Heaps: flat below, round on top, and taller the farther in from the rim. */
+  /* A day of few clouds has low ones. */
+  float big = smoothstep(0.1, 0.55, gCover), top = clamp(0.12 + gAmt * 2.6, 0.0, 0.95) * mix(0.36, 1.0, big);
+  float heap = smoothstep(0.0, 0.05, h) * smoothstep(top, top * 0.35, h) * smoothstep(-0.02, 0.16, gAmt);
+  /* A sheet: its underside sags and lifts, and it is thin in places. */
+  float sag = vnoiseS(q.xz / 1500.0 + 4.0) * 0.6 + vnoiseS(q.zx / 610.0 + 9.0) * 0.4;
+  float thin = 0.2 + 0.55 * smoothstep(0.26, 0.74, vnoiseS(q.xz / vec2(2500.0, 1900.0) + 13.0) * 0.5 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q.xz / 1050.0 + 2.0) * 0.34 + vnoiseS(q.zx / 480.0 + 5.0) * 0.16);
+  float lid = smoothstep(-0.1 + 0.2 * sag, 0.03 + 0.2 * sag, h) * smoothstep(0.0, -0.16, h - thin);
+  float body = mix(heap, lid, gShut);
+  if (body <= 0.0) return 0.0;
+  vec4 a = textureLod(uPuff, q / vec3(2300.0, 1900.0, 2300.0), 0.0);
+  /* The billows are taken out of it, less where the cloud is well inside. */
+  float r = clamp((a.r - 0.45) / 0.36, 0.0, 1.0), need = mix(0.94, 1.0, gShut) * body;
+  r = mix(r, 0.22 + 0.78 * r, gShut);
+  float d = clamp((r - (1.0 - need)) / max(need, 0.05), 0.0, 1.0);
+  if (d <= 0.0 || fine < 0.5) return d * body;
+  float e = textureLod(uPuff, q / 560.0 + 0.3, 0.0).g * 0.65 + textureLod(uPuff, q.zxy / 210.0, 0.0).g * 0.35;
+  e = mix(e, 1.0 - e, clamp(h * 4.0, 0.0, 1.0));
+  return min(1.6 * clamp((d - e * 0.42) / (1.0 - e * 0.42), 0.0, 1.0), 1.0) * body;
+}
+void at(vec3 p, vec3 d, float t) {
+  gCover = max(uWx.x, uWx.y);
+  /* It does not rain out of a clear sky: over a shower the cloud closes. */
+  if (uRain.x > 0.0) gCover = mix(gCover, 1.0, smoothstep(0.02, 0.4, rainAlong(normalize(vec3(d.x, 0.0, d.z)), t).z));
+  gShut = smoothstep(0.78, 0.98, gCover);
+  /* Leaning and bulging with the height, or a heap is a block sawn straight up. */
+  gAmt = cloudOver(p.xz + mix(60.0, 170.0, smoothstep(0.1, 0.55, gCover)) * sin(p.yy / vec2(190.0, 230.0) + p.zx / 410.0) + uKey.zx * (p.y - CLOUD_LOW) * 0.12, gCover);
+}
+void main() {
+  float az = uMid + (vUV.x - 0.5) * 1.6057, el = vUV.y * 0.5585;
+  vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el));
+  /* The earth falls away under a far cloud: height at t is y + t dy + t t / 2R. */
+  const float R2 = 1.0 / (2.0 * 6371e3);
+  float y0 = CLOUD_LOW - 0.1 * CLOUD_TALL - uCam.y, y1 = CLOUD_LOW + CLOUD_TALL - uCam.y;
+  float t0 = 2.0 * y0 / (d.y + sqrt(d.y * d.y + 4.0 * R2 * y0)), t1 = 2.0 * y1 / (d.y + sqrt(d.y * d.y + 4.0 * R2 * y1));
+  t1 = min(t1, t0 + 16000.0);
+  /* Long steps through clear air and, once in a cloud, back one and on in
+     short ones. */
+  float big = (t1 - t0) / 96.0, small = max(big * 0.4, 28.0), t = t0 + small * hash12(gl_FragCoord.xy + 0.5), dt = big;
+  int out_ = 0;
+  float T = 1.0, S = 0.0, A = 0.0, D = 0.0;
+  /* Under a closed sheet the light comes from all of the sky above it. */
+  float shut0 = smoothstep(0.78, 0.98, max(uWx.x, uWx.y));
+  vec3 key = normalize(mix(vec3(uKey.x, max(uKey.y, 0.03), uKey.z), vec3(0.0, 1.0, 0.0), shut0 * 0.75));
+  const float K = 0.011;
+  for (int i = 0; i < 210 && t < t1; i++) {
+    vec3 p = vec3(uCam.x + d.x * t, uCam.y + d.y * t + t * t * R2, uCam.z + d.z * t);
+    at(p, d, t);
+    bool near = dt < big;
+    float c = puff(p, near ? 1.0 : 0.0);
+    if (!near && c > 0.0) { t -= big - small; dt = small; out_ = 0; continue; }
+    if (c > 0.003) {
+      out_ = 0;
+      float tau = 0.0, l = 45.0, s = 45.0;
+      for (int j = 0; j < 5; j++) { tau += puff(p + key * s, 0.0) * l * 1.5; l *= 1.9; s += l * 1.2; }
+      tau *= K;
+      /* Light turned aside once or many times: the second term is what goes
+         on through a thick cloud, and keeps its heart from black. */
+      float sun = (0.72 * exp(-tau) + 0.28 * exp(-tau * 0.22)) * (0.55 + 0.45 * (1.0 - exp(-c * 9.0)));
+      float h = clamp((p.y - CLOUD_LOW) / CLOUD_TALL, 0.0, 1.0);
+      float up = clamp(0.12 + h * 1.5, 0.0, 1.0) * mix(1.0, 0.75, c);
+      float a = 1.0 - exp(-c * K * 1.6 * dt);
+      S += T * a * sun; A += T * a * up; D += T * a * t;
+      T *= 1.0 - a;
+      if (T < 0.01) break;
+    } else if (near && ++out_ > 7) dt = big;
+    t += dt;
+  }
+  /* The last hundredth is taken for all: no thin film of sky through a cloud. */
+  float al = 1.0 - T, k = al > 0.985 ? 1.0 / al : 1.0;
+  o = vec4(S, A, D / 40000.0, al) * k;
+}`;
+
+/* ------------------------------------------------------------------------ */
 /* The sky, with the sun, the moon, the Milky Way and the clouds. */
 export const SKY_FS = COMMON + /* glsl */ `
 in vec2 vUV;
@@ -843,42 +1019,27 @@ uniform float uMoonPhase;  /* illuminated fraction */
 uniform float uSunE;
 uniform vec3 uMoonTr;      /* the atmosphere's transmittance toward the moon */
 
-/* Two cloud decks moving with the real wind. Their amount is the forecast's;
-   their shapes are invented. The noise is near normal, mean 0.483 and
-   standard deviation 0.082 (measured over 400 000 points), so the share of
-   the deck that is cloud is the forecast's when the edge is put at the
-   noise's 1 - cover quantile, its inverse taken as a logistic. Until
-   2026-12-22 the edge was a fixed ramp that left no cloud at all below half
-   cover, so a "partly cloudy" day showed a clear sky, and closed the sky by
-   seven tenths. */
-float clouds(vec3 d, float alt, float cover, float scale, out float dist, out float deep) {
-  deep = 0.5;
-  if (d.y <= 0.002) { dist = 30000.0; return cover; }
-  float t = (alt - uCam.y) / d.y;
-  dist = t;
-  /* A cloud is as tall as it is wide, a layer on a plane is not: seen low
-     over the ridge it was pressed into streaks. The pattern is read off a
-     deck that curves down toward the horizon instead; the distance, for the
-     haze, stays the true one. */
-  vec2 p = uCam.xz + d.xz * (alt - uCam.y) / (d.y + 0.11);
-  vec2 wind = vec2(sin(uWx2.y), -cos(uWx2.y)) * uWx2.z * uTime;
-  p = (p + wind) / scale;
-  float n = fbm(p) * 0.65 + fbm(p * 3.1 + 7.0) * 0.35;
-  float curl = (fbm(p * 11.0 + 3.0) - 0.483) * 0.16;     /* the edge's own curls */
-  float k = clamp(cover, 1e-3, 0.999);
-  float edge = 0.483 - 0.082 * log(k / (1.0 - k)) / 1.702;
-  float c = smoothstep(edge - 0.028, edge + 0.032, n + curl);
-  deep = smoothstep(edge, edge + 0.17, n);     /* from the cloud's edge to its heart */
-  /* Thinning upward is a top, in the light; thinning downward is a base, in
-     shade. Up in the picture is farther off on the deck. */
-  float up = n - fbm(p + d.xz / max(length(d.xz), 1e-3) * 0.16) * 0.65 - fbm((p + d.xz * 0.05) * 3.1 + 7.0) * 0.35;
-  deep = clamp(deep * 0.8 + 0.2 - up * 3.6 - curl * 5.0, 0.0, 1.0);
-  /* A closed deck has no edges, but it has folds. */
-  deep = mix(deep, smoothstep(0.34, 0.64, n), smoothstep(0.6, 0.95, cover));
-  /* A full deck is full: no gaps however the noise falls. */
-  c = mix(c, 1.0, smoothstep(0.85, 1.0, cover));
-  /* Toward the horizon a broken deck is seen edge-on and closes up. */
-  return mix(c, cover, smoothstep(0.08, 0.0, d.y));
+uniform sampler2D uCloudA; /* the low clouds (CLOUD_FS), the last two of them */
+uniform sampler2D uCloudB;
+uniform vec3 uCloud;       /* how far from A to B, the map's middle (rad), how much of them shows */
+vec4 lowClouds(vec3 d) {
+  vec2 uv = cloudUV(d, uCloud.y);
+  return mix(texture(uCloudA, uv), texture(uCloudB, uv), uCloud.x);
+}
+
+/* High cloud: ice, combed out by the wind up there. Thin fibres on a layer
+   that curves down toward the horizon. */
+float cirrus(vec3 d, float cover, out float dist) {
+  dist = (6500.0 - uCam.y) / max(d.y, 0.02);
+  if (d.y <= 0.002 || cover <= 0.01) return 0.0;
+  vec2 p = (uCam.xz + d.xz * 6500.0 / (d.y + 0.1) - cloudDrift() * 1.6) / 9000.0;
+  p = mat2(0.86, 0.5, -0.5, 0.86) * p;
+  vec2 bend = vec2(vnoiseS(p * 0.9 + 3.0), vnoiseS(p * 0.9 + 21.0)) - 0.5;
+  p += bend * 1.1;
+  float body = vnoiseS(p * vec2(0.7, 1.5) + 9.0) * 0.6 + vnoiseS(p * vec2(1.3, 3.4)) * 0.4;
+  float comb = vnoiseS(p * vec2(2.2, 15.0)) * 0.5 + vnoiseS(p * vec2(5.0, 37.0) + bend * 4.0) * 0.3 + vnoiseS(p * vec2(11.0, 80.0)) * 0.2;
+  float c = smoothstep(0.85 - 0.75 * cover, 1.25 - 0.75 * cover, body + (comb - 0.5) * 0.55);
+  return c * (0.45 + 0.75 * comb) * smoothstep(0.0, 0.1, d.y);
 }
 
 void main() {
@@ -971,65 +1132,63 @@ void main() {
     }
   }
 
-  /* Clouds. Lit from the sun's side, darker underneath when thick, and lit
-     orange from below at night by the city, which is what an overcast night
-     in Bergen actually looks like. */
-  float dist1, dist2, deep1, deep2;
-  float high = clouds(d, 6500.0, uWx.x * 0.8, 9000.0, dist2, deep2) * 0.6;
-  /* It does not rain out of a clear sky: toward a shower the deck closes and
-     is darker underneath, however little cloud the forecast has. */
-  float shower = 0.0;
-  vec3 rn = vec3(0.0);
-  if (uRain.x > 0.0) {
-    rn = rainAlong(d, 1e5);
-    /* Its edge is worn in the directions one sees, not on the deck: laid
-       flat, every bump near the horizon is drawn out into a smear, while a
-       shower's side is a wall of cloud. The noise pushes the edge about, so
-       it is as uneven where the rain ends at once as where it thins out.
-       Smooth noise: folded (abs) it gave spikes and veins like marble. It
-       drifts across at about the wind's speed five kilometres off. */
-    float fl = max(length(d.xz), 1e-3), el = d.y / fl;
-    float az = atan(d.x, -d.z) - uRain.y;
-    az -= 6.2831853 * floor(az / 6.2831853 + 0.5);   /* due south is in a wide view */
-    vec2 q = mat2(0.83, 0.56, -0.56, 0.83) * vec2(az * 6.0 - sin(uWx2.y - uRain.y) * uWx2.z * uTime * 1.2e-3, el * 9.0);
-    vec2 big = vec2(vnoiseS(q), vnoiseS(q.yx * 1.3 + 17.0)) - 0.5;
-    vec2 q2 = mat2(0.8, -0.6, 0.6, 0.8) * q * 2.6 + big * 1.2;
-    vec2 puff = vec2(vnoiseS(q2 + 7.0), vnoiseS(q2.yx + 31.0)) - 0.5;
-    vec2 q3 = mat2(0.28, 0.96, -0.96, 0.28) * q * 6.3 + big * 2.0 + puff * 1.2;
-    float fine = 0.5 * vnoiseS(q3) + 0.3 * vnoiseS(mat2(0.6, 0.8, -0.8, 0.6) * q3 * 2.2 + 9.0) + 0.2 * vnoiseS(mat2(-0.6, 0.8, -0.8, -0.6) * q3 * 4.9 + 4.0) - 0.5;
-    vec2 off = (big * 0.6 + puff * 0.5 + fine * 0.3) * (0.4 * el + 0.05);
-    vec3 e = d + vec3(-d.z, 0.0, d.x) / fl * off.x + vec3(0.0, off.y * 0.8, 0.0);
-    float mm = rainAlong(normalize(e), 1e5).z;
-    shower = smoothstep(0.05, 0.75, mm + (big.x * 0.6 + fine * 1.1) * smoothstep(0.0, 0.3, mm) * smoothstep(1.1, 0.35, mm));
+  /* Clouds. */
+  vec3 rn = uRain.x > 0.0 ? rainAlong(d, 1e5) : vec3(0.0);
+  float cover = max(uWx.x, uWx.y);
+  if (uCloud.z > 0.0) {
+    vec3 zen = skyLUT(vec3(0.0, 1.0, 0.0));
+    vec3 amb = zen * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
+    /* Inside a cloud the sky's blue has been mixed with everything else. */
+    amb = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, 0.42);
+    float shut = smoothstep(0.7, 0.98, uWx.x), distH;
+    if (shut < 1.0) {
+      float hi = cirrus(d, uWx.x * 0.8, distH) * (1.0 - shut) * exp(-distH / 90000.0) * uCloud.z;
+      col = mix(col, uSunCol * (0.11 + 0.9 * pow(max(sd, 0.0), 14.0)) + uMoonCol * 0.12 + amb * 0.36, hi * 0.8);
+    }
+    vec4 k = lowClouds(d);
+    /* The map is coarser than the screen: what is finer, the torn threads of a
+       cloud's edge, is put on here, on the cloud itself, so it moves with it. */
+    if (k.a > 0.004 && k.a < 0.996) {
+      vec2 q = (d.xz * (k.b / k.a * 40000.0) - cloudDrift()) / 95.0 + d.y * (k.b / k.a * 40000.0) * vec2(0.011, -0.013);
+      float n = vnoiseS(q) * 0.5 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.3 + 7.0) * 0.3 + vnoiseS(mat2(0.28, 0.96, -0.96, 0.28) * q * 5.1) * 0.2;
+      float to = clamp(k.a + (n - 0.55) * 3.4 * k.a * (1.0 - k.a), 0.0, 1.0);
+      k *= to / k.a;
+    }
+    float closed = max(smoothstep(0.8, 0.98, cover), smoothstep(0.05, 0.75, rn.z));
+    float a = max(k.a, closed) * uCloud.z;      /* a closed sheet has no holes */
+    if (a > 0.002) {
+      bool any = k.a > 0.01;
+      float sun = any ? k.r / k.a : 0.8, up = any ? k.g / k.a : 0.2, dist = any ? k.b / k.a * 40000.0 : 1000.0 / max(d.y, 0.02);
+      /* A cloud throws light on, toward where it was going most of all: the
+         rim round the sun is on fire, the side away from it plain white. */
+      float mu = max(sd, 0.0), ph = 0.13 + 0.34 * pow(mu, 6.0) + 0.8 * pow(mu, 40.0);
+      /* A low sun gilds them: the eye sees that against their blue shade. */
+      float gold = smoothstep(0.24, 0.03, uSunDir.y) * smoothstep(-0.06, 0.0, uSunDir.y);
+      ph += 0.2 * gold;
+      vec3 c = (uSunCol * ph + uMoonCol * (0.1 + 0.6 * pow(max(md, 0.0), 8.0))) * sun + amb * mix(0.17, 0.42, up);
+      /* Just after sunset the sun still finds them up there. */
+      float after = smoothstep(0.03, -0.02, uSunDir.y) * smoothstep(-0.16, -0.05, uSunDir.y);
+      c += skyLUT(normalize(vec3(uSunDir.x, 0.03, uSunDir.z))) * vec3(1.25, 0.82, 0.78) * after * sun * (0.75 + 0.5 * mu);
+      /* A closed deck is lit through itself: bright where it is thin, dark
+         where it hangs. */
+      vec3 deck = deckDay() * mix(0.4, 1.7, smoothstep(0.03, 0.72, sun)) * mix(1.0, 0.8, smoothstep(0.1, 2.0, rn.z)) * mix(vec3(1.0), rainHue(), step(0.001, uRain.x));
+      c = mix(c, deck, closed * (1.0 - uNight * 0.9));
+      /* And at night from under, by the town: most over the middle of it,
+         less where the cloud hangs farther off. A sheet is bright in the same
+         places as by day: the other way round the two cancelled out at dusk. */
+      vec2 off = uCam.xz + d.xz * dist - TOWN;
+      float near = 1.0 / (1.0 + dot(off, off) / 1.6e7);
+      c += (mix(vec3(0.5, 0.56, 0.8), vec3(0.92, 0.8, 0.78), near) * (1.6 + 9.0 * near) * 1.0e-6 * uNight + uFlash) * (0.3 + 0.9 * (1.0 - up)) * mix(mix(1.5, 0.75, sun), mix(0.55, 3.6, smoothstep(0.05, 0.62, sun)), closed);
+      /* The air in front of it. */
+      vec3 low = skyLUT(normalize(vec3(d.x, max(d.y, 0.04), d.z)));
+      c = mix(mix(low, c, 1.0 - closed), c, exp(-dist / mix(52000.0, 26000.0, closed)));
+      col = mix(col, c, a);
+    }
   }
-  float cover = mix(max(uWx.x, uWx.y), 1.0, shower);
-  float low = clouds(d, 1400.0, cover, 2300.0, dist1, deep1);
-  vec3 amb = skyLUT(vec3(0.0, 1.0, 0.0)) * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
-  float silver = pow(max(0.0, sd), 12.0) * 2.0;
-  vec3 lit = uSunCol * (0.12 + silver) + uMoonCol * 0.12 + amb * 0.5;
-  vec3 glow = vec3(0.85, 0.76, 0.68) * 2.2e-6 * uNight;
-  float thick = smoothstep(0.4, 1.0, cover);
-  vec3 deck = deckLight() * (0.75 + 0.5 * max(d.y, 0.0)) * mix(vec3(1.0), 0.85 * rainHue(), shower);
-  vec3 cLow = mix(lit * 0.6 + glow, deck, thick);
-  /* Behind a sky the forecast calls full there is more cloud, not the sunset:
-     a December noon under a deck came out pink where the deck was thin, and
-     the whole picture brown with it (2026-12-22). */
-  float shut = smoothstep(0.7, 0.98, uWx.x);
-  high = mix(high, 1.0, 0.92 * shut);
-  vec3 cHigh = mix(lit * 1.1 + glow * 0.3, deck * 1.18, shut);
-  /* A thick deck reaches the horizon: there is no strip of clear sky
-     under it, only the same grey. */
-  /* Thin at its edge a cloud lets the sun through and is white; its heart is
-     in its own shade. One tone all over, it was a smear (2026-12-22). */
-  float day = 1.0 - uNight;
-  cLow *= mix(1.0, mix(1.22, 0.42, deep1), (1.0 - thick) * day);
-  cLow *= mix(1.0, mix(1.16, 0.74, deep1), thick * smoothstep(0.015, 0.14, d.y) * (1.0 - 0.45 * uNight));
-  cHigh *= mix(1.0, mix(1.12, 0.88, deep2), (1.0 - shut) * day);
-  float fade1 = mix(exp(-dist1 / 45000.0), 1.0, thick * 0.9), fade2 = mix(exp(-dist2 / 90000.0), 1.0, 0.95 * shut);
-  col = mix(col, cHigh, high * fade2);
-  col = mix(col, cLow, low * fade1);
 
-  if (uRain.x > 0.0) col = rained(col, d, rn, skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay());
+  /* Less than half of it: one looks up at the very cloud it falls from, and its folds
+     are the picture; as much as over the land left the sky a blank wall. */
+  if (uRain.x > 0.0) col = rained(col, d, vec3(rn.x * mix(0.42, 0.22, smoothstep(0.0, 0.5, uNight)), rn.yz), skyLUT(normalize(vec3(d.x, 0.03, d.z))), deckDay());
 
   /* Fog: the layer's own band along the horizon, uneven like its top, with
      the sky clear above it unless the forecast has cloud too. */
@@ -1229,7 +1388,7 @@ vec3 shade(vec3 alb, vec3 n, float ao, float sh) {
     diff = mix(diff, vec3(dot(diff, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.9, 0.95, 1.0), g * 0.9);
     direct *= 1.0 - 0.6 * g;
   }
-  return alb / PI * (direct * (1.0 - 0.88 * cover) + diff);
+  return alb / PI * (direct * (gSun < 0.0 ? 1.0 - 0.88 * cover : gSun) + diff);
 }
 
 /* rn: rainAlong to p, read when it rains (rainTo). */
@@ -1250,15 +1409,25 @@ vec3 fogged(vec3 col, vec3 p, vec3 rn) {
   inscat = mix(inscat, vec3(dot(inscat, vec3(0.2126, 0.7152, 0.0722))), 0.75 * clamp(uWx.z, 0.0, 1.0));
   /* Low cloud: if the forecast has it, the upper slopes vanish into it. */
   float base = 520.0 - 260.0 * uWx.y;
-  float inCloud = smoothstep(base, base + 180.0, p.y) * uWx.y;
+  float inCloud = 0.0;
+  if (uWx.y > 0.0 || uRain.x > 0.0) {
+    /* Its foot is torn, and in the rain scraps of it hang down the slopes
+       and drift along them. */
+    vec2 q = (p.xz - cloudDrift()) / 520.0 + vec2(p.y, -p.y) / 700.0;
+    float torn = vnoiseS(q) * 0.62 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.9 + 3.1) * 0.38;
+    inCloud = smoothstep(base, base + 200.0, p.y + (torn - 0.5) * 420.0) * uWx.y;
+    float wet = smoothstep(0.1, 1.5, rn.y) * smoothstep(1500.0, 3000.0, dist);
+    float scrap = smoothstep(0.5, 0.78, torn) * smoothstep(50.0, 140.0, p.y) * wet;
+    inCloud = max(inCloud, 0.8 * scrap);
+  }
   /* As bright as the deck looks in the same direction, so a summit in the
      cloud goes into the sky behind it instead of standing out pale. */
-  vec3 cloudCol = deckLight() * (0.75 + 0.5 * max(d.y, 0.0));
+  vec3 cloudCol = deckLight() * mix(0.68, 0.6, uNight) * rainHue();
   /* At night the city lights its own air: a warm dome low over the town,
      thicker when the air is wet. */
   inscat += vec3(1.0, 0.8, 0.62) * 3.5e-7 * uNight * (0.6 + uWx2.w + 9.0 * uWx.z) * exp(-max(p.y, 0.0) / 400.0);
   col = col * tr + inscat * (1.0 - tr);
-  col = mix(col, cloudCol, inCloud * 0.92);
+  col = mix(col, cloudCol, inCloud * 0.88);
   if (uRain.x > 0.0) col = rained(col, d, rn, hor, deck);
   /* Fog proper: the layer in the valleys (fogWalk). */
   if (uWx.z > 0.0) {
@@ -1429,6 +1598,7 @@ void main() {
              * smoothstep(0.55, 0.25, slope) * (1.0 - 0.6 * wood);
   alb = mix(alb, vec3(0.78, 0.8, 0.84), snow);
 
+  cloudSun(vPos);
   vec3 col = shade(alb, n, ao, sh);
 
   /* City lights: the buildings OpenStreetMap knows about, broken into points
@@ -1649,6 +1819,13 @@ void main() {
   vec3 up = mix(skyLUT(normalize(vec3(V.x, max(-V.y, 0.0) + 0.35, V.z))), deckLight() * 0.85, cover * 0.85);
   refl = mix(refl, up, 0.4 * rise);
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+  /* A lamp over ruffled water is a column of light, however hard it blows:
+     spread as thin as the blur spreads it, it was lost and a wet night's
+     fjord was a black hole. What stands out from the sky is given back, but
+     not near by, where the whole town is one smear and lay there as a stain. */
+  /* In the lamps' own amber: less the sky's blue, colour by colour, they
+     came out red. Only what is warm: an aurora turned yellow. */
+  refl += max(dot(refl, LUMA) - max(dot(up, LUMA), mix(0.45, 0.8, uNight) * dot(hor, LUMA)), 0.0) * vec3(1.75, 0.86, 0.32) * (1.0 - uStorm) * smoothstep(0.5, 0.85, refl.r / max(refl.g, 1e-9)) * smoothstep(0.0, 0.4, uNight) * (2.6 - 1.6 * uNight) * mix(13.0 + 14.0 * rise, 0.0, calm) * mix(0.06, 1.0, smoothstep(0.12, 0.03, -V.y));
   vec3 skyAmb = skyLUT(vec3(0.0, 1.0, 0.0));
   vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * cover) * 6.0;
   /* Under a deck the light that comes back up is as grey as what went down. */
@@ -1941,27 +2118,49 @@ vec3 crisp(vec2 uv) {
   return c * clamp((s2 / (1.0 - s2)) / max(l2 / (1.0 - l2), 1e-6), 0.5, 1.8);
 }
 
-/* Drops on the lens: a grid of cells, each with one drop that slides down
-   in fits and starts and leaves a short trail. Returns the refraction offset
-   and how much of the pixel is under water. */
-vec3 drops(vec2 uv, float t, float scale) {
-  vec2 aspect = vec2(uView.x / uView.y, 1.0);
-  vec2 p = uv * aspect * scale;
-  p.y += t * 0.15;
-  vec2 id = floor(p);
-  vec2 f = fract(p) - 0.5;
-  vec3 h = hash32(id);
-  if (h.z > 0.55) return vec3(0.0);
-  float ph = fract(t * (0.05 + h.y * 0.08) + h.x);
-  float y = -0.45 + 0.9 * smoothstep(0.0, 1.0, ph) + sin(ph * 30.0 + h.x * 6.0) * 0.02;
-  vec2 c = vec2((h.x - 0.5) * 0.6 + sin(y * 9.0 + h.y * 6.0) * 0.05, y);
-  vec2 d = f - c;
-  d.y *= 1.0 + 0.6 * smoothstep(0.0, 0.3, ph);
-  float r = 0.12 + 0.08 * h.y;
-  float drop = smoothstep(r, r * 0.6, length(d));
-  float trail = smoothstep(0.035, 0.0, abs(f.x - c.x)) * smoothstep(c.y, c.y + 0.4, f.y) * smoothstep(0.5, c.y + 0.1, f.y) * 0.25;
-  vec2 off = d / r * drop * 0.6;
-  return vec3(off, max(drop, trail));
+/* Drops on the lens: each a little ball of water that shows the scene
+   upside down. Out of focus, as the eye is on the
+   town. Most sit still, grow and dry up; a few run. Only in a real downpour: in less they were smudges. Returns where the pixel should look instead (as an offset)
+   and how much of it is under water; e is how near a drop's rim it is. */
+vec3 bead(vec2 f, float r, inout float e) {
+  float l = length(f) / r;
+  if (l >= 1.0) return vec3(0.0);
+  e = max(e, l * l);
+  return vec3(-f / r * (0.5 + 0.5 * l), smoothstep(1.0, 0.45, l));
+}
+vec3 still(vec2 p, float t, float amount, inout float e) {
+  vec2 id = floor(p), f = fract(p) - 0.5;
+  vec3 h = hash32(id + 0.5);
+  if (h.z > amount) return vec3(0.0);
+  float life = fract(t * 0.045 * (0.6 + h.x) + h.y);
+  float r = (0.07 + 0.2 * h.x * h.x) * smoothstep(0.0, 0.06, life) * smoothstep(1.0, 0.75, life);
+  vec2 c = (h.xy - 0.5) * 0.5;
+  f -= c;
+  f *= vec2(1.0 + 0.25 * f.y, 1.0 + 0.12 * h.y);
+  return r > 0.01 ? bead(f, r, e) : vec3(0.0);
+}
+vec3 running(vec2 p, float t, float amount, inout float e) {
+  vec2 cell = vec2(1.0, 0.22);
+  vec2 q = p * cell;
+  float col = floor(q.x), hc = hash12(vec2(col, 7.3));
+  q.y += t * 0.045 * (0.7 + 0.6 * hc) + hc * 5.0;
+  vec2 id = floor(q), f = (fract(q) - 0.5) / cell;
+  vec3 h = hash32(id + 3.7);
+  if (h.z > amount) return vec3(0.0);
+  float ph = fract(t * (0.03 + 0.03 * h.y) + h.x);
+  /* It waits, then goes, then waits. */
+  float y = (0.42 - 0.84 * (ph + 0.055 * sin(ph * 25.0 + h.y * 6.0))) / cell.y;
+  float sway = (h.x - 0.5) * 0.5 + 0.09 * sin(f.y * 1.7 + h.y * 9.0);
+  vec2 d = f - vec2(sway, y);
+  vec3 o = bead(d * vec2(1.0, d.y > 0.0 ? 0.62 : 0.95), 0.15 + 0.05 * h.y, e);
+  /* What it leaves behind breaks up into beads. */
+  float up = d.y;
+  if (o.z == 0.0 && up > 0.0 && up < 2.6) {
+    float k = floor(f.y * 5.0);
+    vec2 g = vec2(d.x + 0.05 * (hash12(vec2(k, h.x * 99.0)) - 0.5), (fract(f.y * 5.0) - 0.5) / 5.0);
+    o = bead(g, 0.065 * (1.0 - up / 2.6) * (0.5 + 0.5 * hash12(vec2(k, 3.0))), e);
+  }
+  return o;
 }
 
 /* Falling precipitation, three layers at different depths, tilted by the
@@ -1986,7 +2185,7 @@ float precip(vec2 uv, float t, float snow) {
       float size = (0.04 + 0.06 * hash12(id + 5.0)) / z;
       sum += smoothstep(size, size * 0.2, length(vec2(x, y))) * step(0.35, h) * 1.4 / z;
     } else {
-      sum += smoothstep(0.035 / z, 0.0, abs(x)) * smoothstep(0.5, 0.0, abs(f.y)) * step(0.86, h) / z;
+      sum += smoothstep(0.028 / sqrt(z), 0.0, abs(x)) * smoothstep(0.5, 0.05, abs(f.y)) * step(0.6, h) / z;
     }
   }
   return sum;
@@ -1999,23 +2198,33 @@ void main() {
   float wet = rain * uLens * (1.0 - snowy);
   vec2 off = vec2(0.0);
   float under = 0.0;
-  if (wet > 0.01) {
-    vec3 a = drops(uv, uTime, 3.0);
-    vec3 b = drops(uv + 0.37, uTime * 1.13, 5.5);
-    off = (a.xy + b.xy * 0.7) * 0.02;
-    under = max(a.z, b.z) * wet;
+  float edge = 0.0, pour = wet * smoothstep(1.2, 4.0, uWx.w);
+  if (pour > 0.01) {
+    vec2 p = uv * vec2(uView.x / uView.y, 1.0);
+    vec3 a = running(p * 7.0, uTime, 0.03 + 0.1 * pour, edge);
+    if (a.z == 0.0) a = still(p * 11.0 + 4.1, uTime, 0.06 * pour, edge);
+    if (a.z == 0.0) a = still(p * 27.0, uTime * 1.3, 0.1 * pour, edge);
+    off = a.xy * vec2(uView.y / uView.x, 1.0) * 0.16;
+    under = a.z;
   }
-  vec3 c = crisp(uv - off * wet);
-  /* Off the drops, the glass is a little misted: blur toward the bloom. */
-  vec3 bl = texture(uBloom, uv - off * wet).rgb;
-  c += bl * mix(0.45, 0.62, uNight);
-  c = mix(c, c * 0.85 + bl * 0.5 + 0.004, wet * 0.15 * (1.0 - under));
+  vec3 c = crisp(uv);
+  vec3 bl = texture(uBloom, uv).rgb;
+  /* Wet air and wet glass: lamps wear a wider halo. */
+  c += bl * mix(0.45, 0.62 + 0.5 * wet, uNight);
+  if (under > 0.0) {
+    vec2 w = clamp(uv + off, 0.002, 0.998);
+    vec3 in_ = texture(uScene, w).rgb + texture(uBloom, w).rgb * 0.7;
+    in_ = mix(in_, c, 0.35) * (1.1 - 0.16 * edge);
+    /* Only what is brighter than behind it: a drop full of dark hill was a
+       smudge on the sky. */
+    c = mix(c, max(in_, c * 0.96), under * 0.85 * smoothstep(0.0, 0.3, pour));
+  }
 
   /* Thinner against the sky, where a bright streak shows most. */
   float pr = uWx.w <= 0.0 || uLens <= 0.0 ? 0.0 : precip(uv, uTime, snowy) * clamp(uWx.w / 3.0, 0.0, 1.0) * uLens
            * mix(1.0, 0.45, smoothstep(0.45, 0.95, uv.y) * (1.0 - snowy));
   vec3 ambient = texture(uBloom, vec2(0.5, 0.6)).rgb + c * 0.3 + 0.03;
-  c += ambient * pr * (snowy > 0.5 ? 0.9 : 0.22);
+  c += (snowy > 0.5 ? ambient * 1.5 : mix(ambient * 0.5, bl * 2.4 + ambient * 0.3, uNight)) * pr;
 
   c *= uWB;
   /* Channel by channel a bright amber lamp burns out to white. At night most
@@ -2025,14 +2234,16 @@ void main() {
   c = mix(aces(c), c / max(top, 1e-6) * aces(vec3(top)), 0.6 * uNight);
   c = pow(c, vec3(1.0 / 2.2));
   /* In the dark the eye sees blue before red (Purkinje): what no lamp
-     reaches goes toward navy, and the lamps keep their colour. The sky came
+     reaches goes toward navy, and the lamps keep their colour, on the water
+     too, where half of it turned them pink. The sky came
      out brown (2026-12-22). */
   float yl = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(c, yl * vec3(0.55, 0.93, 1.95) * 1.12, uNight * 0.8 * (1.0 - smoothstep(0.1, 0.42, yl)));
+  c = mix(c, yl * vec3(0.55, 0.93, 1.95) * 1.12, uNight * 0.8 * (1.0 - smoothstep(0.1, 0.42, yl)) * (1.0 - smoothstep(0.3, 0.65, (c.r - c.b) / max(c.r, 1e-3))));
   /* A grey day is grey all the way down: mountains, city and water came out
      one murk. Under a thick deck by day the midtones are pulled apart a
      little, as a printer grades an overcast photograph; night is left alone. */
   float grade = 0.8 * smoothstep(0.45, 0.9, max(uWx.x, uWx.y)) * (1.0 - uNight);
+  grade = min(1.0, grade * (1.0 + 0.5 * clamp(uWx.w, 0.0, 1.0)));
   c = mix(c, c * c * (3.0 - 2.0 * c), max(grade, 0.55 * uHigh));
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.26 * uHigh), 0.0);
   /* A low sun leaves the sky between its yellow horizon and the blue above
@@ -2293,6 +2504,7 @@ void main() {
   alb = mix(alb, vec3(0.24, 0.235, 0.22), far * 0.6);
   sh = mix(sh, 1.0, far * 0.4);
   ao = mix(ao, 1.0, far);
+  cloudSun(vPos);
   vec3 col = shade(alb, normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.5)), ao, sh);
   /* Under a deck every wall saw the same sky, so a block's faces came out
      one flat tone and the city read as white boxes. Even through cloud the
@@ -2385,6 +2597,7 @@ void main() {
   float sh = texture(uShadow, gridUV(vMid.xz)).r * bShade(vec3(vPos.x, max(vPos.y, vMid.y - vTree.w * 0.2), vPos.z) + back * 1.5, n);
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) sh *= rainShade(rn.y);
+  cloudSun(vMid);
   o = vec4(fogged(shade(alb, n, ao, sh * (0.5 + 0.5 * ao)), vPos, rn), 1.0);
 }`;
 

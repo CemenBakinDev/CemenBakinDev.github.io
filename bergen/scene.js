@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=48";
-import * as W from "./weather.js?v=48";
-import * as C from "./calendar.js?v=48";
-import * as FB from "./floibanen.js?v=48";
-import * as O from "./ocean.js?v=48";
-import * as RN from "./rain.js?v=48";
-import { Renderer, FW_MAX } from "./renderer.js?v=48";
+import * as A from "./astro.js?v=49";
+import * as W from "./weather.js?v=49";
+import * as C from "./calendar.js?v=49";
+import * as FB from "./floibanen.js?v=49";
+import * as O from "./ocean.js?v=49";
+import * as RN from "./rain.js?v=49";
+import { Renderer, FW_MAX } from "./renderer.js?v=49";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -1043,15 +1043,15 @@ export async function start(canvas, opts = {}) {
       rain.shown = rain.cur.slice();
       rain.ver++;
     }
-    /* How much a kilometre of it hides, at 1 mm/h: about a third of what
+    /* How much a kilometre of it hides, at 1 mm/h: about a fifth of what
        Atlas (1953) measured, so a wet evening still has a town in it. Snow
        hides several times as much for the same water. */
     rain.u[0] = most;
     rain.u[1] = cam0.heading * D2R;
-    rain.u[2] = c.temperature < 0.8 ? 0.35 : 0.13;
+    rain.u[2] = c.temperature < 0.8 ? 0.22 : 0.075;
     /* A bow needs the sun out, and lower than 42 degrees. */
     const cover = Math.max(c.cloud, c.cloudLow);
-    rain.u[3] = c.temperature < 0.8 ? 0 : (0.017 + 0.013 * smooth(4, 16, sun)) * smooth(0.9, 0.5, cover) * smooth(0.5, 4, sun) * smooth(42, 38, sun);
+    rain.u[3] = c.temperature < 0.8 ? 0 : (0.027 + 0.02 * smooth(4, 16, sun)) * smooth(0.9, 0.5, cover) * smooth(0.5, 4, sun) * smooth(42, 38, sun);
     return rain;
   }
 
@@ -1070,6 +1070,8 @@ export async function start(canvas, opts = {}) {
     const moonE = 2.5e-6 * Math.pow(10, -0.4 * (0.026 * phaseAngle + 4e-9 * Math.pow(phaseAngle, 4)));
     const sunDir = toWorld(s.apparent, s.az);
     const moonDir = toWorld(m.apparent, m.az);
+    /* A dark, wet day: people have the lights on. */
+    const wetDay = smooth(0.1, 2, wet.cur[0]) * smooth(-3, 4, s.apparent);
     const keyMoon = s.apparent < -3 && m.apparent > 0;
     const night = smooth(-2, -12, s.apparent);
     const occ = calendar(ms);
@@ -1136,7 +1138,8 @@ export async function start(canvas, opts = {}) {
     const high = smooth(10, 32, s.apparent);
     /* Under a deck by day there is no bright sky to spare: it takes a little more. */
     const dull = smooth(0.6, 0.95, c.cloud) * smooth(-3, 4, s.apparent);
-    const key = Math.log10(0.15 - 0.13 * smooth(1, -12, s.apparent) + 0.09 * high + 0.05 * dull * (1 - high));
+    /* And rain takes it back: a wet day is a dark one. */
+    const key = Math.log10(0.15 - 0.065 * wetDay - 0.13 * smooth(1, -12, s.apparent) + 0.09 * high + 0.05 * dull * (1 - high));
     const fence = 0.8 - 0.45 * night;
     const since = state.exT == null || reduced || slow ? 9 : Math.max(0, tSec - state.exT);
     const rate = Math.min(1, since * 1.5);
@@ -1152,7 +1155,7 @@ export async function start(canvas, opts = {}) {
       moonTr: moonT,
       moonE,
       keyDir: keyMoon ? moonDir : sunDir, keyMoon,
-      cam: eye, vp, invVP: invert4(vp), proj, view,
+      cam: eye, mid: (cam0.heading - 2) * D2R, vp, invVP: invert4(vp), proj, view,
       starMat: t3(starW), starW, gal: t3(gal), starsOn: true, planets: sky.buf, planetList: sky.list,
       wx: [c.cloud, c.cloudLow, fog, wet.cur[0]],
       rain: wet,
@@ -1169,10 +1172,10 @@ export async function start(canvas, opts = {}) {
       exPrior: prior, exKey: key, exFence: fence, exRate: rate, cut,
       debug: opts.debug || 0,
       pxAngle: fovY / h,
-      lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
+      lit: litShare(ms) * Math.max(smooth(-1, -8, s.apparent), wetDay) + 0.08,
       /* In the blue hour the lamps lead: the sky is still bright enough to
          drown them at the strength they have at midnight. */
-      winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)) * (1 + 2.4 * smooth(-1, -5, s.apparent) * (1 - smooth(-10, -16, s.apparent))),
+      winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)) * (1 + 2.4 * smooth(-1, -5, s.apparent) * (1 - smooth(-10, -16, s.apparent))) * (1 + 60 * wetDay),
       time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
       aurora: aurora(s.apparent, c.cloud), northRad: north * D2R,
       /* The street lights' sensors see less light under cloud. */
@@ -1356,6 +1359,11 @@ export async function start(canvas, opts = {}) {
       /* A cut to another day takes its sea, fog and rain with it, or a calm
          night after a gale waits half a minute for its mirror. */
       if (jump) { sea.key = sea.next = sea.job = sea.target = sea.cur = null; fogEase.v = null; rain.cur = null; }
+      /* Rain and cloud cost more than a clear night, and the sea and the sky
+         are all made anew: where that is near the limit, a little less
+         resolution while one picture dissolves into the next, not a stutter
+         and then less. */
+      if (jump && !opts.scale && R.gpuMs() > 9) state.scale = Math.max(0.45, state.scale * 0.82);
       lastState = 0;
       if (reduced || slow) api.redraw();
     },

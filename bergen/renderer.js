@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=48";
-import { ATTRS } from "./gl.js?v=48";
-import * as O from "./ocean.js?v=48";
-import * as RN from "./rain.js?v=48";
+import * as S from "./shaders.js?v=49";
+import { ATTRS } from "./gl.js?v=49";
+import * as O from "./ocean.js?v=49";
+import * as RN from "./rain.js?v=49";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -73,6 +73,8 @@ export class Renderer {
       oceanSurf: this.program(S.FULL_VS, S.SURFACE_FS),
       oceanCtl: this.program(S.FULL_VS, S.FOAM_CTL_FS),
       streak: this.program(S.FULL_VS, S.STREAK_FS),
+      puff: this.program(S.FULL_VS, S.PUFF_FS),
+      cloud: this.program(S.FULL_VS, S.CLOUD_FS),
       sky: this.program(S.FAR_VS, S.SKY_FS),
       stars: this.program(S.STAR_VS, S.STAR_FS),
       curtain: this.program(S.CURTAIN_VS, S.CURTAIN_FS),
@@ -280,6 +282,13 @@ export class Renderer {
     this.rainMap = this.target(512, 96, false);
     this.lastRain = null;
     this.rainJob = null;
+    /* The clouds (CLOUD_FS): two maps shown and one being drawn. */
+    this.puff = this.puffs(64);
+    this.clouds = [0, 1, 2].map(() => this.target(1280, 448, false));
+    this.cloudJob = null;
+    this.cloudKey = null;
+    this.cloudFade = 1;
+    this.cloudShow = 0;
     this.lum = this.target(64, 32, false);
     gl.bindTexture(gl.TEXTURE_2D, this.lum.t);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -869,6 +878,8 @@ export class Renderer {
       }
     } else this.lastRain = this.rainJob = null;
 
+    this.drawClouds(f);
+
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -1230,6 +1241,9 @@ export class Renderer {
     gl.uniform1f(sky.u.uNorthRad, f.northRad || 0);
     if (this.tAurora) this.bind(sky, "uAurora", this.tAurora, 7);
     gl.uniform3fv(sky.u.uMoonTr, f.moonTr);
+    this.bind(sky, "uCloudA", this.clouds[0].t, 14);
+    this.bind(sky, "uCloudB", this.clouds[1].t, 15);
+    gl.uniform3f(sky.u.uCloud, this.cloudFade, f.mid, this.cloudShow);
     gl.depthMask(false);
     gl.bindVertexArray(this.vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1408,6 +1422,78 @@ export class Renderer {
     gl.bindVertexArray(this.vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /* The cube of noise the clouds are made of (PUFF_FS). */
+  puffs(n) {
+    const gl = this.gl, p = this.progs.puff, t = gl.createTexture(), fb = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_3D, t);
+    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RG8, n, n, n);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.REPEAT);
+    gl.useProgram(p.p);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.viewport(0, 0, n, n);
+    gl.bindVertexArray(this.vaoEmpty);
+    for (let z = 0; z < n; z++) {
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, z);
+      gl.uniform1f(p.u.uZ, (z + 0.5) / n);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    return t;
+  }
+
+  /* The clouds, a strip a frame, for as long as there are any. clouds[0]
+     fades into clouds[1] while clouds[2] is drawn, and when it is done they
+     move up one. Everything a map is made from is held still while it is
+     drawn, or its strips would not fit. The first map after a clear sky or a
+     leap in time is wanted at once, and comes in a few larger pieces. */
+  drawClouds(f) {
+    const gl = this.gl, C = this.clouds, STRIPS = 40;
+    const cover = Math.max(f.wx[0], f.wx[1]), wet = f.rain && f.rain.u[0] > 0;
+    if (f.storm || (cover < 0.02 && !wet)) { this.cloudOn = false; this.cloudJob = null; this.cloudShow = 0; return; }
+    const was = this.cloudKey, now = [cover, wet ? f.rain.u[0] : 0, ...f.keyDir];
+    /* Another sky altogether, not the same one a little later. */
+    const leap = f.force || !this.cloudOn || Math.abs(now[0] - was[0]) > 0.2 || Math.abs(now[1] - was[1]) > 1.5 || Math.hypot(now[2] - was[2], now[3] - was[3], now[4] - was[4]) > 0.12;
+    if (f.force || (leap && !(this.cloudJob && this.cloudJob.haste))) this.cloudJob = null;
+    if (!this.cloudJob) {
+      this.cloudJob = { row: 0, haste: leap, f: { ...f, wx: f.wx.slice(), wx2: f.wx2.slice(), keyDir: f.keyDir.slice(), cam: f.cam.slice() }, rain: wet ? f.rain.u.slice() : DRY, key: now };
+    }
+    const j = this.cloudJob, n = f.force ? STRIPS : j.haste ? 2 : 1, p = this.progs.cloud, { w, h } = C[2];
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(p.p);
+    this.common(p, { ...j.f, rain: { u: j.rain } });
+    gl.uniform1f(p.u.uMid, f.mid);
+    gl.uniform3fv(p.u.uKey, j.f.keyDir);
+    gl.activeTexture(gl.TEXTURE0 + 5);
+    gl.bindTexture(gl.TEXTURE_3D, this.puff);
+    gl.uniform1i(p.u.uPuff, 5);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, C[2].fb);
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST);
+    const y0 = Math.floor(j.row * h / STRIPS), y1 = Math.floor(Math.min(STRIPS, j.row + n) * h / STRIPS);
+    gl.scissor(0, y0, w, y1 - y0);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+    j.row += n;
+    if (j.row >= STRIPS) {
+      this.clouds = [C[1], C[2], C[0]];
+      /* The first of all has nothing to fade from, and comes up by itself. */
+      this.cloudAlone = !this.cloudOn || f.force;
+      this.cloudOn = true;
+      this.cloudKey = j.key;
+      this.cloudJob = null;
+    }
+    this.cloudFade = this.cloudAlone ? 1 : this.cloudJob ? j.row / STRIPS : 0;
+    if (this.cloudOn) this.cloudShow = f.force ? 1 : Math.min(1, this.cloudShow + 0.06);
   }
 
   /* Rows j.row .. j.row + n of the rain table's four strips. */
