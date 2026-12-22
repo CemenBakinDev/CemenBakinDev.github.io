@@ -1759,6 +1759,7 @@ uniform sampler2D uReflB;   /* and 1, 3, 5, 7 */
 uniform vec2 uLvA[5];       /* each copy's first row and rows */
 uniform vec2 uLvB[4];
 uniform vec2 uReflH;        /* the two textures' heights */
+uniform vec2 uJit;          /* how far this frame was moved, in pixels */
 uniform vec2 uView;     /* framebuffer size */
 uniform float uSunE;
 uniform sampler2D uShadow;  /* the key light's shadows, the land's own */
@@ -1813,7 +1814,7 @@ vec3 mirrorAt(vec2 s, float sd, vec3 V) {
   vec2 hv = normalize(V.xz), hs = vec2(-hv.y, hv.x);
   float tv = dot(s, hv), ts = -dot(s, hs);
   float grz = max(-V.y, 0.02);
-  vec2 suv = gl_FragCoord.xy / uView
+  vec2 suv = (gl_FragCoord.xy - uJit) / uView    /* the mirror holds still while the scene is moved in its pixel */
            + vec2(2.0 * ts * grz / (uPxAngle * uView.x), -2.0 * tv / (uPxAngle * uView.y));
   /* A blur along one axis alone leaves every wall's edge a straight line down
      the water, so across it is never less than a fifth of it. */
@@ -1934,23 +1935,18 @@ void main() {
      water is the sky's colour by day and draws each lamp into a column by
      night. Single glints on top of the columns were tried: at this range
      each is one pixel, and hundreds of them are noise. */
-  vec3 refl = mirrorAt(s * tilt, sqrt(var * 0.5) * soft, V);
+  /* Under the opening's aurora every curtain has a bright lower edge, and the
+     waves, one like the next, cut it into the teeth of a comb (2026-12-22). There
+     they throw it about less and draw it out more, away from the far shore,
+     where the lamps are to stay points. */
+  float melt = uStorm * smoothstep(0.025, 0.07, -V.y);
+  vec3 refl = mirrorAt(s * tilt * (1.0 - 0.6 * melt), sqrt(var * 0.5) * soft + melt * 0.0018, V);
   /* Facets that face the eye in rough water look higher up than the mirror
      reaches: the open sky's own colour. */
   float cover = max(uWx.x, uWx.y);
   vec3 up = mix(skyLUT(normalize(vec3(V.x, max(-V.y, 0.0) + 0.35, V.z))), deckLight() * 0.85, cover * 0.85);
   refl = mix(refl, up, 0.4 * rise);
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-  /* A lamp over ruffled water is a column of light, however hard it blows:
-     spread as thin as the blur spreads it, it was lost and a wet night's
-     fjord was a black hole. What stands out from the sky is given back, but
-     not near by, where the whole town is one smear and lay there as a stain. */
-  /* In the lamps' own amber: less the sky's blue, colour by colour, they
-     came out red. Only what is warm: an aurora turned yellow. */
-  /* And a dusk cloud is warm too, but never as short of blue as a lamp:
-     its reflection shone gold under a grey cloud (2026-12-22). */
-  float amber = mix(smoothstep(1.0, 1.6, refl.r / max(refl.b, 1e-9)), 1.0, uNight * uNight * uNight);
-  refl += amber * max(dot(refl, LUMA) - max(dot(up, LUMA), mix(0.45, 0.8, uNight) * dot(hor, LUMA)), 0.0) * vec3(1.75, 0.86, 0.32) * (1.0 - uStorm) * smoothstep(0.5, 0.85, refl.r / max(refl.g, 1e-9)) * smoothstep(0.0, 0.4, uNight) * (2.6 - 1.6 * uNight) * mix(13.0 + 14.0 * rise, 0.0, calm) * mix(0.06, 1.0, smoothstep(0.12, 0.03, -V.y));
   /* Near by, where the eye looks down into it, the water lends its own blue
      to what it mirrors: a white cloud there was a muddy grey patch behind the
      name, as reviewers kept saying. Not a low sun's gold, not a deck. */
@@ -2052,6 +2048,44 @@ void main() {
   }
   o = vec4(col, 0.0);     /* 0: RESOLVE_FS must know water */
 }`;
+
+/* The mirror gathered over frames like the scene, before the water reads it.
+   Without this a house in it moved a whole pixel at a time, and the lamps behind
+   its edge went out and came back along the shore (2026-12-22). */
+export const MIRROR_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uScene;
+uniform highp sampler2D uDepth;
+uniform sampler2D uHist;
+uniform vec2 uOut;
+uniform mat4 uBack;        /* this frame's clip space to the last one's */
+uniform float uKeep;       /* the most frames kept */
+/* Catmull-Rom in five reads (the corners left out), so what is carried from
+   frame to frame stays sharp under the camera's slow drift. */
+vec4 hist(vec2 uv) {
+  vec2 p = uv * uOut, c = floor(p - 0.5) + 0.5, f = p - c;
+  if (all(lessThan(min(f, 1.0 - f), vec2(0.004)))) return textureLod(uHist, (c + step(0.5, f)) / uOut, 0.0);
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+  vec2 a = (c - 1.0) / uOut, b = (c + w2 / w12) / uOut, d = (c + 2.0) / uOut;
+  vec4 s = textureLod(uHist, b, 0.0) * w12.x * w12.y
+         + textureLod(uHist, vec2(b.x, a.y), 0.0) * w12.x * w0.y + textureLod(uHist, vec2(b.x, d.y), 0.0) * w12.x * w3.y
+         + textureLod(uHist, vec2(a.x, b.y), 0.0) * w0.x * w12.y + textureLod(uHist, vec2(d.x, b.y), 0.0) * w3.x * w12.y;
+  return max(s / (w12.x * w12.y + w12.x * (w0.y + w3.y) + w12.y * (w0.x + w3.x)), 0.0);
+}
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec2 uv = gl_FragCoord.xy / uOut;
+  vec3 now = min(texelFetch(uScene, c, 0).rgb, vec3(6e4));
+  vec4 was = uBack * vec4(uv * 2.0 - 1.0, texelFetch(uDepth, c, 0).r * 2.0 - 1.0, 1.0);
+  vec2 pv = was.xy / was.w * 0.5 + 0.5;
+  bool gone = uKeep < 0.5 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)));
+  vec4 old = gone ? vec4(0.0) : hist(pv);
+  float n = gone ? 0.0 : min(old.a, uKeep);
+  o = vec4(mix(old.rgb, now, 1.0 / (n + 1.0)), n + 1.0);
+}`;
+
 
 /* ------------------------------------------------------------------------ */
 /* Many frames made into one. The town does not move, so each frame is drawn a
@@ -2853,6 +2887,15 @@ uniform float uMirror;
 uniform float uLit;
 uniform float uWinGain;
 uniform float uPxAngle;   /* radians per framebuffer pixel */
+/* Over ruffled water a lamp is a column of light, however hard it blows; spread
+   as thin as the blur spreads it, it was lost, and a wet night's fjord was a
+   black hole. So in the mirror the lamps themselves shine stronger (uColumn,
+   renderer.js: columnGain), all but those high on the hillsides, whose light lies
+   near by, where it was one stain. The water used to pick out what stood over
+   the sky in the blurred mirror and multiply that by up to 27: whatever was
+   near the limit came and went, whole columns at a time (2026-12-22). */
+uniform float uColumn;
+float column(vec3 p, float d) { return uMirror > 0.5 ? mix(1.0, uColumn, smoothstep(0.12, 0.03, (p.y - uCam.y) / d)) : 1.0; }
 out float vI;
 out vec3 vCol;
 void main() {
@@ -2873,7 +2916,7 @@ void main() {
   /* Never under three pixels, though the light it carries is a window's:
      on one or two it had no room to be round, and the town was a field of
      hard square dots (2026-12-22). */
-  float s = max(uMirror > 0.5 ? 2.0 : 3.4, wpx + 1.8);   /* the mirror has half the rows */
+  float s = max(uMirror > 0.5 ? 2.8 : 3.4, wpx + 1.8);   /* the mirror has half the rows */
   /* In fog a window is a smudge, not a point: what comes straight through
      is dimmed, some of what is scattered stays round it, and the sprite
      grows to carry it. In wet air even a near one is a little soft. */
@@ -2888,7 +2931,7 @@ void main() {
   /* Close enough that the wall draws its own windows: hand over. */
   float hand = 1.0 - smoothstep(2.0, 4.0, wpx);
   vI = on * hand * min(1.0, wpx * wpx / (s0 * s0) * 5.2) * 3.6e-4 * uWinGain * room
-     * (fogT + 0.35 * (1.0 - fogT)) / (grow * grow);
+     * (fogT + 0.35 * (1.0 - fogT)) / (grow * grow) * column(aPos, d);
   /* The dim ones are the warm ones: a lamp in a corner, not a ceiling. */
   vCol = roomLight(seed, fract(seed * 91.7));
   /* Rain takes some of its light and leaves it a point. */
@@ -2931,6 +2974,8 @@ vec3 air(vec3 p) {
   return exp(-ext * dist) * (1.0 - 0.92 * inCloud);
 }
 
+uniform float uColumn;   /* as in WIN_VS */
+float column(vec3 p, float d) { return uMirror > 0.5 ? mix(1.0, uColumn, smoothstep(0.12, 0.03, (p.y - uCam.y) / d)) : 1.0; }
 /* Places p on screen, bent by the earth like the terrain, and returns the
    light it carries per sprite: flux in units of a lit window's at 1 m,
    divided over the pixels the sprite covers. */
@@ -2944,8 +2989,8 @@ vec3 glow(vec3 p, vec3 flux, out float size) {
   /* Fog and rain dim a lamp and spread it, as they do the windows (WIN_VS). */
   float fogT = uWx.z > 0.0 ? exp(-fogWalk((p - uCam) / d, d).x) : 1.0;
   if (uRain.x > 0.0) fogT *= exp(-rainAlong((p - uCam) / d, d).x * uRain.z);
-  size = (uMirror > 0.5 ? 2.0 : 3.6) * (2.0 - fogT);
-  return flux * air(p) * (fogT + 0.35 * (1.0 - fogT)) * 6.5e-4 * uWinGain / (d * d * uPxAngle * uPxAngle * size * size);
+  size = (uMirror > 0.5 ? 2.8 : 3.6) * (2.0 - fogT);
+  return flux * column(p, d) * air(p) * (fogT + 0.35 * (1.0 - fogT)) * 6.5e-4 * uWinGain / (d * d * uPxAngle * uPxAngle * size * size);
 }
 `;
 

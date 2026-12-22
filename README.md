@@ -377,6 +377,20 @@ row had named, after the quay:
   machine the opening went from 15-22 late frames in three seconds to 1-2.
 - No measurable GPU cost for any of it (`gpu.mjs`, clear and night, two rounds each).
 
+**Steady reflections (v54, 2026-12-22).** The owner saw the light on the water glitch. Causes and cures:
+
+- The scene is moved within its pixel each frame and gathered; the water keeps next to nothing, so a
+  lamp thinner than a mirror pixel came and went. The mirror now has its own gathering (MIRROR_FS,
+  `gatherMirror`, 16 frames, fewer while scrolling, winding the hour, rockets or lightning), and the
+  water takes the scene's own movement off when it reads it (`uJit`).
+- WATER_FS picked out what stood over the sky in the blurred mirror and multiplied it by up to 27:
+  whole columns switched on and off. The gain now sits on the lamps drawn into the mirror
+  (`uColumn`, `columnGain`), and follows the wind.
+- Under the opening's aurora the waves cut its bright edge into a comb; there they throw it about
+  less and smear it more (`melt`).
+- Frame-to-frame flicker, 99.9th percentile of 255: aurora 44 to 8, an overcast night 92 to 8, dusk
+  60 to 9, day 33 to 10. GPU cost at night 16.9 ms against 16.8.
+
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from
 November to April, green from mid-May to the end of September, a month's turn

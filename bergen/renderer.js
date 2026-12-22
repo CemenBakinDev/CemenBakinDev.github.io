@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=53";
-import { ATTRS } from "./gl.js?v=53";
-import * as O from "./ocean.js?v=53";
-import * as RN from "./rain.js?v=53";
+import * as S from "./shaders.js?v=54";
+import { ATTRS } from "./gl.js?v=54";
+import * as O from "./ocean.js?v=54";
+import * as RN from "./rain.js?v=54";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -38,6 +38,16 @@ const JITTER = Array.from({ length: 16 }, (_, i) => [2, 3].map((b) => {
   for (let n = i + 1; n > 0; n = Math.floor(n / b), f /= b) v += f * (n % b);
   return v - 0.5;
 }));
+
+/* How much stronger a lamp shines in the mirror (shaders.js: uColumn): not at
+   all on a calm fjord, which shows it as it is, nor under the opening's aurora. */
+const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function columnGain(f) {
+  if (f.storm || !f.sea) return 1;
+  /* The more the wind spreads them; on nearly still water they need no help. */
+  return 1 + COLUMN * ramp(1.8, 6.5, f.sea.U) * (1 + ramp(3, 12, f.sea.U)) * ramp(0, 0.4, f.night);
+}
+const COLUMN = 7;
 
 export class Renderer {
   constructor(canvas, data) {
@@ -92,6 +102,7 @@ export class Renderer {
       car: this.program(S.CAR_VS, S.CAR_FS),
       name: this.program(S.NAME_VS, S.NAME_FS),
       resolve: this.program(S.FULL_VS, S.RESOLVE_FS),
+      mirror: this.program(S.FULL_VS, S.MIRROR_FS),
       down: this.program(S.FULL_VS, S.DOWN_FS),
       up: this.program(S.FULL_VS, S.UP_FS),
       final: this.program(S.FULL_VS, S.FINAL_FS),
@@ -709,8 +720,8 @@ export class Renderer {
 
   /* This frame moved by its fraction of a pixel. The labels and the name
      keep the camera's own matrices. */
-  jittered(f) {
-    const [w, h] = this.size, j = JITTER[this.jit = ((this.jit ?? -1) + 1) % JITTER.length];
+  jittered(f, [w, h] = this.size) {
+    const j = JITTER[this.jit % JITTER.length];
     const x = 2 * j[0] / w, y = 2 * j[1] / h, vp = f.vp.slice(), inv = f.invVP.slice();
     for (let c = 0; c < 16; c += 4) { vp[c] += x * vp[c + 3]; vp[c + 1] += y * vp[c + 3]; }
     for (let r = 0; r < 4; r++) inv[12 + r] -= x * inv[r] + y * inv[4 + r];
@@ -721,12 +732,7 @@ export class Renderer {
     const gl = this.gl, p = this.progs.resolve;
     this.gather();
     const from = this.hist[this.histCur], to = this.hist[this.histCur = 1 - this.histCur];
-    const back = new Float32Array(16), was = this.back || f.clear, inv = f.invClear;
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
-      let s = 0;
-      for (let k = 0; k < 4; k++) s += was[k * 4 + r] * inv[c * 4 + k];
-      back[c * 4 + r] = s;
-    }
+    const back = this.backFrom(this.back || f.clear, f.invClear);
     gl.useProgram(p.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
     gl.viewport(0, 0, to.w, to.h);
@@ -773,7 +779,7 @@ export class Renderer {
       top[tex] = Math.ceil((first + rows + P) / 16) * 16;
     }
     this.streak = top.map((h, i) => {
-      const tg = this.target(rw, h, i === 0);
+      const tg = this.target(rw, h, false);
       gl.bindTexture(gl.TEXTURE_2D, tg.t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
@@ -781,11 +787,57 @@ export class Renderer {
       return tg;
     });
     this.refl = { t: this.streak[0].t, fb: this.streak[0].fb, w: rw, h: rh };
+    [this.mirror, ...(this.mhist || [])].forEach((t) => t && this.free(t));
+    this.mirror = this.target(rw, rh, "read");
+    this.mhist = [this.target(rw, rh, false), this.target(rw, rh, false)];
+    this.mcur = 0;
+    this.mback = null;
     this.streakLv = lv.slice(1);
     this.streakU = {
       a: new Float32Array(lv.filter((l) => l.tex === 0).flatMap((l) => [l.first, l.rows])),
       b: new Float32Array(lv.filter((l) => l.tex === 1).flatMap((l) => [l.first, l.rows])),
     };
+  }
+
+  /* The matrix from this frame's picture to the last one's. */
+  backFrom(was, inv) {
+    const back = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += was[k * 4 + r] * inv[c * 4 + k];
+      back[c * 4 + r] = s;
+    }
+    return back;
+  }
+
+  /* The last frames of the mirror laid over each other (MIRROR_FS), into the
+     corner of the streaks' texture. Kept short while the hour is wound, the
+     reader scrolls, rockets fly or lightning strikes. */
+  gatherMirror(f) {
+    const gl = this.gl, p = this.progs.mirror, { w, h } = this.mirror;
+    const from = this.mhist[this.mcur], to = this.mhist[this.mcur = 1 - this.mcur];
+    const c = f.cam, k = this.mcam || c, gone = Math.hypot(c[0] - k[0], c[1] - k[1], c[2] - k[2]);
+    const busy = Math.abs(f.ms - (this.mms ?? f.ms)) > 2000 || (f.fw && f.fw.count) || (f.flash && f.flash.some((x) => x > 0));
+    const keep = !this.mback || f.force ? 0 : busy ? 1 : 2 + 14 * (1 - Math.min(1, Math.max(0, (gone - 0.04) / 0.12)));
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vaoEmpty);
+    gl.useProgram(p.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+    gl.viewport(0, 0, w, h);
+    this.bind(p, "uScene", this.mirror.t, 0);
+    this.bind(p, "uDepth", this.mirror.z, 1);
+    this.bind(p, "uHist", from.t, 3);
+    gl.uniform2f(p.u.uOut, w, h);
+    gl.uniform1f(p.u.uKeep, keep);
+    gl.uniformMatrix4fv(p.u.uBack, false, this.backFrom(this.mback || f.clear, f.invClear));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, to.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.refl.fb);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    this.mback = f.clear;
+    this.mcam = c;
+    this.mms = f.ms;
   }
 
   drawStreaks() {
@@ -838,6 +890,7 @@ export class Renderer {
 
   drawFrame(f0) {
     const gl = this.gl;
+    this.jit = (this.jit ?? -1) + 1;
     const f = this.jittered(f0);
     f.clear = f0.vp; f.invClear = f0.invVP;
     const [w, h] = this.size;
@@ -916,11 +969,12 @@ export class Renderer {
       gl.depthFunc(gl.LEQUAL);
     }
 
-    /* 1. Reflection, streaked: rough water reads it blurred. */
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.refl.fb);
-    gl.viewport(0, 0, this.refl.w, this.refl.h);
+    /* 1. Reflection, gathered, then streaked: rough water reads it blurred. */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.mirror.fb);
+    gl.viewport(0, 0, this.mirror.w, this.mirror.h);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    if (!(f.skip & 1)) this.drawWorld(f, true);
+    if (!(f.skip & 1)) this.drawWorld({ ...this.jittered(f0, [this.mirror.w, this.mirror.h]), clear: f0.vp, invClear: f0.invVP }, true);
+    this.gatherMirror(f);
     this.drawStreaks();
 
     /* 2. The world. */
@@ -1108,7 +1162,7 @@ export class Renderer {
   drawWorld(f, mirror) {
     const gl = this.gl;
     const m = mirror ? 1 : 0;
-    const view = mirror ? this.refl : this.scene;
+    const view = mirror ? this.mirror : this.scene;
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
@@ -1123,6 +1177,7 @@ export class Renderer {
     gl.uniform1f(bp.u.uMirror, m);
     gl.uniform1f(bp.u.uLit, f.lit);
     gl.uniform1f(bp.u.uWinGain, f.winGain);
+    if (bp.u.uColumn) gl.uniform1f(bp.u.uColumn, columnGain(f));
     gl.uniform1f(bp.u.uSnowLine, f.snowLine);
     gl.uniform1f(bp.u.uKeyMoon, f.keyMoon ? 1 : 0);
     this.bind(bp, "uShadow", this.shadow.t, 4);
@@ -1162,6 +1217,7 @@ export class Renderer {
       gl.uniform2fv(wp.u.uLvA, this.streakU.a);
       gl.uniform2fv(wp.u.uLvB, this.streakU.b);
       gl.uniform2f(wp.u.uReflH, this.streak[0].h, this.streak[1].h);
+      gl.uniform2f(wp.u.uJit, f.jit[0], f.jit[1]);
       if (f.sea) {
         const o = this.ocean;
         this.bind(wp, "uSurf0", o.surf[0].t[o.surf[0].cur].t, 10);
@@ -1207,6 +1263,7 @@ export class Renderer {
       gl.uniform1f(cp.u.uMirror, m);
       gl.uniform1f(cp.u.uKeyMoon, f.keyMoon ? 1 : 0);
       gl.uniform1f(cp.u.uWinGain, f.winGain);
+      if (cp.u.uColumn) gl.uniform1f(cp.u.uColumn, columnGain(f));
       gl.uniform4fv(cp.u.uTun, fb.tunnels);
       gl.uniform2fv(cp.u.uCarS, fb.s);
       gl.uniform1f(cp.u.uCarLit, fb.lit);
@@ -1300,6 +1357,7 @@ export class Renderer {
       gl.uniform1f(wp2.u.uMirror, m);
       gl.uniform1f(wp2.u.uLit, f.lit);
       gl.uniform1f(wp2.u.uWinGain, f.winGain);
+      if (wp2.u.uColumn) gl.uniform1f(wp2.u.uColumn, columnGain(f));
       gl.uniform1f(wp2.u.uPxAngle, f.pxAngle * (mirror ? 2 : 1));
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -1317,6 +1375,7 @@ export class Renderer {
       gl.uniformMatrix4fv(p.u.uVP, false, f.vp);
       gl.uniform1f(p.u.uMirror, m);
       gl.uniform1f(p.u.uWinGain, f.winGain);
+      if (p.u.uColumn) gl.uniform1f(p.u.uColumn, columnGain(f));
       gl.uniform1f(p.u.uPxAngle, f.pxAngle * (mirror ? 2 : 1));
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
