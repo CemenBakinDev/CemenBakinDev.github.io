@@ -358,10 +358,24 @@ row had named, after the quay:
 - The foot is one line from 64rem, the link down the page
   has no pill, and the sun's height shows only with the time panel open. The open panel
   lifts and shrinks the name (first.css), which it otherwise covers.
-- Aurora: a fold's brightness is the least over a stretch of the sheet (a double fold was a
-  bright hairline), and it opens 60 s in. The clouds' threads lie by viewing direction.
+- Aurora: it opens 60 s in. The clouds' threads lie by viewing direction.
 - Firefox: `_evidence/last/scripts/ff.py` serves the page with a probe that reports errors,
   frame rate and pictures back, for a headless Firefox with a profile of its own.
+
+**Hillsides, lamps, time panel (v53, 2026-12-22).**
+
+- TERRAIN_FS puts scrub (thins out upward, thick in gullies) and crags (more where steep and
+  high, dark at the foot) on open slopes, on the upright sheet `relief()` uses, faded out
+  under a pixel. Nothing between a gully and a pixel had left smears by a crisp town.
+- `streetLamps()`: each lamp its own brightness (0.2 to 2.2), dimmed under trees, colour by
+  stretches of 260 m; LAMP_FS adds a faint glow round the point. Equal points were beads.
+- The panel is 46 % glass, its clock one line, only the pressed moment a pill (desktop).
+- Aurora (CURTAIN_VS): each vertex walks the sheet both ways to where it turns back, and
+  fades in from there by how deep the fold is; slivers between two turns fade whole.
+- `amber` in WATER_FS keeps the lamps' gain off dusk clouds, whose reflection was gold.
+- The resolution steps down after one second of many missed frames, not two: on a busy
+  machine the opening went from 15-22 late frames in three seconds to 1-2.
+- No measurable GPU cost for any of it (`gpu.mjs`, clear and night, two rounds each).
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

@@ -1041,7 +1041,8 @@ vec4 lowClouds(vec3 d) {
      gone. One read alone left the clouds' edges grainy. */
   vec4 c = vec4(0.0);
   for (int i = 0; i < 4; i++) {
-    vec2 q = uv + (vec2(i & 1, i >> 1) * 1.5 - 0.75) / vec2(textureSize(uCloudA, 0));
+    /* On the turn, so no two share a row: square to the map they left a weave. */
+    vec2 q = uv + mat2(0.894, 0.447, -0.447, 0.894) * (vec2(i & 1, i >> 1) * 1.6 - 0.8) / vec2(textureSize(uCloudA, 0));
     c += mix(texture(uCloudA, q), texture(uCloudB, q), uCloud.x);
   }
   return c * 0.25;
@@ -1159,7 +1160,7 @@ void main() {
     vec3 zen = skyLUT(vec3(0.0, 1.0, 0.0));
     vec3 amb = zen * 2.2 + skyLUT(normalize(vec3(uSunDir.x, 0.25, uSunDir.z))) * 0.8;
     /* Inside a cloud the sky's blue has been mixed with everything else. */
-    amb = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, 0.42);
+    amb = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, mix(0.42, 0.22, smoothstep(0.24, 0.06, uSunDir.y) * (1.0 - uNight)));   /* less by a low sun: against its gold the shade was purple */
     float shut = smoothstep(0.7, 0.98, uWx.x), distH;
     if (shut < 1.0) {
       float hi = cirrus(d, uWx.x * 0.8, distH) * (1.0 - shut) * exp(-distH / 90000.0) * uCloud.z;
@@ -1175,7 +1176,7 @@ void main() {
       vec2 q = vec2(atan(d.x, -d.z), d.y) * 150.0;
       q.x -= dot(cloudDrift(), vec2(-0.766, 0.643)) / 53.0;
       float n = vnoiseS(q) * 0.5 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.3 + 7.0) * 0.3 + vnoiseS(mat2(0.28, 0.96, -0.96, 0.28) * q * 5.1) * 0.2;
-      float to = clamp(k.a + (n - 0.55) * 3.4 * k.a * (1.0 - k.a), 0.0, 1.0);
+      float to = clamp(k.a + (n - 0.55) * 2.3 * k.a * (1.0 - k.a), 0.0, 1.0);
       k *= to / k.a;
     }
     float closed = max(smoothstep(0.8, 0.98, cover), smoothstep(0.05, 0.75, rn.z));
@@ -1267,18 +1268,30 @@ void main() {
   float k = float(gl_InstanceID), n = float(gl_VertexID >> 1), top = float(gl_VertexID & 1);
   float du = 2.4 / ${CURTAIN_N}.0, u = n * du - 1.2;
   vec2 l = line(u, k), a = plan(l);
-  /* The least of it over a stretch: a fold in a fold, two pixels wide, was
-     a bright hairline up through the whole sheet (2026-12-22). */
-  float across = 1.0;
-  for (int i = -2; i <= 2; i++) {
-    float v = u + float(i) * 5.0 * du;
-    vec2 b = plan(line(v, k)), t = plan(line(v + du * 0.5, k)) - plan(line(v - du * 0.5, k));
-    across = min(across, abs(t.x * b.y - t.y * b.x) / max(length(t) * length(b), 1e-6));
+  vec2 t = plan(line(u + du * 0.5, k)) - plan(line(u - du * 0.5, k));
+  float across = abs(t.x * a.y - t.y * a.x) / max(length(t) * length(a), 1e-6);
+  /* Along the sheet both ways to where it turns back, as the eye sees it: how
+     far that is (x), and how deep the fold beyond it goes (y). The sheet
+     fades in from the turn over 2.5 degrees, as it has a thickness and ended in
+     a cut like glass; over less at a shallow fold, or that would be a gap.
+     And a stretch that is itself only a sliver between two turns, a bright
+     hairline up through the sky, fades away whole (2026-12-22). */
+  float way = line(u + 0.0015, k).x > line(u - 0.0015, k).x ? 1.0 : -1.0, seen = 1.0, span = 0.0;
+  for (int e = -1; e <= 1; e += 2) {
+    float was = l.x, off = 0.0, deep = 0.0, turned = 0.0;
+    for (int i = 1; i <= 10; i++) {
+      float z = line(u + float(e * i) * 0.008, k).x, go = (z - was) * way * float(e);
+      was = z;
+      if (turned < 0.5 && go >= 0.0) off += go;
+      else if (go < 0.0) { turned = 1.0; deep -= go; }
+      else break;
+    }
+    if (turned > 0.5) { seen *= mix(1.0, smoothstep(0.0, clamp(deep, 0.002, 0.045), off), smoothstep(0.001, 0.008, deep)); span += off; }
+    else span += 1.0;
   }
-  /* Brighter toward a fold, but gone at the fold itself: a sheet has some
-     thickness, and an edge as sharp as the triangles' read as cut glass. In
-     the fjord a third less, or it fights the name. */
-  vSeen = 1.15 * smoothstep(0.06, 0.95, across) / sqrt(across * across + 0.06) * (uMirror > 0.5 ? 0.68 : 1.0);
+  seen *= smoothstep(0.004, 0.05, span);
+  /* Brighter toward a fold. In the fjord a third less, or it fights the name. */
+  vSeen = seen / sqrt(across * across + 0.12) * (uMirror > 0.5 ? 0.68 : 1.0);
   float h = top * TOP;
   /* Near enough the length along the sheet: it grows with both. */
   vS = vec3(u * 11.0 + 0.55 * l.y + 7.0 * (l.x - u), h, k);
@@ -1626,7 +1639,7 @@ void main() {
   /* The mirror is blurred by the waves: it goes without. */
   vec3 rel = uMirror > 0.5 ? vec3(0.0) : relief(up, fp * 0.8, wood) * (1.0 - 0.9 * urban) * smoothstep(1.0, 8.0, vH);
   n = normalize(n - vec3(ACROSS.x * rel.x, rel.y, ACROSS.y * rel.x) * mix(0.27, 0.42, wood));
-  n = normalize(n - vec3(cut.x, 0.0, cut.y) * mix(0.62, 0.3, wood) * n.y);
+  n = normalize(n - vec3(cut.x, 0.0, cut.y) * mix(0.5, 0.3, wood) * n.y);
   /* December: the spruce is near black-green, the birch and oak bare and
      grey-brown, the open hill dead grass and heather, the tops bare rock.
      In summer (uSeason) the birch and oak are in leaf and the grass is
@@ -1655,6 +1668,27 @@ void main() {
   /* Ribs of bare rock, and greener, damper gullies between them. */
   alb = mix(alb, rock * 0.72, smoothstep(0.45, 1.15, cut.z + slope * 0.9) * smoothstep(140.0, 420.0, vH) * 0.5);
   alb *= 1.0 + 0.2 * clamp(cut.z, -1.3, 1.0);
+  /* What stands on an open hillside: scrub, thinning out upward and thickest
+     in the gullies, and crags, wide and low with a dark foot, more of them the
+     steeper and higher it is. Without anything between a gully and a pixel
+     the hills were smears beside a crisp town (2026-12-22). Laid on the
+     upright sheet, as relief() is, and gone where it is under a pixel. */
+  float crag = 0.0, bold = mix(1.0, 0.7, smoothstep(3500.0, 6500.0, length(vPos - uCam))), open = (1.0 - wood) * (1.0 - urban) * smoothstep(15.0, 60.0, vH);
+  if (uMirror < 0.5 && open > 0.01) {
+    float f1 = smoothstep(0.75, 0.3, fp / 15.0), f2 = smoothstep(0.75, 0.3, fp / 6.0);
+    vec2 u1 = mat2(0.8, 0.6, -0.6, 0.8) * up, u2 = mat2(0.97, 0.24, -0.24, 0.97) * up;
+    float c = lump(u2 / vec2(44.0, 17.0) + 3.7) * 0.6 + mix(0.5, lump(u2 / vec2(15.0, 7.0) + 11.0), f2) * 0.4;
+    float tc = 0.72 - 0.13 * smoothstep(0.04, 0.3, slope) - 0.13 * smoothstep(180.0, 520.0, vH) - 0.05 * cut.z;
+    crag = smoothstep(tc, tc + 0.07, c) * f1 * open;
+    float base = smoothstep(tc - 0.09, tc, c) * f1 * open * (1.0 - crag);
+    alb = mix(alb, rock * (0.62 + 0.6 * mix(0.5, lump(u2 / 5.0), f2)), crag * 0.78 * bold);
+    alb *= 1.0 - 0.32 * base * bold;
+    float v = lump(u1 / 15.0) * 0.5 + mix(0.5, lump(u1 / 6.1 + 9.0), f2) * 0.5;
+    float tb = 0.5 + 0.2 * smoothstep(120.0, 480.0, vH) + 0.09 * cut.z;
+    float bush = smoothstep(tb, tb + 0.05, v) * f1 * open * (1.0 - crag);
+    alb = mix(alb, forest * (0.75 + 0.7 * smoothstep(tb, tb + 0.25, v)), bush * 0.95);
+    n = normalize(n + vec3(0.0, 0.5 * (smoothstep(tb, tb + 0.25, v) - 0.4) * bush + 0.2 * crag - 0.22 * base, 0.0));
+  }
   alb = mix(alb, forest, wood);
   alb = mix(alb, town * 0.85, urban * (1.0 - wood));
   alb = mix(alb, town, built);
@@ -1679,7 +1713,7 @@ void main() {
   /* Snow above the line, more of it on the flat and in the open; the
      forest holds less of it. */
   float snow = smoothstep(uSnowLine - 60.0, uSnowLine + 90.0, vH + n1 * 90.0)
-             * smoothstep(0.55, 0.25, slope) * (1.0 - 0.6 * wood);
+             * smoothstep(0.55, 0.25, slope) * (1.0 - 0.6 * wood) * (1.0 - 0.7 * crag);
   alb = mix(alb, vec3(0.78, 0.8, 0.84), snow);
 
   cloudSun(vPos);
@@ -1913,7 +1947,10 @@ void main() {
      not near by, where the whole town is one smear and lay there as a stain. */
   /* In the lamps' own amber: less the sky's blue, colour by colour, they
      came out red. Only what is warm: an aurora turned yellow. */
-  refl += max(dot(refl, LUMA) - max(dot(up, LUMA), mix(0.45, 0.8, uNight) * dot(hor, LUMA)), 0.0) * vec3(1.75, 0.86, 0.32) * (1.0 - uStorm) * smoothstep(0.5, 0.85, refl.r / max(refl.g, 1e-9)) * smoothstep(0.0, 0.4, uNight) * (2.6 - 1.6 * uNight) * mix(13.0 + 14.0 * rise, 0.0, calm) * mix(0.06, 1.0, smoothstep(0.12, 0.03, -V.y));
+  /* And a dusk cloud is warm too, but never as short of blue as a lamp:
+     its reflection shone gold under a grey cloud (2026-12-22). */
+  float amber = mix(smoothstep(1.0, 1.6, refl.r / max(refl.b, 1e-9)), 1.0, uNight * uNight * uNight);
+  refl += amber * max(dot(refl, LUMA) - max(dot(up, LUMA), mix(0.45, 0.8, uNight) * dot(hor, LUMA)), 0.0) * vec3(1.75, 0.86, 0.32) * (1.0 - uStorm) * smoothstep(0.5, 0.85, refl.r / max(refl.g, 1e-9)) * smoothstep(0.0, 0.4, uNight) * (2.6 - 1.6 * uNight) * mix(13.0 + 14.0 * rise, 0.0, calm) * mix(0.06, 1.0, smoothstep(0.12, 0.03, -V.y));
   /* Near by, where the eye looks down into it, the water lends its own blue
      to what it mirrors: a white cloud there was a muddy grey patch behind the
      name, as reviewers kept saying. Not a low sun's gold, not a deck. */
@@ -2951,7 +2988,7 @@ void main() {
   float near = d * d / max(d * d, 1500.0 * 1500.0);
   float size;
   vCol = glow(p, aNrm.rgb * aUV.x * on * near, size);
-  gl_PointSize = size;
+  gl_PointSize = size * 2.2;   /* room for the glow round it (LAMP_FS) */
   if (on <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -3008,6 +3045,18 @@ void main() {
   if (dot(flux, flux) <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+/* A street lamp: the point itself as in GLOW_FS, and round it a faint glow, the
+   road and the leaves it lights. A bare point was a bead on a string. */
+export const LAMP_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 vCol;
+out vec4 o;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(q, q);
+  if (r2 > 1.0) discard;
+  o = vec4(vCol * (exp(-r2 * 24.0) * 3.4 + 0.2 * (exp(-r2 * 4.0) - 0.0183)), 1.0);
+}`;
 export const GLOW_FS = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 vCol;

@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=52";
-import { ATTRS } from "./gl.js?v=52";
-import * as O from "./ocean.js?v=52";
-import * as RN from "./rain.js?v=52";
+import * as S from "./shaders.js?v=53";
+import { ATTRS } from "./gl.js?v=53";
+import * as O from "./ocean.js?v=53";
+import * as RN from "./rain.js?v=53";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -86,7 +86,7 @@ export class Renderer {
       adapt: this.program(S.FULL_VS, S.ADAPT_FS),
       win: this.program(S.WIN_VS, S.WIN_FS),
       decor: this.program(S.DECOR_VS, S.GLOW_FS),
-      street: this.program(S.STREET_VS, S.GLOW_FS),
+      street: this.program(S.STREET_VS, S.LAMP_FS),
       fw: this.program(S.FW_VS, S.GLOW_FS),
       flag: this.program(S.FLAG_VS, S.FLAG_FS),
       car: this.program(S.CAR_VS, S.CAR_FS),

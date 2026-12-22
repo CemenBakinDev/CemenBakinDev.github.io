@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=52";
-import * as W from "./weather.js?v=52";
-import * as C from "./calendar.js?v=52";
-import * as FB from "./floibanen.js?v=52";
-import * as O from "./ocean.js?v=52";
-import * as RN from "./rain.js?v=52";
-import { Renderer, FW_MAX } from "./renderer.js?v=52";
+import * as A from "./astro.js?v=53";
+import * as W from "./weather.js?v=53";
+import * as C from "./calendar.js?v=53";
+import * as FB from "./floibanen.js?v=53";
+import * as O from "./ocean.js?v=53";
+import * as RN from "./rain.js?v=53";
+import { Renderer, FW_MAX } from "./renderer.js?v=53";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -596,8 +596,8 @@ function heightAt(data, x, z) {
    height in degrees the lamp comes on below, flux in lit windows. A lamp
    stands on the surface the page draws, at a pole's height for its road;
    on a bridge, at the deck the bake gave it. Main roads get white LED and
-   the rest sodium orange: the mix Bergen has, not a record of which lamp
-   is which. Their flux, in lit windows, was set by eye against the windows:
+   the rest anything from sodium orange to warm white: made up, not a record
+   of which lamp is which. Their flux, in lit windows, was set by eye against the windows:
    a main road's lamp several times a window, a footpath's under two. */
 function streetLamps(data) {
   const raw = data.roads;
@@ -620,7 +620,16 @@ function streetLamps(data) {
   for (let i = 0; i < n; i++) {
     const k = kinds[i] & 3, white = kinds[i] & 4, px = pos[i * 2], pz = pos[i * 2 + 1];
     const y = decks[i] ? decks[i] + 6 : Math.max(1, heightAt(data, px, pz)) + POLE[k];
-    const col = white ? LED : SODIUM, f = FLUX[k] * (0.8 + 0.4 * rnd());
+    /* No two shine alike: one hangs behind leaves, one is turned away, one is
+       old. All as bright as each other they were beads on a string
+       (2026-12-22). And street by street the orange is giving way to warm
+       white, so a stretch of 260 m shares its colour, more or less. */
+    const own = Math.min(2.2, Math.exp(1.1 * (rnd() + rnd() + rnd() - 1.5)));
+    const g = data.grid, r = Math.round((pz + g.h * g.res / 2) / g.res), q = Math.round((px + g.w * g.res / 2) / g.res);
+    const leaves = data.canopy && r >= 0 && q >= 0 && r < g.h && q < g.w ? data.canopy[r * g.w + q] / 2 : 0;
+    const f = FLUX[k] * own * (leaves > 5 && k ? 0.3 + 0.7 * rnd() : 1);
+    const w = white ? 1 : Math.max(0, Math.min(0.85, 1.5 * C.hash(Math.floor(px / 260), Math.floor(pz / 260) + 71) - 0.62 + 0.16 * rnd()));
+    const col = SODIUM.map((v, j) => v + (LED[j] - v) * w);
     out.set([px, y, pz, col[0], col[1], col[2], -1.2 + 1.8 * rnd(), f, 0], i * 9);
   }
   return out;
@@ -1494,9 +1503,11 @@ export async function start(canvas, opts = {}) {
              is a hitch every half second that anyone sees: step down a
              little, and stay under the scale that stuttered rather than
              climb back into it. A one-off late frame is not this. */
-          else if (recent.length >= 120 && missed(recent) > 3 && state.scale > 0.45) {
+          /* Many of them in one second are not waited out for two: on a busy
+             machine the opening stuttered for four seconds (2026-12-22). */
+          else if ((recent.length >= 120 && missed(recent) > 3 || recent.length >= 60 && missed(recent) > 5) && state.scale > 0.45) {
             ceiling = state.scale; ceilingUntil = t + 300000;
-            state.scale *= 0.92; lastScaleChange = t;
+            state.scale *= missed(recent) > recent.length / 8 ? 0.84 : 0.92; lastScaleChange = t;
           }
           /* Up only when the GPU has room, where its timer says: climbing
              until it stuttered was a stutter every time. */
