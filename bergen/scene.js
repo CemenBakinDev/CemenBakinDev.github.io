@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=44";
-import * as W from "./weather.js?v=44";
-import * as C from "./calendar.js?v=44";
-import * as FB from "./floibanen.js?v=44";
-import * as O from "./ocean.js?v=44";
-import * as RN from "./rain.js?v=44";
-import { Renderer, FW_MAX } from "./renderer.js?v=44";
+import * as A from "./astro.js?v=45";
+import * as W from "./weather.js?v=45";
+import * as C from "./calendar.js?v=45";
+import * as FB from "./floibanen.js?v=45";
+import * as O from "./ocean.js?v=45";
+import * as RN from "./rain.js?v=45";
+import { Renderer, FW_MAX } from "./renderer.js?v=45";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -1005,7 +1005,9 @@ export async function start(canvas, opts = {}) {
       debug: opts.debug || 0,
       pxAngle: fovY / h,
       lit: litShare(ms) * smooth(-1, -8, s.apparent) + 0.08,
-      winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)),
+      /* In the blue hour the lamps lead: the sky is still bright enough to
+         drown them at the strength they have at midnight. */
+      winGain: Math.min(40, Math.max(1, Math.pow(10, 3.75 - prior) * 0.5)) * (1 + 2.4 * smooth(-1, -5, s.apparent) * (1 - smooth(-10, -16, s.apparent))),
       time: tSec, lens: reduced ? 0 : 1, px: R.size[0] / canvas.clientWidth,
       aurora: aurora(s.apparent, c.cloud), northRad: north * D2R,
       /* The street lights' sensors see less light under cloud. */

@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=44">
-<link rel="stylesheet" href="first.css?v=44">
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="stylesheet" href="fonts/fonts.css?v=45">
+<link rel="stylesheet" href="first.css?v=45">
+<link rel="stylesheet" href="styles.css?v=45">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -275,8 +275,8 @@
         <div>
       <p lang="en">Checked against three published measurements, from the graphics processor’s own output read back, at eleven wind speeds from 0.5 to 20 m/s and two distances of open water: the waves’ height is within 3 % of what the spectrum (JONSWAP) asks for; their slopes within 0.0014 of Cox and Munk’s photographs of the sun’s glitter, whose own scatter is about 0.004; and the share that breaks within 20 % of Monahan and O’Muircheartaigh’s counts of white caps, and within 5 % from 14 m/s up. Where MET’s ocean forecast gives a wave height, the sea is held within 5 cm of it. Less foam is drawn than breaks: only from 8 m/s, thinned to lines along the crests and gathered in groups, since the full share looked like confetti. The sun’s path is dimmed too, to about the brightness of the sky at the horizon: as bright as it really is, it was a white hole that swallowed the name.</p>
       <p lang="nb">Sjekket mot tre publiserte målinger, fra grafikkprosessorens egne tall lest tilbake, ved elleve vindstyrker fra 0,5 til 20 m/s og to lengder åpent vann: bølgehøyden er innenfor 3 % av det spekteret (JONSWAP) ber om; hellingene innenfor 0,0014 av Cox og Munks fotografier av solglitter, som selv spriker med rundt 0,004; og andelen som bryter innenfor 20 % av Monahan og O’Muircheartaighs tellinger av skumtopper, og innenfor 5 % fra 14 m/s og opp. Der METs havvarsel gir en bølgehøyde, holdes sjøen innenfor 5 cm av den. Det tegnes mindre skum enn det som bryter: bare fra 8 m/s, tynnet til linjer langs toppene og samlet i grupper, for hele andelen så ut som konfetti. Solgata er også dempet, til rundt lysstyrken himmelen har ved horisonten: så sterk som den egentlig er, ble den et hvitt hull som slukte navnet.</p>
-      <p lang="en">They made the scene faster, not slower. The water used to be drawn on top of land and sky that nobody would see; now the water comes first and the sky last, so nothing is painted twice. On the laptop below, at 1440 × 900 and 4 m/s, a frame takes 12.9 ms by day and 13.7 ms at night, against 13.5 and 14.5 ms before the waves; in a near gale, with the foam, 13.9 and 14.5 ms, about the same as before.</p>
-      <p lang="nb">De gjorde scenen raskere, ikke tregere. Før ble vannet tegnet oppå land og himmel som ingen fikk se; nå kommer vannet først og himmelen sist, så ingenting males to ganger. På den bærbare under, i 1440 × 900 og 4 m/s, tar et bilde 12,9 ms om dagen og 13,7 ms om natta, mot 13,5 og 14,5 ms før bølgene; i stiv kuling, med skummet, 13,9 og 14,5 ms, omtrent som før.</p>
+      <p lang="en">They made the scene faster, not slower. The water used to be drawn on top of land and sky that nobody would see; now the water comes first and the sky last, so nothing is painted twice. On the laptop below, at 1440 × 900 and 4 m/s, a frame took 12.9 ms by day and 13.7 ms at night when they came, against 13.5 and 14.5 ms before the waves; in a near gale, with the foam, 13.9 and 14.5 ms, about the same as before.</p>
+      <p lang="nb">De gjorde scenen raskere, ikke tregere. Før ble vannet tegnet oppå land og himmel som ingen fikk se; nå kommer vannet først og himmelen sist, så ingenting males to ganger. På den bærbare under, i 1440 × 900 og 4 m/s, tok et bilde 12,9 ms om dagen og 13,7 ms om natta da de kom, mot 13,5 og 14,5 ms før bølgene; i stiv kuling, med skummet, 13,9 og 14,5 ms, omtrent som før.</p>
       <p class="how"><code>bergen/ocean.js</code> · <code>node tools/check_ocean.mjs</code> · <code>node tools/bench_frames.mjs</code></p>
         </div>
       </details>
@@ -477,8 +477,8 @@
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
       <div class="text">
-      <p lang="en">The renderer is 7 250 lines of plain JavaScript and GLSL in eleven files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast, the rain on the radar, the waves in the fjord and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 7 250 linjer ren JavaScript og GLSL i elleve filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel, regnet på radaren, bølgene på fjorden og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 7 331 lines of plain JavaScript and GLSL in eleven files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast, the rain on the radar, the waves in the fjord and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 7 331 linjer ren JavaScript og GLSL i elleve filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel, regnet på radaren, bølgene på fjorden og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
       </div>
     </li>
   </ol>
@@ -556,7 +556,7 @@
   </div>
 </section>
 
-<script src="main.js?v=44" defer></script>
-<script type="module" src="kolofon.js?v=44"></script>
+<script src="main.js?v=45" defer></script>
+<script type="module" src="kolofon.js?v=45"></script>
 </body>
 </html>

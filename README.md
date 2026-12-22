@@ -219,8 +219,8 @@ grid is why an outline under one cell (40 m2), or a sliver, is held to three
 storeys or three times its width: it took the height of a tree or a neighbour
 in its cell, and a 25 m2 bath house at Nordnes stood 14 m tall in the water.
 Pitched roofs are slate, red tile or grey (BUILD_FS); a wall's foot darkens
-and on a quay it is stone. The air is three times as thick as it was
-(`hazeK`), about 100 km of sight on a dry day: before, a town two kilometres
+and on a quay it is stone. The air is twice as thick as it was
+(`hazeK`), well over 100 km of sight on a dry day: before, a town two kilometres
 off stood as hard as one close by. The colophon counts the roofs, the held
 heights and the windows; recount them (the scene's own code, run on
 buildings.bin) after a change here.
@@ -262,6 +262,33 @@ on black, and the Ulriken label hung over nothing. SKY_FS now adds a warm dome
 that falls off over about five degrees, stronger under cloud, and the low
 cloud's underside is lit by the town at twice what it was. Look at a partly
 cloudy night: the ridges must stand as silhouettes against the glow.
+
+**City lights, hills and clouds (v45, 2026-12-22).** The owner called the night
+lights and the grey June houses "blurry and unpolished". What it was, and where
+it lives in shaders.js now:
+
+- A lit window or lamp is a round glow (WIN_FS, GLOW), at least 3.4 pixels wide,
+  pulled a little toward the eye so its own wall does not cut it. The final pass
+  neither sharpens nor smooths a bright point after dark: that turned each lamp
+  into a small box. In the mirror they are 2 pixels, as it has half the rows.
+- `roomLight` gives each window its bulb: amber, warm white, some cool offices,
+  a few screens. The night's tone curve keeps a lamp's colour as it gets bright,
+  and the darkest tones lean to navy, as the eye's do.
+- Lamps lead in the blue hour (`winGain` in scene.js, up to 3.4 times).
+- House colours stand at 72 % of their full strength (they were at 42), and the
+  ground throws light up on walls that face away from the sun.
+- `relief()` draws what the 25 m height grid leaves out, tree crowns and gullies.
+  From 64 m down to 2.5; an octave goes when it is under a pixel or so. It lies on
+  an upright sheet across the view, not flat on the ground: flat, slopes seen from
+  the side squeezed it into strokes like brushed fur, which two reviewers named
+  first. Too much of the coarse octaves looks like camouflage paint.
+- Clouds are read off a deck that curves down toward the horizon, have curls at
+  the edge, light tops and shaded bases. On a flat plane they were streaks.
+- The shade under the name is navy, not near-black: over a cloud in the water
+  near-black came out brown.
+
+It costs about a tenth more GPU time than v44 (17.2 against 15.7 ms at 1440 x 900
+and 1.5x by day, `gpu.mjs`); the frame rate on the real page was the same.
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

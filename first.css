@@ -267,7 +267,7 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
   content: "";
   position: absolute; inset: 0; z-index: 1;
   background:
-    linear-gradient(to top, rgb(8 8 14 / .8) 16%, rgb(8 8 14 / .76) 18%, rgb(8 8 14 / .64) 20%, rgb(8 8 14 / .5) 22%, rgb(8 8 14 / .5) 30%, rgb(8 8 14 / .48) 33%, rgb(8 8 14 / .43) 36%, rgb(8 8 14 / .35) 39%, rgb(8 8 14 / .26) 42%, rgb(8 8 14 / .18) 45%, rgb(8 8 14 / .1) 48%, rgb(8 8 14 / .03) 51%, rgb(8 8 14 / 0) 55%);
+    linear-gradient(to top, rgb(2 20 46 / .8) 16%, rgb(2 20 46 / .76) 18%, rgb(2 20 46 / .64) 20%, rgb(2 20 46 / .5) 22%, rgb(2 20 46 / .5) 30%, rgb(2 20 46 / .48) 33%, rgb(2 20 46 / .43) 36%, rgb(2 20 46 / .35) 39%, rgb(2 20 46 / .26) 42%, rgb(2 20 46 / .18) 45%, rgb(2 20 46 / .1) 48%, rgb(2 20 46 / .03) 51%, rgb(2 20 46 / 0) 55%);
   pointer-events: none;
   transition: opacity 1.6s ease;
 }
