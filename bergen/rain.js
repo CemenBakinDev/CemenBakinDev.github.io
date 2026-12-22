@@ -102,15 +102,6 @@ export function rainAt(table, az, d) {
   return table[r * W + c];
 }
 
-/* How much of what stands there comes through the rain on the way, 0 to 1:
-   the shader's sum (RAIN_BAKE_FS) without its noise. `k` is what a
-   kilometre of 1 mm/h hides. */
-export function through(table, az, d, k) {
-  let sum = 0;
-  for (let i = 0; i < 24; i++) sum += Math.pow(rainAt(table, az, d * (i + 0.5) / 24), 0.63) * d / 24000;
-  return Math.exp(-sum * k);
-}
-
 /* From here up it is rain; the rest is a trace no one would name. */
 export const WET = 0.1;
 

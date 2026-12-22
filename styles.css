@@ -633,62 +633,6 @@ table.data tr.off td:last-child { font-weight: 600; }
 .sources b { display: block; font-weight: 600; color: var(--ink); }
 [data-lang="en"] .sources b[lang="nb"], [data-lang="nb"] .sources b[lang="en"] { display: none; }
 
-/* --- the scene's labels ---------------------------------------------------
-   Here rather than in first.css: they appear only once the scene is live,
-   long after this file has arrived, and the first screen has no room. */
-
-/* Summit plaques, as on a panorama board: name, height, a hairline down to
-   the top itself. Placed by the renderer's own projection, and dropped when
-   a nearer ridge hides the summit. */
-.peak {
-  position: absolute; left: 0; top: 0;
-  display: grid; justify-items: center;
-  opacity: 0;
-  transition: opacity .8s ease;
-  will-change: transform;
-}
-.peak.on { opacity: 1; }
-/* A summit answers a pointer: its temperature on top, from MET. */
-.peak.on:not(.planet, .funicular) { pointer-events: auto; cursor: help; }
-.peak em {
-  font: 600 .75rem/1.3 var(--sans);
-  letter-spacing: -.004em;
-  white-space: nowrap;
-  color: #f3cf8f;
-  text-shadow: 0 0 8px rgb(0 0 0 / .55), 0 0 2px rgb(0 0 0 / .4);
-  display: none;
-  order: -1;
-  margin-bottom: .15rem;
-}
-.peak.open em { display: block; }
-.peak b, .peak i {
-  font: 600 .8125rem/1.3 var(--sans);
-  letter-spacing: -.006em;
-  white-space: nowrap;
-  color: #fff;
-  /* A soft shadow, enough to lift the letters off a bright sky without an
-     embossed edge; the wide one is for the blue hour's mid blue. */
-  text-shadow: 0 1px 2px rgb(0 0 0 / .44), 0 0 5px rgb(0 0 0 / .42), 0 0 14px rgb(0 0 0 / .5);
-}
-.peak i { font-weight: 400; }
-.peak::after {
-  content: "";
-  width: 1px; height: var(--lift, 1.6rem);
-  margin-top: .3rem;
-  background: linear-gradient(rgb(255 255 255 / .8), rgb(255 255 255 / .15));
-  box-shadow: 0 0 3px rgb(0 0 0 / .35);
-}
-/* A flag at the screen's edge: text from the hairline inward. */
-.peak[data-flag="l"] { justify-items: start; text-align: left; }
-.peak[data-flag="r"] { justify-items: end; text-align: right; }
-/* Over a bright sky the plaques are printed dark, as the bar is. */
-.peaks[data-ink="dark"] .peak b { color: rgb(17 17 19); text-shadow: 0 0 10px rgb(255 255 255 / .22); }
-.peaks[data-ink="dark"] .peak i { color: rgb(17 17 19); text-shadow: 0 0 10px rgb(255 255 255 / .22); }
-.peaks[data-ink="dark"] .peak em { color: #7a4f0e; text-shadow: none; }
-.peaks[data-ink="dark"] .peak::after { background: linear-gradient(rgb(17 17 19 / .7), rgb(17 17 19 / .12)); box-shadow: none; }
-@media (max-width: 40rem) { .peak b, .peak i, .peak em { font-size: .75rem; } }
-
-
 /* --- the end of a page ------------------------------------------------------
    The page ends under the same mountains it opened on: the skyline is the
    ridge line seen from the opening's camera, traced through the same terrain

@@ -27,13 +27,13 @@ fonts/            Inter (400 to 700 with optical sizes, Latin, and Cyrillic for
                   (tools/fallbacks.html measures it), so nothing moves when a
                   font arrives
 sw.js             the offline copy: keeps what this browser loaded, see Offline
-light.js          picks the still for the light outside; copied inline into
+poster.js         fetches the still first and fades it in; copied inline into
                   index.html's head by tools/first_screen.py
 main.js           language memory, theme memory, the bar, the introductions,
                   and the console greeting (its skyline is written by
                   tools/console_art.py from skyline.svg; rerun after a bake)
-home.js           starts the opening scene, writes its readout, places the
-                  summit labels, and the time control (dial, moments, drag)
+home.js           starts the opening scene, writes its readout, and the time
+                  control (dial, moments, drag, Bergen now or the aurora)
 bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   (MET + NOAA, cached by Expires), calendar.js (which
                   decorations a moment gets, and the firework schedule),
@@ -75,19 +75,34 @@ NOAA's Kp index fetched straight from the browser (both send
 `Access-Control-Allow-Origin: *`). `kolofon.html` is the public write-up, with
 every number; keep it true when anything here changes.
 
-**The page never waits on it.** The hero ships with four still frames rendered
-by the same code (`assets/bergen/poster-{day,dusk,blue,night}-{wide,tall}.webp`)
-and a caption for each that says it is a still and of when. `light.js`, inline
-in the head, picks the one nearest the light outside by the sun's height over
-Bergen (day above 4 degrees, dusk down to -5, blue hour down to -14, night),
-starts fetching it before anything else, and fades it in over its 32-pixel
-copy once decoded; without JavaScript the page shows dusk. The borders are
-where the live scene, rendered at thirteen sun heights, stopped being nearest
-(by pixel distance at 64 x 36) to one still and became nearest to the next;
-`node tools/check_light.mjs` runs light.js against astro.js over two years.
-`home.js` drops the captions of the stills not shown, imports the renderer
-when the page is idle, checks for WebGL2 first (so a browser that cannot draw
-never downloads the megabyte of terrain), and fades the canvas in
+**It opens on an aurora (v47, 2026-12-22).** The owner's ask: a sky that makes
+people stop, and a button for Bergen as it is now. `opts.storm` in scene.js
+draws one fixed night (`STORM_AT`, no moon, no Christmas lights) with its own
+clear weather; the caption calls it imagined and gives the real weather beside
+it, from the forecast already fetched. The curtains are geometry, not a
+pattern: five ribbons (CURTAIN_VS) on lines in the plan that fold over
+themselves, each point as bright as the length of sheet the eye looks along
+(`vSeen`), with rays along the sheet's own length so they bunch in the folds
+(CURTAIN_FS). Drawing them as noise per direction first gave vertical stripes,
+then flat hills: neither can pass behind itself. Their glow is in `skyLUT`, so
+the town and the fjord are lit by it (`uStorm`). NOAA's own aurora (SKY_FS) is
+for *now* only. Going between skies is a dissolve (`dissolve` in home.js): the
+canvas is copied as it is drawn (`api.grab`) and fades over the new one, so
+night to noon never flashes; a jump in time also cuts the eased sea, fog and
+rain (`setTime`). Winding the clock leaves the aurora for the same hour today.
+
+The names over Ulriken, Fløibanen and the planets were taken away the same day
+on the owner's word: they looked bad. Do not bring them back.
+
+**The page never waits on it.** The hero ships with a still of that aurora
+rendered by the same code (`assets/bergen/poster-aurora-{wide,tall}.webp`, the
+lab page with `storm&still&clean&scale=1`) and a caption that says it is a
+still. `poster.js`, inline in the head, starts fetching it before anything else
+and fades it in over its 32-pixel copy once decoded; without JavaScript it
+shows at once. The four other stills are further down the front page.
+`home.js` imports the renderer when the page is idle, checks for WebGL2 first
+(so a browser that cannot draw never downloads the megabyte of terrain), and
+fades the canvas in
 over the still after the first frame. It stays on the still with no WebGL2,
 with Save-Data (a button offers the live scene and says what it costs), or on
 any error. Reduced motion renders one frame and redraws it once a minute, and
@@ -150,8 +165,8 @@ weather, `&still&scale=1&clean`. The stills, 1920 x 1080 and 860 x 1864, saved
 as webp at quality 78, method 6 (Pillow's slowest, about 8 % smaller): dusk at 2026-12-12 14:45 UTC, blue hour at 15:50 UTC,
 night at 20:30 UTC, all with `wx=0.15,0.05,0,0,-1,0.7,120,1`; day at
 2026-08-20 12:00 UTC with `wx=0.15,0.05,0,0,16,0.6,200,2`. The captions in
-index.html give those moments in Norwegian time. The share image is the dusk
-frame at 1200 x 630 with the name set over it. `poster-blue-1080.webp` is the
+index.html give those moments in Norwegian time. The share image is the
+aurora still at 1200 x 630 with the name set over it. `poster-blue-1080.webp` is the
 wide blue hour at 1080 x 608, quality 76, for the colophon's top on a phone: at
 1920 it cost that page a Lighthouse point. Run `tools/first_screen.py`
 after a re-render (it makes the 32-pixel copies). The gusts drift with the
@@ -258,7 +273,7 @@ a planet high up made a lone column of sparks right under the name.
 **The night sky over the town.** A town of three hundred thousand lights its
 sky to many times the airglow, most of it low and over the town. Until v38 the
 sky's own term for it was a few per cent of the airglow, the ridges stood black
-on black, and the Ulriken label hung over nothing. SKY_FS now adds a warm dome
+on black. SKY_FS now adds a warm dome
 that falls off over about five degrees, stronger under cloud, and the low
 cloud's underside is lit by the town at twice what it was. Look at a partly
 cloudy night: the ridges must stand as silhouettes against the glow.
@@ -318,9 +333,7 @@ stretches at fixed distances (420 m, then doubling), with the map read at the
 stretch ends and run straight between them. The first 420-1420 m from the
 camera fade in on purpose. At night the fog glows where G says there are lamps
 under it. Fog also thickens the general haze (`hazeK`) and greys it, dims the
-stars, and windows and street lights go dimmer and bigger in it (halos); a
-summit plaque hides while its summit is in low cloud (`clouded` in scene.js,
-the shader's own rule). Every caller tests `uWx.z > 0.0`, and `fogAt` in
+stars, and windows and street lights go dimmer and bigger in it (halos). Every caller tests `uWx.z > 0.0`, and `fogAt` in
 scene.js zeroes MET's traces under 3 % and eases changes over a few seconds,
 so a day without fog pays nothing and renders as before. Cost with fog at
 70 %: about 1.7 ms by day and 1.9 ms at night at 1440 x 900 (`_lab.html` with `wx=...,0.7,...`, median of
@@ -417,7 +430,7 @@ distance up. RAIN_BAKE_FS sums it once along every line of sight into a 512 x
 shader reads the answer with one lookup (`rainAlong`: rain passed through, rain
 at the end, the same before the noise). From that: the veil (`rained`), wet
 ground, the sun gone under the shower (`rainShade`), lamps dimmed, stars and
-planets hidden, summit plaques gone when under 12 % gets through, and the cloud
+planets hidden, and the cloud
 deck closing over the shower (SKY_FS). uWx.w is the rain at the camera alone:
 the drops on the glass, the streaks and the rings. With no radar, or a moment
 outside its two hours, every place gets the forecast's millimetres and the rest

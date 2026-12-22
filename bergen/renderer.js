@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=46";
-import { ATTRS } from "./gl.js?v=46";
-import * as O from "./ocean.js?v=46";
-import * as RN from "./rain.js?v=46";
+import * as S from "./shaders.js?v=47";
+import { ATTRS } from "./gl.js?v=47";
+import * as O from "./ocean.js?v=47";
+import * as RN from "./rain.js?v=47";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -75,6 +75,7 @@ export class Renderer {
       streak: this.program(S.FULL_VS, S.STREAK_FS),
       sky: this.program(S.FAR_VS, S.SKY_FS),
       stars: this.program(S.STAR_VS, S.STAR_FS),
+      curtain: this.program(S.CURTAIN_VS, S.CURTAIN_FS),
       terrain: this.program(S.TERRAIN_VS, S.TERRAIN_FS),
       water: this.program(S.TERRAIN_VS, S.WATER_FS),
       build: this.program(S.BUILD_VS, S.BUILD_FS),
@@ -658,6 +659,7 @@ export class Renderer {
     if (u.uWx2) gl.uniform4fv(u.uWx2, f.wx2);
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
     if (u.uNight) gl.uniform1f(u.uNight, f.night);
+    if (u.uStorm) gl.uniform1f(u.uStorm, f.storm ? 1 : 0);
     if (u.uFlash) gl.uniform3fv(u.uFlash, f.flash || NO_FLASH);
     if (u.uRain) gl.uniform4fv(u.uRain, f.rain ? f.rain.u : DRY);
     this.bind(p, "uRainMap", this.rainMap.t, 12);
@@ -1256,6 +1258,21 @@ export class Renderer {
         gl.bindVertexArray(this.planetMesh.vao);
         gl.drawArrays(gl.POINTS, 0, 5);
       }
+      gl.disable(gl.BLEND);
+    }
+    if (f.storm) {
+      const cp = this.progs.curtain;
+      gl.useProgram(cp.p);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniformMatrix4fv(cp.u.uVP, false, f.vp);
+      gl.uniform3fv(cp.u.uCam, f.cam);
+      gl.uniform1f(cp.u.uMirror, m);
+      gl.uniform1f(cp.u.uTime, f.time);
+      gl.uniform1f(cp.u.uAim, f.rain.u[1]);
+      this.bind(cp, "uNoise", this.tNoise, 2);
+      gl.bindVertexArray(this.vaoEmpty);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * S.CURTAIN_N + 2, S.CURTAINS);
       gl.disable(gl.BLEND);
     }
     gl.depthMask(true);

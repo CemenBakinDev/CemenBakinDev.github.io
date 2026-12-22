@@ -1,10 +1,11 @@
-/* The opening scene: Bergen, now.
+/* The opening scene: Bergen under an imagined aurora, and, one press away,
+   Bergen now.
 
-   The page is whole before this runs. The hero ships with four still frames
-   rendered by the same code (assets/bergen/poster-*.webp; light.js picks the
-   one nearest the light outside) and a caption for each that says so; this
-   file swaps in the live renderer once the page is idle, and
-   only replaces the caption when it has something true to put there.
+   The page is whole before this runs. The hero ships with a still frame of
+   that aurora rendered by the same code (assets/bergen/poster-aurora-*.webp)
+   and a caption that says so; this file swaps in the live renderer once the
+   page is idle, and only replaces the caption when it has something true to
+   put there.
 
    It stays on the still frame when the browser has no WebGL2 or when
    anything at all fails. When the visitor asked for less data (Save-Data),
@@ -14,17 +15,10 @@
    With reduced motion it renders one frame and redraws it once a minute, so
    the light still follows the clock but nothing moves. */
 
-import { context } from "./bergen/gl.js?v=46";
+import { context } from "./bergen/gl.js?v=47";
 
 const hero = document.querySelector(".hero");
-/* The caption of the still that is not showing goes, so the readout below
-   is the one being read. */
-{
-  const light = document.documentElement.getAttribute("data-light") || "dusk";
-  for (const el of document.querySelectorAll("[data-still]")) if (el.dataset.still !== light) el.remove();
-}
 const canvas = hero && hero.querySelector("canvas.live");
-const peaksEl = hero && hero.querySelector(".peaks");
 const readNb = hero && hero.querySelector('[data-readout] [lang="nb"]');
 const readEn = hero && hero.querySelector('[data-readout] [lang="en"]');
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -113,21 +107,25 @@ const minor = (t) => ({ t, minor: true });
 /* The line along the foot says what this is and what it shows: what kind
    of picture and the moment, then the weather and the sky. */
 function line(s, i) {
-  const src0 = s.wxSource;
-  const storm = src0 === "storm";
+  const storm = s.wxSource === "storm";
   const when = s.pinned
     ? (i ? "Bergen, " : "Bergen ") + dateText(s.ms, i) + (i ? ", " : " kl. ") + clock(s.ms, i)
     : (i ? "Bergen at " : "Bergen kl. ") + clock(s.ms, i);
-  const head = storm ? (i ? "An imagined aurora: " : "Et tenkt nordlys: ")
-    : s.pinned ? (i ? "A moment other than now: " : "Et annet øyeblikk: ")
+  const head = s.pinned ? (i ? "A moment other than now: " : "Et annet øyeblikk: ")
     : (i ? "Not a picture: " : "Ikke et bilde: ");
+  /* The opening: what it is, and then what it is really like out there. */
+  if (storm) {
+    const real = s.conditions.wx;
+    const out = [{ t: i ? "An imagined aurora over the real Bergen" : "Et tenkt nordlys over det ekte Bergen" }];
+    if (real && s.conditions.status === "ok" && !s.conditions.offline)
+      out.push((i ? "right now: " : "akkurat nå: ") + num(Math.round(real.temperature), i) + "\u00a0°C",
+        skyText(real.symbol, i) || cloudText(real.cloud, i));
+    return out;
+  }
   const parts = [{ pre: head, t: when }];
   const wx = s.pinned ? s.wx : s.conditions.wx;
-  const src = src0 === "storm" ? "storm" : s.pinned ? s.wxSource : (wx ? "now" : null);
-  if (src === "storm") {
-    parts.push(i ? "a clear night and a Kp 9 storm, not the real sky" : "klar natt og nordlysstorm på Kp 9, ikke den virkelige himmelen");
-    parts.push(i ? "type aurora again or press Esc to go back" : "skriv nordlys igjen eller trykk Esc for å gå tilbake");
-  } else if (src === "assumed") {
+  const src = s.pinned ? s.wxSource : (wx ? "now" : null);
+  if (src === "assumed") {
     /* No forecast reaches this far, so no numbers: only what is drawn. */
     parts.push(i ? "weather assumed, " + cloudText(wx.cloud, 1) : "tenkt vær, " + cloudText(wx.cloud, 0));
   } else if (wx && src !== "fallback") {
@@ -148,7 +146,7 @@ function line(s, i) {
                               : (i ? `sun ${a} below the horizon` : `sola ${a} under horisonten`)));
   }
   const kp = s.kp && s.kp.kp;
-  if (!s.pinned && src !== "storm" && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
+  if (!s.pinned && kp >= 4 && alt < -8) parts.push(i ? `aurora possible, Kp ${num(kp, 1, 1)}` : `nordlys mulig, Kp ${num(kp, 0, 1)}`);
   return parts;
 }
 
@@ -184,145 +182,6 @@ function writeLine(el, parts) {
   el.append(clip);
 }
 
-/* ------------------------------------------------------------ summits */
-
-let bergenApi = null, lastSun = 0;
-/* Point at a summit, or tap it, and it says how cold it is up there. */
-function summitWeather(el, p) {
-  const em = el.lastChild;
-  const ask = async () => {
-    if (!bergenApi || el.classList.contains("asked")) return;
-    el.classList.add("asked", "open");
-    try {
-      const t = await bergenApi.summitTemp(p);
-      if (t == null) { el.classList.remove("open"); return; }
-      em.firstChild.textContent = num(Math.round(t), 0) + "\u00a0°C på toppen";
-      em.lastChild.textContent = num(Math.round(t), 1) + "\u00a0°C on top";
-    } catch (e) { el.classList.remove("open"); }
-    setTimeout(() => el.classList.remove("asked"), 60000);
-  };
-  el.addEventListener("pointerenter", ask);
-  el.addEventListener("click", ask);
-  el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") el.classList.remove("open"); });
-}
-const marks = new Map();
-const PLANET_NB = { Mercury: "Merkur" };
-function placePeaks(list) {
-  const dpr = devicePixelRatio || 1, snap = (v) => Math.round(v * dpr) / dpr;
-  const w = hero.clientWidth;
-  for (const p of list) {
-    let el = marks.get(p.name);
-    if (!el) {
-      el = document.createElement("span");
-      el.className = p.kind === "planet" ? "peak planet" : "peak";
-      if (p.kind === "funicular") {
-        /* Fløibanen: what the cars are doing, by Fløyen's timetable. */
-        el.className = "peak funicular";
-        el.innerHTML = `<b></b><i><span lang="nb"></span><span lang="en"></span></i>`;
-        el.firstChild.textContent = p.name;
-      } else if (p.kind === "planet") {
-        /* A planet: its name, and how long its light took to get here. */
-        el.innerHTML = `<b><span lang="nb"></span><span lang="en"></span></b><i><span lang="nb"></span><span lang="en"></span></i>`;
-        el.firstChild.firstChild.textContent = PLANET_NB[p.name] || p.name;
-        el.firstChild.lastChild.textContent = p.name;
-      } else {
-        el.innerHTML = `<b></b><i></i><em><span lang="nb"></span><span lang="en"></span></em>`;
-        el.firstChild.textContent = p.name;
-        el.children[1].textContent = num(p.ele, 0) + "\u00a0m";
-        summitWeather(el, p);
-      }
-      peaksEl.appendChild(el);
-      marks.set(p.name, el);
-    }
-    if (p.kind === "funicular") {
-      const t = p.trip, hm = (h, i) => {
-        const m = Math.round(h * 60) % 1440;
-        return String(Math.floor(m / 60)).padStart(2, "0") + (i ? ":" : ".") + String(m % 60).padStart(2, "0");
-      };
-      const nb = t.active ? `${t.up} på vei opp` : `${t.next.first ? "Første" : "Neste"} avgang ${hm(t.next.hour, 0)}`;
-      const en = t.active ? `${t.up} on the way up` : `${t.next.first ? "First" : "Next"} departure ${hm(t.next.hour, 1)}`;
-      if (el.dataset.say !== nb) {
-        el.dataset.say = nb;
-        el.lastChild.firstChild.textContent = nb;
-        el.lastChild.lastChild.textContent = en;
-      }
-    } else if (p.kind === "planet") {
-      const m = Math.round(p.lightMin);
-      if (el.dataset.lm !== String(m)) {
-        el.dataset.lm = String(m);
-        el.lastChild.firstChild.textContent = m + " lysminutter unna";
-        el.lastChild.lastChild.textContent = m + " light-minutes away";
-      }
-    }
-  }
-
-  /* Where each shown plaque's text runs. Near an edge of a narrow screen a
-     centred plaque would not fit: it becomes a flag instead, its text set
-     from the hairline inward, so the line still stands at the text's edge
-     on the spot it names rather than somewhere under the middle. */
-  /* In a very low window a summit can stand so high that its plaque would lie
-     on the top bar: 104 px is the bar and the plaque over its hairline. */
-  const top = Math.max(0.08, 104 / hero.clientHeight);
-  const shown = list.filter((p) => !p.hidden && p.y > top).sort((a, b) => a.x - b.x);
-  const span = new Map();
-  for (const p of shown) {
-    const px = p.x * w, half = marks.get(p.name).offsetWidth / 2;
-    const flag = px - half < 8 ? "l" : px + half > w - 8 ? "r" : "";
-    const nudge = flag === "l" ? half : flag === "r" ? -half : 0;
-    span.set(p.name, { px, nudge, flag, l: px + nudge - half, r: px + nudge + half });
-  }
-  /* Two plaques closer than a plaque's width stagger onto two rows. The one
-     lifted is the one whose hairline then runs clear of the other's text. */
-  let lastX = -1e9, row = 0, prev = null;
-  const rows = new Map();
-  for (const p of shown) {
-    const px = p.x * w;
-    row = px - lastX < 120 ? 1 - row : 0;
-    rows.set(p.name, row);
-    if (row && prev && rows.get(prev.name) === 0) {
-      const a = span.get(prev.name), b = span.get(p.name);
-      if (b.px > a.l && b.px < a.r && !(a.px > b.l && a.px < b.r)) { rows.set(prev.name, 1); rows.set(p.name, 0); row = 0; }
-    }
-    lastX = px; prev = p;
-  }
-  /* A phone has no room for a second row: there the plaque that would be
-     lifted is left out, rather than stacked over the other with a long
-     hairline running past it. */
-  if (w < 640) for (const [name, r] of rows) if (r) rows.delete(name);
-  /* A lifted plaque whose text runs over the one below it rises clear of
-     that one's text, not just a row. */
-  const lift = new Map(), h = peaksEl.clientHeight;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const textH = (el) => [...el.children].reduce((sum, c) => sum + c.offsetHeight, 0);
-  shown.forEach((p, i) => {
-    if (!rows.get(p.name)) return;
-    const a = span.get(p.name);
-    let px = 3.4 * rem;
-    for (const q of [shown[i - 1], shown[i + 1]]) {
-      if (!q || rows.get(q.name)) continue;
-      const b = span.get(q.name);
-      if (a.l < b.r + 8 && b.l < a.r + 8)
-        px = Math.max(px, (p.y - q.y) * h + 1.6 * rem + textH(marks.get(q.name)) + 6);
-    }
-    lift.set(p.name, px.toFixed(1) + "px");
-  });
-  for (const p of list) {
-    const el = marks.get(p.name);
-    const on = rows.has(p.name);
-    el.classList.toggle("on", on);
-    if (on) {
-      const { nudge, flag } = span.get(p.name);
-      if ((el.dataset.flag || "") !== flag) el.dataset.flag = flag;
-      el.style.setProperty("--lift", lift.get(p.name) || "1.6rem");
-      /* On whole device pixels: a plaque between pixels is drawn soft, and
-         the drift moves it less than a pixel a second. */
-      const x = snap(p.x * w + nudge - el.offsetWidth / 2), y = snap(p.y * h - el.offsetHeight);
-      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    }
-  }
-  for (const [name, el] of marks) if (!list.some((p) => p.name === name)) el.classList.remove("on");
-}
-
 /* ---------------------------------------------------------- the bar's ink */
 
 /* Over the scene the bar has no pane: its type is dark over a bright sky and
@@ -334,17 +193,15 @@ function placePeaks(list) {
    either way. Rain takes light out of the sky, so then it changes a degree
    earlier: dark type on mid blue passes on paper and still reads as weak.
    Within half a degree of the line the ink holds, so a sun on it does not
-   flicker it. Before the scene is live the still decides.
-   The summit plaques below the bar take the same ink, and under a dark sky
-   the name gets a soft shade behind it (first.css). */
+   flicker it. Before the scene is live it is light: the still is a night.
+   Under a dark sky the name gets a soft shade behind it (first.css). */
 const topbar = document.querySelector(".topbar");
 const INK_SUN = -4.5, INK_HOLD = 0.5;
 function setInk(sun, wet, broken) {
   if (wet) sun -= 1;
-  const light = document.documentElement.dataset.light;
-  const now = topbar.dataset.ink || (light === "blue" || light === "night" ? "light" : "dark");
+  const now = topbar.dataset.ink || "light";
   const next = now === "dark" ? (sun < INK_SUN - INK_HOLD ? "light" : "dark") : (sun > INK_SUN + INK_HOLD ? "dark" : "light");
-  for (const el of [topbar, peaksEl, hero]) if (el && el.dataset.ink !== next) el.dataset.ink = next;
+  for (const el of [topbar, hero]) if (el && el.dataset.ink !== next) el.dataset.ink = next;
   /* A shower at dusk leaves holes of bright sky, and one may lie behind the
      light type: the veil is thicker then (first.css). */
   topbar.classList.toggle("is-broken", !!broken);
@@ -445,6 +302,28 @@ function moment(name) {
   }
 }
 
+/* From one sky to another: the picture that was there lies over the new one
+   and fades, so going from the aurora to a bright noon is a dissolve and never
+   a flash. The picture is copied as it is drawn (scene.js: grab); one still
+   fading when the next begins is kept under it as far as it had come. */
+let was = null, wasOff = 0;
+function dissolve(api, change) {
+  if (reduced || !hero.classList.contains("is-live") || document.hidden) { change(); return; }
+  api.grab((cv) => {
+    if (!was) { was = document.createElement("canvas"); was.className = "was"; canvas.after(was); }
+    const left = was.width === cv.width && was.height === cv.height ? +getComputedStyle(was).opacity : 0;
+    if (!left) { was.width = cv.width; was.height = cv.height; }
+    const g = was.getContext("2d");
+    g.globalAlpha = 1 - left;
+    g.drawImage(cv, 0, 0);
+    was.classList.remove("is-off");
+    change();
+    /* A few frames for the new sky to be gathered and the eye to adapt. */
+    clearTimeout(wasOff);
+    wasOff = setTimeout(() => was.classList.add("is-off"), 260);
+  });
+}
+
 function timeControl(api) {
   const toggle = hero.querySelector("[data-time-toggle]");
   const panel = hero.querySelector("[data-time-panel]");
@@ -459,13 +338,17 @@ function timeControl(api) {
 
   const picks = [...panel.querySelectorAll("[data-moment]")];
   const show = (ms, jump, pick) => {
-    api.setTime(ms, jump);
-    if (ms == null) pick = "now";
+    /* The aurora belongs to its own night: winding the clock leaves it, for
+       the same hour today. */
+    const storm = pick === "storm", left = api.storming && !storm;
+    if (left && ms != null && !pick) {
+      const t = wallClock(Date.now()), v = wallClock(ms);
+      ms = bergenTime(t.year, t.month, t.day, v.hour, v.minute);
+    }
+    const go = () => { if (storm) api.storm(true); else { api.storm(false); api.setTime(ms, jump || left); } sync(); };
+    if (jump || left) dissolve(api, go); else go();
+    if (ms == null && !storm) pick = "now";
     for (const b of picks) b.setAttribute("aria-pressed", String(b.dataset.moment === pick));
-    /* A summit's temperature was for the time it was asked at. */
-    for (const el of hero.querySelectorAll(".peak.open, .peak.asked")) el.classList.remove("open", "asked");
-    hero.classList.toggle("is-pinned", ms != null);
-    sync();
   };
   /* The dial is the time of day on the date being shown. */
   range.addEventListener("input", () => {
@@ -473,31 +356,29 @@ function timeControl(api) {
     show(bergenTime(t.year, t.month, t.day, Math.floor(v / 60), v % 60), false);
   });
   for (const b of picks) {
-    b.setAttribute("aria-pressed", String(b.dataset.moment === "now"));
-    b.addEventListener("click", () => show(moment(b.dataset.moment), true, b.dataset.moment));
+    b.setAttribute("aria-pressed", String(b.dataset.moment === "storm"));
+    b.addEventListener("click", () => show(moment(b.dataset.moment), true, b.dataset.moment === "now" ? null : b.dataset.moment));
   }
-  if (back) back.addEventListener("click", () => { api.storm(false); show(null, true); });
+  /* One button, there and back: Bergen now, or the aurora. */
+  const away = () => api.pinned || api.storming;
+  if (back) back.addEventListener("click", () => show(null, true, away() ? null : "storm"));
 
-  /* Type "nordlys" (or "aurora") anywhere for an imagined storm; again to
-     end it. It needs a dark sky, so by day it moves to tonight at ten. */
+  /* Type "nordlys" (or "aurora") anywhere for the aurora; Esc for now. */
   let typed = "";
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, [contenteditable]")) return;
-    if (e.key === "Escape" && api.storming) { api.storm(false); show(null, true); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, [contenteditable], .time-panel")) return;
+    if (e.key === "Escape" && api.storming) { show(null, true); return; }
     if (e.key.length !== 1) return;
     typed = (typed + e.key.toLowerCase()).slice(-7);
     if (!/(nordlys|aurora)$/.test(typed)) return;
     typed = "";
-    if (api.storming) { api.storm(false); show(null, true); return; }
-    api.storm(true);
-    const t = wallClock(api.time);
-    show(lastSun < -10 ? (api.pinned ? api.time : null) : bergenTime(t.year, t.month, t.day, 23, 0), true);
+    if (!api.storming) show(null, true, "storm");
   });
 
   /* Or drag sideways across the sky: the width of the screen is a day. */
   let drag = null;
   hero.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("a, button, input, label, .hero-in, .hero-foot, .time-panel, .peak")) return;
+    if (e.button !== 0 || e.target.closest("a, button, input, label, .hero-in, .hero-foot, .time-panel")) return;
     drag = { x: e.clientX, y: e.clientY, t0: api.time, id: e.pointerId, on: false };
   });
   hero.addEventListener("pointermove", (e) => {
@@ -510,7 +391,10 @@ function timeControl(api) {
       hero.setPointerCapture(e.pointerId);
       hero.classList.add("is-scrubbing");
     }
-    show(drag.t0 + dx / hero.clientWidth * 86400000, false);
+    const ms = drag.t0 + dx / hero.clientWidth * 86400000, left = api.storming;
+    show(ms, false);
+    /* It landed on today: the rest of the drag counts from there. */
+    if (left) { const t = wallClock(Date.now()), v = wallClock(ms); drag.t0 += bergenTime(t.year, t.month, t.day, v.hour, v.minute) - ms; }
   });
   const end = () => { drag = null; hero.classList.remove("is-scrubbing"); };
   hero.addEventListener("pointerup", end);
@@ -524,8 +408,9 @@ function timeControl(api) {
     if (out) out.textContent = String(t.hour).padStart(2, "0") + (document.documentElement.dataset.lang === "en" ? ":" : ".") + String(t.minute).padStart(2, "0");
     for (const el of hero.querySelectorAll("[data-live]"))
       el.textContent = api.storming ? el.dataset.storm : api.pinned ? el.dataset.pinned : el.dataset.live;
-    if (back) back.hidden = !api.pinned && !api.storming;
+    if (back) { back.hidden = false; back.classList.toggle("is-here", !away()); }
     hero.classList.toggle("is-storm", api.storming);
+    hero.classList.toggle("is-pinned", api.pinned);
   }
   sync();
   return sync;
@@ -596,23 +481,22 @@ async function go(gl) {
   hero.classList.add("is-loading");
   let api, syncClock = () => {}, syncName = () => {}, syncShade = () => {};
   try {
-    const { start } = await import("./bergen/scene.js?v=46");
+    const { start } = await import("./bergen/scene.js?v=47");
     api = await start(canvas, {
       still: reduced,
+      storm: true,
       shade: shadeBoxes(),
       onFirstFrame() {
-        hero.classList.remove("is-loading");
+        hero.classList.remove("is-loading", "is-still");
         hero.classList.add("is-live");
         /* Only now is "not a picture" true. */
         for (const el of hero.querySelectorAll("[data-live]")) el.textContent = el.dataset.live;
       },
-      onLabels: placePeaks,
       onSlow(ms) { console.info(`Bergen is drawn once a minute: this device took ${Math.round(ms)} ms a frame.`); },
       onState(s) {
         setInk(s.sun.apparent, s.wet, s.rain && s.rain.broken);
         syncName();
         syncShade();
-        lastSun = s.sun.apparent;
         if (readNb) writeLine(readNb, line(s, 0));
         if (readEn) writeLine(readEn, line(s, 1));
         syncClock();
@@ -625,7 +509,6 @@ async function go(gl) {
     return;
   }
   window.__bergen = api;
-  bergenApi = api;
   syncClock = timeControl(api);
   syncName = nameSheet(api);
   syncShade = shadeSync(api);

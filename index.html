@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alexander Fomin · nettsider og programvare</title>
-<meta name="description" content="Alexander Fomin er programvareingeniør i SoulScaler og bygger nettsider og programvare for norske bedrifter. Forsiden er Bergen akkurat nå, tegnet live i nettleseren fra Kartverkets høydedata.">
+<meta name="description" content="Alexander Fomin er programvareingeniør i SoulScaler og bygger nettsider og programvare for norske bedrifter. Forsiden er Bergen under nordlys eller akkurat nå, tegnet live i nettleseren fra Kartverkets høydedata.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="canonical" href="https://alexanderfomin.no/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="Alexander Fomin · nettsider og programvare">
-<meta property="og:description" content="Bergen akkurat nå, tegnet live i nettleseren: Kartverkets terreng, 11 491 bygninger, sola, månen, stjernene og været som er der nå.">
+<meta property="og:description" content="Bergen tegnet live i nettleseren, under et tenkt nordlys eller akkurat som byen er nå: Kartverkets terreng, 11 491 bygninger, sola, månen, stjernene og været.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://alexanderfomin.no/">
 <meta property="og:locale" content="nb_NO">
@@ -18,30 +18,18 @@
 <meta property="og:image" content="https://alexanderfomin.no/assets/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Alexander Fomin over Bergen i skumringen, tegnet av sidens egen renderer.">
+<meta property="og:image:alt" content="Alexander Fomin over Bergen under nordlys, tegnet av sidens egen renderer.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- first-screen:start -->
 <script>
-/* light.js, copied by tools/first_screen.py */
+/* poster.js, copied by tools/first_screen.py */
 (function () {
-  var d = new Date(), r = Math.PI / 180,
-      n = (d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5,
-      g = 2 * Math.PI * n / 365.25,
-      dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
-          - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g),
-      eot = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
-          - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g)),
-      hour = ((n % 1) * 1440 + eot + 4 * 5.32) / 4 - 180,
-      sun = Math.asin(Math.sin(60.39 * r) * Math.sin(dec)
-          + Math.cos(60.39 * r) * Math.cos(dec) * Math.cos(hour * r)) / r,
-      light = sun >= 4 ? "day" : sun >= -5 ? "dusk" : sun >= -14 ? "blue" : "night",
-      root = document.documentElement,
-      shape = matchMedia("(max-aspect-ratio: 4/5)").matches ? "tall" : "wide",
-      url = "assets/bergen/poster-" + light + "-" + shape + ".webp",
-      link = document.createElement("link"), done = false;
-  root.setAttribute("data-light", light);
-  var show = function () { if (!done) { done = true; root.classList.add("poster-in"); } };
+  var root = document.documentElement,
+      url = "assets/bergen/poster-aurora-" + (matchMedia("(max-aspect-ratio: 4/5)").matches ? "tall" : "wide") + ".webp",
+      link = document.createElement("link"),
+      show = function () { root.classList.remove("poster-wait"); };
+  root.classList.add("poster-wait");
   link.rel = "preload"; link.as = "image"; link.href = url;
   link.setAttribute("fetchpriority", "high");
   link.onload = function () {
@@ -269,23 +257,13 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
 }
 .scene { position: absolute; inset: 0; z-index: -1; }
 .poster, .scene canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.poster { background: url("assets/bergen/poster-dusk-wide.webp") center / cover no-repeat; }
-[data-light="day"] .poster { background-image: url("assets/bergen/poster-day-wide.webp"); }
-[data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-wide.webp"); }
-[data-light="night"] .poster { background-image: url("assets/bergen/poster-night-wide.webp"); }
-@media (max-aspect-ratio: 4/5) {
-  .poster { background-image: url("assets/bergen/poster-dusk-tall.webp"); }
-  [data-light="day"] .poster { background-image: url("assets/bergen/poster-day-tall.webp"); }
-  [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-tall.webp"); }
-  [data-light="night"] .poster { background-image: url("assets/bergen/poster-night-tall.webp"); }
-}
+.poster { background: url("assets/bergen/poster-aurora-wide.webp") center / cover no-repeat; }
+@media (max-aspect-ratio: 4/5) { .poster { background-image: url("assets/bergen/poster-aurora-tall.webp"); } }
 @media (min-aspect-ratio: 37/20) and (max-height: 45rem) { .poster { background-position: 50% 100%; } }
-[data-light] .poster { opacity: 0; transition: opacity .7s ease; }
-[data-light].poster-in .poster { opacity: 1; }
-[data-light="day"] [data-still]:not([data-still="day"]),
-[data-light="blue"] [data-still]:not([data-still="blue"]),
-[data-light="night"] [data-still]:not([data-still="night"]),
-:root:not([data-light="day"]):not([data-light="blue"]):not([data-light="night"]) [data-still]:not([data-still="dusk"]) { display: none; }
+.poster-wait .poster { opacity: 0; }
+.poster { transition: opacity .7s ease; }
+.scene canvas.was { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene canvas.was.is-off { opacity: 0; transition: opacity 1.4s var(--ease); }
 .scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
 .hero.is-live canvas.live { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .scene canvas.live, .poster, .scene::after { transition: none !important; } }
@@ -298,11 +276,6 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
   transition: opacity 1.6s ease;
 }
 .hero.is-live .scene::after { opacity: 0; }
-.peaks {
-  position: absolute; inset: 0; z-index: 2;
-  container-type: size;
-  pointer-events: none;
-}
 .hero-in {
   position: relative;
   align-self: end;
@@ -349,9 +322,9 @@ h1 {
 .hero-foot p { margin: 0; }
 .whatis { display: none; }
 .readout { display: flex; gap: .5rem; align-items: baseline; }
-@media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
+@media (max-width: 40rem) { .readout .minor { display: none; } .readout { text-align: center; } }
 @media (max-width: 40rem) {
-  .readout:has(.rd-lead) .dot { display: none; }
+  .readout .dot { display: none; }
   .rd-lead::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 0; border-radius: 50%; background: var(--dot, var(--ink-2)); transform: translateY(-.05rem); }
 }
 .readout > span { text-wrap: balance; }
@@ -396,9 +369,13 @@ h1 {
 }
 .hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .28); text-decoration: none; }
 .hero-links > *:active, .golive:active { transform: scale(.97); }
-.hero-links > [aria-expanded="true"] { background: #fff; color: #1d1d1f; }
-.time-toggle[hidden] { display: inline-flex !important; visibility: hidden; }
-@media (max-width: 40rem) { .hero-links:has(.time-back:not([hidden])) > a { display: none; } }
+.hero-links > [aria-expanded="true"], .hero-links > .time-back:not(.is-here) { background: #fff; color: #1d1d1f; }
+.hero-links > .time-back:not(.is-here):hover { background: #e8e8ed; }
+.time-back .there, .time-back.is-here .here { display: none; }
+[data-lang="nb"] .time-back.is-here .there[lang="nb"], [data-lang="en"] .time-back.is-here .there[lang="en"] { display: inline; }
+.hero-links > [hidden] { display: inline-flex !important; visibility: hidden; }
+.is-still .hero-links > [hidden] { display: none !important; }
+@media (max-width: 40rem) { .hero:not(.is-still) .hero-links > a { display: none; } }
 .hero.is-scrubbing { cursor: ew-resize; user-select: none; }
 .hero.is-live .scene { cursor: grab; }
 .time-panel {
@@ -477,7 +454,6 @@ h1 {
 .home .topbar { --veil: 0 0 0; --va: .4; transition: background-color .24s var(--ease), --va 1.5s ease; }
 .home .topbar.is-broken { --va: .85; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
-:root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
   --veil: 255 255 255; --va: .44;
   --ink: #111113;
@@ -488,20 +464,14 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   main, .hero-in, .hero-foot { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
-/* A 32-pixel copy of each still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAABQBACdASogABIAPtFWo0uoJKMhsAgBABoJZwDBzCHXFpRe4aJ9PgJ0wkAwAP3MVzbmJ3ahnw+ouDa2V72mudnlrnHK3H+154Zseeuo1OSajjpIphWRkO/21LKt1zX1x7RFIIxd6+mqPD4uLefRabJ5hkg9mBKQyNTqZeAA") center / cover no-repeat; }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAADQBQCdASogABIAPtFcqE2oJSQiKAqpABoJQBYj2n0gBCwXhUqL50XKQzMYz2Bq4QUzGtlespUAAP5bpifD9nb/5vpjRgvbPltcsRWTXdydvZV8cGFScZHy7V+M/YIjYhC9TQkjpekOp9ohpNMnadIYlc8X/XRr90OpNtfzfA0eKAUyAMumWdzsyRn+4qhNt57CoXUSLeREkJp3D2KXmR8JxnN6CVt6m7qPDqL7z7zhAAAA"); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAABQBACdASogABIAPtFYpk2oJKOiMBgIAQAaCWMAACnOUqkJLQ0YeX3jmoYAAP6ew82KBCYTCEmrA/k/i5wkZ+BJP4a5fOmqf0NDEySKwCH/CJQmejYqkO9U1z3x6ePub566GOHUpkAAAA=="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAAAQBACdASogABIAPtFcqU4oJSQiKAqpABoJZwDKABEY34ggJHm/FqHfQAD+8q0Tg04HWUhyO52GvMpPuq+mqLzDh6DIcuLVjyqR47husdq7fdDwNzCbI5aUAAA="); }
+/* A 32-pixel copy of the still, until the still itself arrives. */
+.scene { background: url("data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAADQBACdASogABIAPtFUokuoJKMhsAgBABoJYwCsAB4JChdn6ZUrpPXJz+os7uvh0AD+SATh1FxcOe4e0XzSjizr4h4PdErJz3DcOBeVe/9sOa0jTOAGNc4LBKkFILgw2DWfvjhmJYBXVgAO1YrPFVUglRBo4tw229OMaVY49vCmsZTTH0X826f7z/4B0S0LJYe9gD6QFglwHaWlRbO9vpcq/+ZaxaoJQAA=") center / cover no-repeat; }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAADwAwCdASoQACIAPsFMnkunpCKhtUgA8BgJZQDDNCyuB8U+DI3/iengAP6MMwyLZxJyYW46d7DLRlkntAo5BIleq0HnQ2dbyo5iea8kvdFHmbYjgEoNEH659iXJvOA0AAA="); }
-[data-light="day"] .scene { background-image: url("data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAACwBACdASoQACIAPslSoUunpKMhtVgIAPAZCWQAnTKABrb9Aq/tSTbV/dmAgwI4AP6vnUpYhCbpxHSqs5lY15IZ9MFMrcju8T91uSl2TMyfRYUxGLivO+sSqpR+KKLr+QOGD4xebnk6jSN+4rkR0eWyTyhnIcmR3nVORZn76vRpvoKAW48bqLagAAA="); }
-[data-light="blue"] .scene { background-image: url("data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAABQBACdASoQACIAPslUoUunpKMhtVgIAPAZCWMAnTlBUsAOCymXDqK4YtAAAP5xXhIcrFpn/E6e/yH+5hQ2XZ7h30zr2iWT5Ju0tJ+MywQLrdzMXkGj1XStDNsAAA=="); }
-[data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAACQAwCdASoQACIAPtFUpkuoJKOhqqwBABoJZwDE2BZuZU1oyqZAAP71cqsO1G91+U/rVvZ81W0D4HYTa1AJjU19JdaNXOVABQARagAA"); }
+.scene { background-image: url("data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAADwAwCdASoQACIAPslSoUunpKMhtVgIAPAZCUAVHoFJsBtxe+dKluHMAP7af0/jFYu05xT2L4j2gw4wxf5KOoaUJ2s77fkPvUDYt6sugvWg0YVyxS2o82mh0O8o1uSokoJtM1M+JIro6eTgJluZ61bRUNXi02ZuoZPnAAAA"); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=46" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=46"></noscript>
+<link rel="stylesheet" href="styles.css?v=47" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=47"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 <script>
@@ -578,12 +548,11 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </header>
 
-<!-- Bergen now, drawn in the browser; the still stands in until that runs. -->
+<!-- Bergen, drawn in the browser; the still stands in until that runs. -->
 <section class="hero" id="top">
   <div class="scene" aria-hidden="true">
     <div class="poster"></div>
     <canvas class="live"></canvas>
-    <div class="peaks"></div>
   </div>
 
   <button type="button" class="golive" data-golive hidden>
@@ -598,24 +567,18 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 
   <div class="hero-foot">
     <p class="whatis">
-      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din." data-storm="Et tenkt nordlys. Skriv nordlys igjen eller trykk Esc for å gå tilbake.">Bygget fra Kartverkets laserdata og lyst av den virkelige himmelen over Bergen.</span>
-      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser." data-pinned="A moment other than now, computed in your browser." data-storm="An imagined aurora. Type aurora again or press Esc to go back.">Built from Kartverket’s laser survey and lit by the real sky over Bergen.</span>
+      <span lang="nb" data-live="Ikke et bilde: Bergen akkurat nå, regnet ut i nettleseren din." data-pinned="Et annet øyeblikk enn nå, regnet ut i nettleseren din." data-storm="Et tenkt nordlys over det ekte Bergen.">Bygget fra Kartverkets laserdata.</span>
+      <span lang="en" data-live="Not a picture: Bergen right now, computed in your browser." data-pinned="A moment other than now, computed in your browser." data-storm="An imagined aurora over the real Bergen.">Built from Kartverket’s laser survey.</span>
     </p>
     <p class="readout" data-readout>
       <span class="dot" aria-hidden="true"></span>
-      <span lang="nb" data-still="dusk">Bergen 12. desember 2026 kl. 15.45, et stillbilde fra koden som ellers tegner byen live.</span>
-      <span lang="en" data-still="dusk">Bergen on 12 December 2026 at 15:45, a still from the code that otherwise draws the city live.</span>
-      <span lang="nb" data-still="blue">Bergen 12. desember 2026 kl. 16.50, et stillbilde fra koden som ellers tegner byen live.</span>
-      <span lang="en" data-still="blue">Bergen on 12 December 2026 at 16:50, a still from the code that otherwise draws the city live.</span>
-      <span lang="nb" data-still="night">Bergen 12. desember 2026 kl. 21.30, et stillbilde fra koden som ellers tegner byen live.</span>
-      <span lang="en" data-still="night">Bergen on 12 December 2026 at 21:30, a still from the code that otherwise draws the city live.</span>
-      <span lang="nb" data-still="day">Bergen 20. august 2026 kl. 14.00, et stillbilde fra koden som ellers tegner byen live.</span>
-      <span lang="en" data-still="day">Bergen on 20 August 2026 at 14:00, a still from the code that otherwise draws the city live.</span>
+      <span lang="nb">Et tenkt nordlys over det ekte Bergen, et stillbilde fra koden som ellers tegner byen live.</span>
+      <span lang="en">An imagined aurora over the real Bergen, a still from the code that otherwise draws the city live.</span>
     </p>
     <p class="hero-links">
       <a href="#made"><span lang="nb">Slik er det gjort</span><span lang="en">How it is made</span></a>
       <button type="button" class="time-toggle" data-time-toggle aria-expanded="false" aria-controls="time-panel" hidden><span lang="nb">Spol i tid</span><span lang="en">Move through time</span></button>
-      <button type="button" class="time-back" data-time-back hidden><span lang="nb">Tilbake til nå</span><span lang="en">Back to now</span></button>
+      <button type="button" class="time-back" data-time-back hidden><span class="here" lang="nb">Se Bergen nå</span><span class="here" lang="en">See Bergen now</span><span class="there" lang="nb">Se nordlyset</span><span class="there" lang="en">See the aurora</span></button>
     </p>
     <div class="time-panel" id="time-panel" data-time-panel hidden>
       <label class="dial">
@@ -624,6 +587,7 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
       </label>
       <div class="moments" role="group" data-l10n="moments" aria-label="Øyeblikk">
         <button type="button" data-moment="now"><span lang="nb">Nå</span><span lang="en">Now</span></button>
+        <button type="button" data-moment="storm"><span lang="nb">Nordlys</span><span lang="en">Aurora</span></button>
         <button type="button" data-moment="newyear"><span lang="nb">Nyttårsnatt</span><span lang="en">New Year’s midnight</span></button>
         <button type="button" data-moment="christmas"><span lang="nb">Julaften</span><span lang="en">Christmas Eve</span></button>
         <button type="button" data-moment="darkest"><span lang="nb">Mørkeste dag</span><span lang="en">The darkest day</span></button>
@@ -747,8 +711,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 <div class="wrap">
   <header class="center">
     <h2 id="made-h"><span lang="en">Not a video.<br>Not a photograph.</span><span lang="nb">Ikke en video.<br>Ikke et foto.</span></h2>
-    <p lang="en">The city at the top is drawn by your browser from survey data, with the sun, the moon and the weather as they are over Bergen right now.</p>
-    <p lang="nb">Byen øverst tegnes av nettleseren din fra oppmålingsdata, med sola, månen og været slik de er over Bergen akkurat nå.</p>
+    <p lang="en">The city at the top is drawn by your browser from survey data. The aurora is imagined. Press “See Bergen now” and the sun, the moon and the weather are the real ones.</p>
+    <p lang="nb">Byen øverst tegnes av nettleseren din fra oppmålingsdata. Nordlyset er tenkt. Trykk «Se Bergen nå», så er sola, månen og været de virkelige.</p>
   </header>
 
   <!-- The claim, shown: the points themselves (parts/survey.js), over a still
@@ -805,8 +769,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=46" defer></script>
-<script type="module" src="home.js?v=46"></script>
-<script type="module" src="parts/survey.js?v=46"></script>
+<script src="main.js?v=47" defer></script>
+<script type="module" src="home.js?v=47"></script>
+<script type="module" src="parts/survey.js?v=47"></script>
 </body>
 </html>

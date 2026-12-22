@@ -25,6 +25,7 @@ uniform vec4 uRain;        /* the most it rains anywhere (0: nowhere), the table
 uniform float uTime;       /* seconds, for motion only */
 uniform float uNight;      /* 0 day .. 1 full night, from the sun's altitude */
 uniform vec3 uFlash;       /* fireworks: their light on the cloud and the haze */
+uniform float uStorm;      /* 1 under the imagined aurora the page opens on */
 uniform sampler2D uSky;    /* sky-view table */
 uniform sampler2D uNoise;  /* 256^2 random, tiling */
 uniform sampler2D uFogMap; /* the fog's top and the town's light under it (FOG_BAKE_FS) */
@@ -41,7 +42,9 @@ vec2 skyUV(vec3 d) {
   float v = 0.5 + 0.5 * sign(alt) * sqrt(abs(alt) / (0.5 * PI));
   return vec2(az, v);
 }
-vec3 skyLUT(vec3 d) { return texture(uSky, skyUV(d)).rgb; }
+/* A sky full of aurora is light enough to see by: its glow is part of the
+   sky everything else is lit from. */
+vec3 skyLUT(vec3 d) { return texture(uSky, skyUV(d)).rgb + uStorm * vec3(0.05, 0.62, 0.36) * 6.0e-6 * (0.35 + 0.65 * smoothstep(-0.1, 0.5, d.y)); }
 
 /* The underside of an overcast deck. Inside a cloud light scatters so many
    times that it comes out nearly colourless, so this is the brightness of
@@ -911,7 +914,8 @@ void main() {
   /* Aurora from NOAA's oval: where it is, read off what the oval puts in
      each direction of Bergen's sky; the curtains' folds and rays are noise
      on top of that. */
-  if (uAuroraOn > 0.5 && d.y > 0.0) {
+  if (uStorm > 0.5) {}   /* the imagined one is hung in front (CURTAIN_VS) */
+  else if (uAuroraOn > 0.5 && d.y > 0.0) {
     float az = atan(d.x, -d.z) - uNorthRad;
     float el = asin(clamp(d.y, 0.0, 1.0));
     vec2 A = texture(uAurora, vec2(az / 6.2831853, el / 1.5707963)).rg;
@@ -1037,6 +1041,84 @@ void main() {
     col += vec3(0.9, 0.84, 0.76) * 5.0e-6 * uNight * clamp(uWx.z, 0.0, 1.0) * exp(-max(d.y, 0.0) / 0.12);
   }
   o = vec4(col, 1.0);
+}`;
+
+/* ------------------------------------------------------------------------ */
+/* The aurora the page opens on. Imagined, but hung the way the real one
+   hangs: thin sheets along the magnetic field, so nearly upright, each
+   standing on a winding line far off, its lower edge at one height and
+   sharp, its top a long fade. The line folds back over itself, so a sheet
+   passes behind and in front of itself, and that is what makes curtains of
+   it. Each is a ribbon of triangles, added to the sky; no buffer, the
+   vertex's number says where on the ribbon it is. Heights and distances are
+   in units of the lower edge's height (100 km). */
+export const CURTAINS = 5, CURTAIN_N = 900;
+export const CURTAIN_VS = /* glsl */ `#version 300 es
+precision highp float;
+uniform mat4 uVP;
+uniform vec3 uCam;
+uniform float uMirror;
+uniform float uTime;
+uniform float uAim;      /* where the camera looks, rad */
+out vec3 vS;             /* along the sheet, height over its edge, which sheet */
+out float vSeen;         /* how much of the sheet the eye looks along */
+const float TOP = 3.4;
+vec2 line(float u, float k) {
+  float T = uTime, p = k * 2.1;
+  float base = k < 0.5 ? 9.6 : k < 1.5 ? 14.0 : k < 2.5 ? 7.0 : k < 3.5 ? 4.6 : 2.9;
+  float big = sin(u * (4.3 + 0.7 * k) + p + T * 0.017), mid = u * (10.5 - 0.8 * k) + p * 1.7 - T * 0.05;
+  float small = u * (31.0 - 2.0 * k) + p * 3.0 + T * 0.13;
+  float some = 0.5 + 0.5 * sin(u * 5.1 + p * 2.3 - T * 0.031);
+  float az = u + (0.050 + 0.075 * some) * sin(mid) + 0.016 * (1.3 - some) * sin(small);
+  float D = base * (1.0 + 0.20 * big + (0.07 + 0.13 * some) * cos(mid + 0.5) + 0.03 * cos(small));
+  return vec2(az, D);
+}
+vec2 plan(vec2 l) { return vec2(sin(l.x), cos(l.x)) * l.y; }
+void main() {
+  float k = float(gl_InstanceID), n = float(gl_VertexID >> 1), top = float(gl_VertexID & 1);
+  float du = 2.4 / ${CURTAIN_N}.0, u = n * du - 1.2;
+  vec2 l = line(u, k), a = plan(l), t = plan(line(u + du * 0.5, k)) - plan(line(u - du * 0.5, k));
+  float across = abs(t.x * a.y - t.y * a.x) / max(length(t) * length(a), 1e-6);
+  vSeen = 1.0 / sqrt(across * across + 0.05);
+  float h = top * TOP;
+  /* Near enough the length along the sheet: it grows with both. */
+  vS = vec3(u * 11.0 + 0.55 * l.y + 7.0 * (l.x - u), h, k);
+  float az = l.x + uAim;
+  vec3 d = vec3(sin(az), (1.0 + h) / l.y, -cos(az));
+  if (uMirror > 0.5) d.y = -d.y;
+  gl_Position = uVP * vec4(uCam + d * 1e4, 1.0);
+  gl_Position.z = gl_Position.w * 0.99999;
+}`;
+
+/* Light along the field lines: rays run up the sheet, each to its own
+   height. Green is oxygen from 100 km; over it red oxygen and blue nitrogen
+   in sunlight make violet; the pink hem is nitrogen, in strong storms. */
+export const CURTAIN_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform highp sampler2D uNoise;
+uniform float uTime;
+in vec3 vS;
+in float vSeen;
+out vec4 o;
+float vnoiseS(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return textureLod(uNoise, (i + f + 0.5) / 256.0, 0.0).r;
+}
+void main() {
+  float s = vS.x, h = vS.y, k = vS.z, T = uTime;
+  float wide = vnoiseS(vec2(s * 0.42 + T * 0.035, k * 9.0 + T * 0.02));
+  float ray = vnoiseS(vec2(s * 3.1 - T * 0.10, k * 5.0 + T * 0.11));
+  float fine = vnoiseS(vec2(s * 9.0 + T * 0.13, k * 3.0 + T * 0.3));
+  float lit = smoothstep(0.18, 0.68, wide), r = 0.62 * ray + 0.38 * fine;
+  r *= r;
+  float tall = 0.14 + 0.24 * lit + 0.62 * r;
+  float hem = smoothstep(0.0, 0.035 + 0.05 * (1.0 - lit), h);
+  vec3 c = vec3(0.04, 1.0, 0.34) * exp(-h / tall)
+         + vec3(0.56, 0.06, 1.0) * 1.2 * smoothstep(0.1, 0.8, h) * exp(-h / (tall * 2.4))
+         + vec3(1.0, 0.10, 0.45) * 0.55 * lit * exp(-h * h / 0.003);
+  float weight = k < 0.5 ? 1.0 : k < 1.5 ? 0.65 : k < 2.5 ? 0.9 : 0.6;
+  o = vec4(c * hem * smoothstep(3.4, 2.4, h) * vSeen * (0.05 + lit) * (0.22 + 1.7 * r) * weight * 3.4e-5, 0.0);
 }`;
 
 /* ------------------------------------------------------------------------ */

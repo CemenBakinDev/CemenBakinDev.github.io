@@ -157,15 +157,6 @@ export async function kp() {
   return { kp: last.estimated_kp ?? last.kp_index, time: last.time_tag };
 }
 
-/* The forecast for a summit at its own height. MET's altitude parameter
-   corrects the temperature for height and nothing else (the wind is the
-   model's for that spot, whatever the height), so only the temperature is
-   used from it. Fetched when someone asks, cached until Expires. */
-export async function summit(name, lat, lon, ele) {
-  const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&altitude=${Math.round(ele)}`;
-  return json(url, "bergen.met.summit." + name, 30 * 60000);
-}
-
 /* NOAA's OVATION model: the chance of aurora overhead on a 1 degree grid of
    the whole earth, for half an hour ahead. 155 KB compressed, so it is only
    asked for when it can show (dark, Kp 3 or more, not overcast), and only
@@ -225,19 +216,5 @@ export function skyProfile(coords, lat, lon) {
       });
     }
   }
-  return out;
-}
-
-/* An imagined Kp 9 storm, for the "nordlys" key: the oval drawn by hand as
-   a ring around the geomagnetic pole (80.8 N, 72.7 W), brightest at 58
-   degrees magnetic latitude so that it stands over Bergen. Not data; the
-   readout says so while it is on. */
-export function stormOval() {
-  const D = Math.PI / 180, pl = 80.8 * D, pn = -72.7 * D, out = [];
-  for (let lo = 0; lo < 360; lo++)
-    for (let la = -90; la <= 90; la++) {
-      const m = Math.asin(Math.sin(la * D) * Math.sin(pl) + Math.cos(la * D) * Math.cos(pl) * Math.cos(lo * D - pn)) / D;
-      out.push([lo, la, Math.round(95 * Math.exp(-(((m - 58) / 4.5) ** 2)))]);
-    }
   return out;
 }

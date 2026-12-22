@@ -1,22 +1,22 @@
-/* Bergen, now. The opening field of alexanderfomin.no.
+/* Bergen, now or under an imagined aurora (options.storm). The opening
+   field of alexanderfomin.no.
 
    start(canvas, options) loads the baked terrain and stars, asks MET Norway
    and NOAA for the conditions, and draws the city at this instant until the
    field leaves the screen. Everything it knows it also reports through
-   options.onState, so the page can print what it is showing, and the summit
-   positions through options.onLabels.
+   options.onState, so the page can print what it is showing.
 
    It is decoration with a claim attached: the canvas is aria-hidden, the page
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=46";
-import * as W from "./weather.js?v=46";
-import * as C from "./calendar.js?v=46";
-import * as FB from "./floibanen.js?v=46";
-import * as O from "./ocean.js?v=46";
-import * as RN from "./rain.js?v=46";
-import { Renderer, FW_MAX } from "./renderer.js?v=46";
+import * as A from "./astro.js?v=47";
+import * as W from "./weather.js?v=47";
+import * as C from "./calendar.js?v=47";
+import * as FB from "./floibanen.js?v=47";
+import * as O from "./ocean.js?v=47";
+import * as RN from "./rain.js?v=47";
+import { Renderer, FW_MAX } from "./renderer.js?v=47";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -852,10 +852,15 @@ export async function start(canvas, opts = {}) {
 
   let wx = null, fc = null, kpNow = 0, seaFc = null;
   const conditions = { status: "loading", wx: null, kp: null };
+  /* The imagined aurora (curtains in shaders.js) hangs over one night of its
+     own: no moon, Orion on its way up over the town, no Christmas lights.
+     The stills the page opens on are of the same moment. */
+  const STORM_AT = Date.UTC(2026, 10, 9, 21, 30);
+  let storm = !!opts.storm;
   /* The clock. Normally the visitor's; pinned, it runs on from a chosen
      moment, so a preset still moves (the rockets fly, the stars turn). */
   const clock = opts.now || (() => Date.now());
-  let pinned = null;
+  let pinned = storm ? { ms: STORM_AT, at: performance.now() } : null;
   const now = () => (pinned ? pinned.ms + (performance.now() - pinned.at) : clock());
   /* The time drawn goes to the time chosen instead of leaping there: a pixel
      on the dial is some minutes and a press can be half a day, so the light
@@ -895,9 +900,8 @@ export async function start(canvas, opts = {}) {
   const fcAt = { key: -1, fc: null, wx: null };
   const sky = { key: -1, list: null, buf: null };
   /* NOAA's aurora oval, asked for only when it could show. */
-  const aur = { at: 0, loading: false, on: false, forced: false };
+  const aur = { at: 0, loading: false, on: false };
   function aurora(sunAlt, cloud) {
-    if (aur.forced) return true;
     const want = !pinned && !override && sunAlt < -6 && kpNow >= 3 && cloud < 0.85;
     if (want && !aur.loading && Date.now() - aur.at > 10 * 60000) {
       aur.loading = true;
@@ -908,10 +912,9 @@ export async function start(canvas, opts = {}) {
     return want && aur.on;
   }
   const FALLBACK = { temperature: 6, cloud: 0.85, cloudLow: 0.3, fog: 0, humidity: 0.85, windFrom: 200, wind: 4, rain: 0 };
-  let storm = false;
   function weatherAt(ms) {
     if (override) return [override, "override"];
-    if (storm) return [{ temperature: -4, cloud: 0.05, cloudLow: 0, fog: 0, humidity: 0.7, windFrom: 90, wind: 2, rain: 0, symbol: null }, "storm"];
+    if (storm) return [{ temperature: -4, cloud: 0, cloudLow: 0, fog: 0, humidity: 0.7, windFrom: 90, wind: 2, rain: 0, symbol: null }, "storm"];
     if (!pinned) return [wx || FALLBACK, wx ? "now" : "fallback"];
     const key = Math.floor(ms / 60000);
     if (fcAt.key !== key || fcAt.fc !== fc) { fcAt.key = key; fcAt.fc = fc; fcAt.wx = fc && W.conditionsAt(fc, ms); }
@@ -1155,7 +1158,7 @@ export async function start(canvas, opts = {}) {
       rain: wet,
       sea: seaFor(c, waveAt(ms, wxSource), tSec),
       wx2: [c.temperature, windTo, c.wind, c.humidity],
-      mie, kp: opts.kp ?? kpNow, night, high,
+      mie, storm, kp: opts.kp ?? kpNow, night, high,
       wb: whiteBalance(sunT, s.apparent, Math.max(c.cloud, c.cloudLow)),
       /* Snow lies above roughly where it would be falling as snow, and in
          Bergen almost never down by the water. A guess, and not claimed. */
@@ -1220,103 +1223,12 @@ export async function start(canvas, opts = {}) {
     return { corners: nm.corners, gain: NAME_GAIN * (1 + 0.5 * smooth(0.95, 0.5, aspect)) * fade * nm.here };
   }
 
-  /* ------------------------------------------------------------- labels */
-
-  /* Where world point p lands on screen (0..1 across and down), bent by
-     the earth like the terrain; null when it is behind the camera or off
-     the edges. */
-  function onScreen(f, p) {
-    const v = f.vp;
-    const cx = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12];
-    const cy = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13];
-    const cw = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15];
-    if (cw <= 0) return null;
-    const x = (cx / cw * 0.5 + 0.5), y = (1 - (cy / cw * 0.5 + 0.5));
-    if (x < 0.02 || x > 0.98 || y < 0 || y > 1) return null;
-    return { x, y };
-  }
-  /* Is a point d metres off hidden behind a nearer ridge? March the sight line. */
-  function behind(f, p, d) {
-    for (let k = 1; k < 120; k++) {
-      const t = k / 120;
-      if (t > 0.97) break;
-      const qx = f.cam[0] + (p[0] - f.cam[0]) * t, qz = f.cam[2] + (p[2] - f.cam[2]) * t;
-      const qy = f.cam[1] + (p[1] - f.cam[1]) * t;
-      const dd = d * t;
-      if (heightAt(data, qx, qz) - dd * dd / (2 * 6371e3 / 0.87) > qy + 3) return true;
-    }
-    return false;
-  }
-
-  /* Is a point y metres up mostly in the low cloud? The same base and
-     blend as the terrain's (fogged in shaders.js), so a plaque goes when
-     its summit does and never names a patch of grey. */
-  function clouded(f, y) {
-    const low = f.wx[1], base = 520 - 260 * low, t = Math.min(1, Math.max(0, (y - base) / 180));
-    return t * t * (3 - 2 * t) * low > 0.5;
-  }
-
-  /* Or behind so much rain that nothing of it is left to name? And, for a
-     planet: is there a shower's cloud before it? */
-  const wetAz = (x, z) => ((Math.atan2(x, -z) / D2R - cam0.heading + 540) % 360) - 180;
-  function rained(f, p, d) {
-    return f.rain.u[0] > 0 && RN.through(f.rain.table, wetAz(p[0] - f.cam[0], p[2] - f.cam[2]), d, f.rain.u[2]) < 0.12;
-  }
-
-  function labels(f) {
-    if (!opts.onLabels) return;
-    const out = [];
-    for (const s of data.summits) {
-      const d = Math.hypot(s.x - f.cam[0], s.z - f.cam[2]);
-      const p = [s.x, s.grid - d * d / (2 * 6371e3 / 0.87), s.z, 1];
-      const at = onScreen(f, p);
-      if (!at) continue;
-      out.push({ name: s.name, ele: s.ele, grid: s.grid, lat: s.lat, lon: s.lon, x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, s.grid) || rained(f, p, d), dist: d });
-    }
-    /* Fløibanen: a plaque over its upper station, saying what the cars are
-       doing. */
-    if (f.funicular) {
-      const P = funicular.json.cars[0].path, top = P[P.length - 1];
-      const d = Math.hypot(top[0] - f.cam[0], top[2] - f.cam[2]);
-      const p = [top[0], top[1] + 6 - d * d / (2 * 6371e3 / 0.87), top[2], 1];
-      const at = onScreen(f, p);
-      if (at) out.push({ name: "Fløibanen", kind: "funicular", x: at.x, y: at.y, hidden: behind(f, p, d) || clouded(f, top[1]) || rained(f, p, d), dist: d, trip: f.funicular.state });
-    }
-    /* A planet gets a label when you could see it there: above the hills,
-       the sky dark enough for its brightness, and not behind cloud. */
-    const sunAlt = f.sun.apparent, cover = Math.min(1, f.wx[0] * 1.1 + f.wx[2]);
-    for (const q of f.planetList || []) {
-      const W = f.starW, v = q.dir;
-      const d = [W[0] * v[0] + W[1] * v[1] + W[2] * v[2], W[3] * v[0] + W[4] * v[1] + W[5] * v[2], W[6] * v[0] + W[7] * v[1] + W[8] * v[2]];
-      const alt = Math.asin(d[1]) / D2R;
-      const airmass = 1 / (Math.max(d[1], 0) + 0.025 * Math.exp(-11 * Math.max(d[1], 0)));
-      const seen = q.mag + 0.18 * airmass;
-      /* Naked-eye limit against the twilight: magnitude 1 at the sun 6
-         degrees down, 6 in full night, -4 just after sunset. */
-      const limit = sunAlt > -2 ? -99 : Math.min(6, -4 + (-2 - sunAlt) * 1.25);
-      if (alt < 0.3 || seen > limit || cover > 0.75) continue;
-      const p = [f.cam[0] + d[0] * 2e4, f.cam[1] + d[1] * 2e4, f.cam[2] + d[2] * 2e4];
-      const at = onScreen(f, p);
-      if (!at) continue;
-      const { x, y } = at;
-      let hidden = f.rain.u[0] > 0 && RN.rainAt(f.rain.table, wetAz(d[0], d[2]), Math.min(RN.FAR, 1340 * Math.hypot(d[0], d[2]) / d[1])) > 0.4;
-      const half = data.grid.w * data.grid.res / 2;
-      for (let k = 1; k <= 160 && !hidden; k++) {
-        const t = 250 * k, qx = f.cam[0] + d[0] * t, qz = f.cam[2] + d[2] * t;
-        if (Math.abs(qx) > half || Math.abs(qz) > half) break;
-        if (heightAt(data, qx, qz) - t * t / (2 * 6371e3 / 0.87) > f.cam[1] + d[1] * t) hidden = true;
-      }
-      out.push({ name: q.name, kind: "planet", x, y, hidden, mag: q.mag, lightMin: q.dist * 8.316746 });
-    }
-    opts.onLabels(out);
-  }
-
   /* --------------------------------------------------------------- loop */
 
   /* Frames left to draw of a scene that does not loop, for the edges to be
      gathered (RESOLVE_FS), all at the moment the first was drawn. */
   let settle = 0, held = 0;
-  let raf = 0, lastT = 0, frames = 0, acc = 0, worst = 0, lastScaleChange = 0, lastLabels = 0, first = true;
+  let raf = 0, lastT = 0, frames = 0, acc = 0, worst = 0, lastScaleChange = 0, lastState = 0, first = true;
   /* The first two seconds after the first frame are not judged: shaders
      compile on their first draw and the late data lands, so frames run at
      33-50 ms there on any machine, and a verdict on them dropped the
@@ -1371,7 +1283,8 @@ export async function start(canvas, opts = {}) {
     R.render(f);
     if (first) { first = false; warmUntil = t + 2000; opts.onFirstFrame && opts.onFirstFrame(); }
     askRadar();
-    if (t - lastLabels > 400) { labels(f); lastLabels = t; opts.onState && opts.onState(stateFor(f)); }
+    if (state.grab) { const g = state.grab; state.grab = null; g(canvas); }
+    if (t - lastState > 400) { lastState = t; opts.onState && opts.onState(stateFor(f)); }
 
     /* Hold the frame rate by moving the resolution, not by dropping
        frames: the GPU this lands on is unknown. */
@@ -1440,29 +1353,20 @@ export async function start(canvas, opts = {}) {
     setTime(ms, jump) {
       pinned = ms == null ? null : { ms, at: performance.now() };
       glide.lag = jump || glide.last === null ? 0 : now() - glide.last;
-      lastLabels = 0;
+      /* A cut to another day takes its sea, fog and rain with it, or a calm
+         night after a gale waits half a minute for its mirror. */
+      if (jump) { sea.key = sea.next = sea.job = sea.target = sea.cur = null; fogEase.v = null; rain.cur = null; }
+      lastState = 0;
       if (reduced || slow) api.redraw();
     },
     get time() { return now(); },
-    /* The imagined storm on a clear night, or back to the real sky. */
-    storm(on) {
-      storm = !!on;
-      api.auroraProfile(storm ? W.skyProfile(W.stormOval(), LAT, LON) : null);
-    },
+    /* Hands the canvas over right after the next frame is drawn, while its
+       picture can still be copied (a canvas does not keep it). */
+    grab(fn) { state.grab = fn; },
+    /* The imagined aurora, on its own night, or the real sky again; setTime
+       then says which moment of it. */
+    storm(on) { storm = !!on; if (storm) api.setTime(STORM_AT, true); },
     get storming() { return storm; },
-    /* Draw a given sky profile as the aurora (null: back to NOAA's). */
-    auroraProfile(prof) {
-      aur.forced = !!prof;
-      if (prof) R.setAurora(prof); else { R.setAurora(null); aur.on = false; aur.at = 0; }
-      if (reduced || slow) api.redraw();
-    },
-    /* A summit's temperature at its own height at the time being shown, or
-       null when MET's forecast does not reach that far. */
-    async summitTemp(p) {
-      const f = await W.summit(p.name, p.lat, p.lon, p.ele);
-      const c = W.conditionsAt(f, now());
-      return c ? c.temperature : null;
-    },
     get pinned() { return !!pinned; },
     /* The name's type (a canvas, white on clear) and where it lies on the
        canvas, as fractions: box [left, top, right, bottom], and its foot
@@ -1499,7 +1403,8 @@ export async function start(canvas, opts = {}) {
     renderer: R, data,
   };
 
-  await Promise.race([refreshWeather(), new Promise((r) => setTimeout(r, opts.weatherWait ?? 1500))]);
+  /* The imagined night needs no forecast to be drawn: it is there at once. */
+  await Promise.race([refreshWeather(), new Promise((r) => { if (storm) r(); }), new Promise((r) => setTimeout(r, opts.weatherWait ?? 1500))]);
   setInterval(refreshWeather, 10 * 60000);
   api.play();
   return api;

@@ -22,7 +22,7 @@
    trip six minutes. Which car goes up is not published: here they take
    turns, counted from the first trip of 2026 with Rødhette going up. */
 
-import { local } from "./calendar.js?v=46";
+import { local } from "./calendar.js?v=47";
 
 const V = 4.0, ACC = 0.5, STOPPING = 360;
 /* Lit from a few minutes before the first trip until just after the last. */

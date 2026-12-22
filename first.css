@@ -227,29 +227,19 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
 }
 .scene { position: absolute; inset: 0; z-index: -1; }
 .poster, .scene canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* Four stills, one for each kind of light: light.js picks one in the head
-   by the sun over Bergen, and fades it in over its blurred copy once it can
-   be drawn. Without JavaScript the page shows dusk, at once. */
-.poster { background: url("assets/bergen/poster-dusk-wide.webp") center / cover no-repeat; }
-[data-light="day"] .poster { background-image: url("assets/bergen/poster-day-wide.webp"); }
-[data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-wide.webp"); }
-[data-light="night"] .poster { background-image: url("assets/bergen/poster-night-wide.webp"); }
-@media (max-aspect-ratio: 4/5) {
-  .poster { background-image: url("assets/bergen/poster-dusk-tall.webp"); }
-  [data-light="day"] .poster { background-image: url("assets/bergen/poster-day-tall.webp"); }
-  [data-light="blue"] .poster { background-image: url("assets/bergen/poster-blue-tall.webp"); }
-  [data-light="night"] .poster { background-image: url("assets/bergen/poster-night-tall.webp"); }
-}
+/* A still of the aurora the scene opens on: poster.js starts fetching it in
+   the head and fades it in over its blurred copy once it can be drawn.
+   Without JavaScript it shows at once. */
+.poster { background: url("assets/bergen/poster-aurora-wide.webp") center / cover no-repeat; }
+@media (max-aspect-ratio: 4/5) { .poster { background-image: url("assets/bergen/poster-aurora-tall.webp"); } }
 /* In a low window the live scene looks further down, to keep the town over the
    type (scene.js: setLift); the still shows its lower part to match. */
 @media (min-aspect-ratio: 37/20) and (max-height: 45rem) { .poster { background-position: 50% 100%; } }
-[data-light] .poster { opacity: 0; transition: opacity .7s ease; }
-[data-light].poster-in .poster { opacity: 1; }
-/* The caption under the name says which still it is. */
-[data-light="day"] [data-still]:not([data-still="day"]),
-[data-light="blue"] [data-still]:not([data-still="blue"]),
-[data-light="night"] [data-still]:not([data-still="night"]),
-:root:not([data-light="day"]):not([data-light="blue"]):not([data-light="night"]) [data-still]:not([data-still="dusk"]) { display: none; }
+.poster-wait .poster { opacity: 0; }
+.poster { transition: opacity .7s ease; }
+/* The picture being left, over the one arriving (home.js: dissolve). */
+.scene canvas.was { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene canvas.was.is-off { opacity: 0; transition: opacity 1.4s var(--ease); }
 /* The live frame fades in over the still one; until then (and for anyone it
    cannot run for) the still is simply what is there. */
 .scene canvas.live { opacity: 0; transition: opacity 1.6s ease; }
@@ -272,15 +262,6 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; }
   transition: opacity 1.6s ease;
 }
 .hero.is-live .scene::after { opacity: 0; }
-
-
-/* The summit plaques' layer: here, as it is in the page from the start; the
-   plaques themselves are styled in styles.css. */
-.peaks {
-  position: absolute; inset: 0; z-index: 2;
-  container-type: size;
-  pointer-events: none;
-}
 
 /* The name in the middle of the picture, what it does above it; the band of
    water under it is where its reflection falls, so nothing is set there. */
@@ -340,13 +321,13 @@ h1 {
 .hero-foot p { margin: 0; }
 .whatis { display: none; }
 .readout { display: flex; gap: .5rem; align-items: baseline; }
-@media (max-width: 40rem) { .readout .minor { display: none; } .readout { position: relative; text-align: center; } .readout .dot { position: absolute; left: -.85rem; top: .42rem; } }
+@media (max-width: 40rem) { .readout .minor { display: none; } .readout { text-align: center; } }
 /* On a phone the two lines are centred and rarely as long as each other: once
    they are there the dot stands in the first, by its text, and is centred
    with it. Hung outside the text it took no room, and the line, dot and
    all, sat visibly left of the one under it and of the buttons (2026-12-21). */
 @media (max-width: 40rem) {
-  .readout:has(.rd-lead) .dot { display: none; }
+  .readout .dot { display: none; }
   .rd-lead::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 0; border-radius: 50%; background: var(--dot, var(--ink-2)); transform: translateY(-.05rem); }
 }
 .readout > span { text-wrap: balance; }
@@ -401,12 +382,16 @@ h1 {
 }
 .hero-links > *:hover, .golive:hover, .hero .field-meta > a:hover { background: rgb(255 255 255 / .28); text-decoration: none; }
 .hero-links > *:active, .golive:active { transform: scale(.97); }
-.hero-links > [aria-expanded="true"] { background: #fff; color: #1d1d1f; }
-/* The switch appears when the live scene does; its place is kept from the
-   start, so the caption and the name above it do not jump when it comes. */
-.time-toggle[hidden] { display: inline-flex !important; visibility: hidden; }
-/* On a phone the way back takes the link's place, so the row stays one row. */
-@media (max-width: 40rem) { .hero-links:has(.time-back:not([hidden])) > a { display: none; } }
+.hero-links > [aria-expanded="true"], .hero-links > .time-back:not(.is-here) { background: #fff; color: #1d1d1f; }
+.hero-links > .time-back:not(.is-here):hover { background: #e8e8ed; }
+.time-back .there, .time-back.is-here .here { display: none; }
+[data-lang="nb"] .time-back.is-here .there[lang="nb"], [data-lang="en"] .time-back.is-here .there[lang="en"] { display: inline; }
+/* The two buttons appear when the live scene does; their place is kept from
+   the start, so nothing jumps when they come, and given up if it never does. */
+.hero-links > [hidden] { display: inline-flex !important; visibility: hidden; }
+.is-still .hero-links > [hidden] { display: none !important; }
+/* A phone has room for two in a row: the link is further down the page too. */
+@media (max-width: 40rem) { .hero:not(.is-still) .hero-links > a { display: none; } }
 .hero.is-scrubbing { cursor: ew-resize; user-select: none; }
 .hero.is-live .scene { cursor: grab; }
 
@@ -490,10 +475,9 @@ h1 {
 /* Over the scene the bar has no pane and no edge. Its type is light over a
    dark sky and dark over a bright one, each with a faint veil behind it that
    fades out below the bar: a shade under light type, a haze of white under
-   dark. home.js picks by the sun (setInk); until the scene is live the still
-   decides: day and dusk are bright at the top, the blue hour and night are
-   not, and a page without the light attribute (the 404, or no JavaScript)
-   shows dusk. Past 8 px of scroll the ordinary bar takes over. */
+   dark. home.js picks by the sun (setInk); until the scene is live it is
+   light, over the still's night. Past 8 px of scroll the ordinary bar takes
+   over. */
 .home .topbar::before {
   content: "";
   position: absolute; inset: 0 0 -6rem;
@@ -510,7 +494,6 @@ h1 {
 .home .topbar { --veil: 0 0 0; --va: .4; transition: background-color .24s var(--ease), --va 1.5s ease; }
 .home .topbar.is-broken { --va: .85; }
 .home .topbar:is(.is-scrolled, .menu-open)::before { opacity: 0; }
-:root:is([data-light="day"], [data-light="dusk"], :not([data-light])) .home .topbar:not(.is-scrolled, .menu-open, [data-ink="light"]),
 .home .topbar[data-ink="dark"]:not(.is-scrolled, .menu-open) {
   --veil: 255 255 255; --va: .44;
   --ink: #111113;
