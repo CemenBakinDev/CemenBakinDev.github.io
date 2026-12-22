@@ -16,10 +16,10 @@
    exponentially outward, so the mesh is dense where the terrain is near and
    sparse where it is far, at about one vertex per data cell on screen. */
 
-import * as S from "./shaders.js?v=50";
-import { ATTRS } from "./gl.js?v=50";
-import * as O from "./ocean.js?v=50";
-import * as RN from "./rain.js?v=50";
+import * as S from "./shaders.js?v=51";
+import { ATTRS } from "./gl.js?v=51";
+import * as O from "./ocean.js?v=51";
+import * as RN from "./rain.js?v=51";
 
 const HALF_FLOAT = 0x140b;
 const NO_FLASH = new Float32Array(3);
@@ -284,7 +284,7 @@ export class Renderer {
     this.rainJob = null;
     /* The clouds (CLOUD_FS): two maps shown and one being drawn. */
     this.puff = this.puffs(64);
-    this.clouds = [0, 1, 2].map(() => this.target(1280, 448, false));
+    this.clouds = [0, 1, 2].map(() => this.target(2048, 704, false));
     this.cloudJob = null;
     this.cloudKey = null;
     this.cloudFade = 1;
@@ -1455,7 +1455,7 @@ export class Renderer {
      drawn, or its strips would not fit. The first map after a clear sky or a
      leap in time is wanted at once, and comes in a few larger pieces. */
   drawClouds(f) {
-    const gl = this.gl, C = this.clouds, STRIPS = 40;
+    const gl = this.gl, C = this.clouds, STRIPS = 117;
     const cover = Math.max(f.wx[0], f.wx[1]), wet = f.rain && f.rain.u[0] > 0;
     if (f.storm || (cover < 0.02 && !wet)) { this.cloudOn = false; this.cloudJob = null; this.cloudShow = 0; return; }
     const was = this.cloudKey, now = [cover, wet ? f.rain.u[0] : 0, ...f.keyDir];
@@ -1465,7 +1465,7 @@ export class Renderer {
     if (!this.cloudJob) {
       this.cloudJob = { row: 0, haste: leap, f: { ...f, wx: f.wx.slice(), wx2: f.wx2.slice(), keyDir: f.keyDir.slice(), cam: f.cam.slice() }, rain: wet ? f.rain.u.slice() : DRY, key: now };
     }
-    const j = this.cloudJob, n = f.force ? STRIPS : j.haste ? 2 : 1, p = this.progs.cloud, { w, h } = C[2];
+    const j = this.cloudJob, n = f.force ? STRIPS : j.haste ? 3 : 1, p = this.progs.cloud, { w, h } = C[2];
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.useProgram(p.p);

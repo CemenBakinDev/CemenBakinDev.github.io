@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=50";
-import * as W from "./weather.js?v=50";
-import * as C from "./calendar.js?v=50";
-import * as FB from "./floibanen.js?v=50";
-import * as O from "./ocean.js?v=50";
-import * as RN from "./rain.js?v=50";
-import { Renderer, FW_MAX } from "./renderer.js?v=50";
+import * as A from "./astro.js?v=51";
+import * as W from "./weather.js?v=51";
+import * as C from "./calendar.js?v=51";
+import * as FB from "./floibanen.js?v=51";
+import * as O from "./ocean.js?v=51";
+import * as RN from "./rain.js?v=51";
+import { Renderer, FW_MAX } from "./renderer.js?v=51";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -955,7 +955,7 @@ export async function start(canvas, opts = {}) {
     if (w <= h) return;
     const top = Math.max(...boxes.map((b) => b.y1)) + 0.015;
     const half = Math.tan(cam0.fov * D2R / 2) * h / w;
-    lift = Math.max(0, Math.min(2.4, cam0.pitch - 1.5 + 3.45 - Math.atan((0.5 - top) * 2 * half) / D2R));
+    lift = Math.max(0, Math.min(2.4, cam0.pitch - 1.5 + 3.7 - Math.atan((0.5 - top) * 2 * half) / D2R));
   }
   setLift(opts.shade);
   R.setStreets(streetLamps(data));

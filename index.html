@@ -298,6 +298,7 @@ h1 {
   text-wrap: balance;
 }
 .hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
+@media (min-width: 60rem) { .hero-in > h1:not(.missing) { margin-bottom: .26em; } }
 @media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 8.1); } }
 @media (max-width: 40rem) { .hero { padding-bottom: max(clamp(2.25rem, 5.5vh, 3rem), calc(env(safe-area-inset-bottom) + 1rem)); } }
 .affil {
@@ -465,13 +466,13 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* A 32-pixel copy of the still, until the still itself arrives. */
-.scene { background: url("data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAADQBACdASogABIAPtFYpEuoJSOhsAgBABoJZQCw/f/gNb7kyVF97KYvKtpHEXqC2AD+7t7AyUmu5AhXWXfmaee+48H8p5nJMwFK5BsABsGrDp/q4C95M5xQ5zKBtKT3hl235utf8lHnNQESQKtk501Zrhygg9jhLuNQZFOtkMXddAAA") center / cover no-repeat; }
+.scene { background: url("data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBACdASogABIAPtFWo0uoJKMhsAgBABoJYzOBYO8gvwJf+GN3EPgVj51AER1ewAD+7EQ7l8/n8njrYNywLFtZSKDa+kTKuWVEbTqSw5V4Ee0c6LUgMKEj2x1S0kjSxES8sGqLYyTvh+YlIACp3SDWm6farVPmcvHVFcoJUIGCsfEEGE1HG4dzfMcUonjjw2qlxZeyv9YWJCjQAAA=") center / cover no-repeat; }
 @media (max-aspect-ratio: 4/5) {
-.scene { background-image: url("data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAADwAwCdASoQACIAPs1SokunpKMhtVgIAPAZiWMAnQAOny0W8LW/px2wAP7MHMdH5UngC3x9sI9YvPF6RlD+FDery0/KqJr78RslUJLB170uyPtw5OZfWK/9eHsZWbsuqoFFSkDZMjZUReeOGITHCygA"); }
+.scene { background-image: url("data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAwBACdASoQACIAPs1QokunpKMhtVgIAPAZiWMApxQOny0Wr3mbIntZLpAA/swcx0flSeALfH2wj1i88XpGXUvkf6zDMpiaL3Avjttr/vJlwJo6gCJJZ5VFaTYFHVOOAKw/spVhTiq2XJJ6YyMgAA=="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=50" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=50"></noscript>
+<link rel="stylesheet" href="styles.css?v=51" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=51"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
 <script>
@@ -769,8 +770,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=50" defer></script>
-<script type="module" src="home.js?v=50"></script>
-<script type="module" src="parts/survey.js?v=50"></script>
+<script src="main.js?v=51" defer></script>
+<script type="module" src="home.js?v=51"></script>
+<script type="module" src="parts/survey.js?v=51"></script>
 </body>
 </html>

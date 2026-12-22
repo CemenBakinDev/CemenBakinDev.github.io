@@ -152,7 +152,7 @@ float cloudOver(vec2 xz, float cover) {
   vec2 q = (xz - cloudDrift()) / 1500.0;
   float n = vnoiseS(q) * 0.6 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q * 2.3 + 5.3) * 0.4;
   /* The edge at the noise's own quantile, so what is left is the forecast's share. */
-  return n - (0.74 - 0.32 * cover - 0.3 * smoothstep(0.75, 1.0, cover) + 0.2 * smoothstep(0.1, 0.0, cover));
+  return n - (0.735 - 0.35 * cover - 0.27 * smoothstep(0.75, 1.0, cover) + 0.2 * smoothstep(0.1, 0.0, cover));
 }
 /* The share of the sun that gets past them to p. A sheet that is closed has
    no holes to let it through: there shade() dims it evenly, as before. */
@@ -163,7 +163,7 @@ void cloudSun(vec3 p) {
   vec2 q = p.xz + uSunDir.xz / max(uSunDir.y, 0.12) * (CLOUD_LOW + 350.0 - p.y);
   float hole = 1.0 - smoothstep(0.0, 0.13, cloudOver(q, cover));
   float even = 1.0 - 0.88 * cover;
-  gSun = mix(mix(0.1, 1.0, hole), even, smoothstep(0.82, 0.96, cover));
+  gSun = mix(mix(0.2, 1.0, hole), even, smoothstep(0.82, 0.96, cover));
 }
 
 /* The veil's own light, and the rainbow in it. Drops send back the light
@@ -930,10 +930,14 @@ float puff(vec3 p, float fine) {
   float h = (p.y - CLOUD_LOW) / CLOUD_TALL;
   if (h < -0.12 || h > 1.0) return 0.0;
   vec3 q = p; q.xz -= cloudDrift();
-  /* Heaps: flat below, round on top, and taller the farther in from the rim. */
+  /* The base is not a ruled line: seen edge-on from below that was streaks. */
+  float low = (vnoiseS(q.xz / 420.0) * 0.6 + vnoiseS(q.zx / 170.0 + 3.0) * 0.4 - 0.5) * 0.16;
+  /* Heaps: flat below, round on top, and taller the farther in from the rim,
+     as a dome is (the root): in proportion they were cones, and the small ones
+     hung in the sky as white triangles (2026-12-22). */
   /* A day of few clouds has low ones. */
-  float big = smoothstep(0.1, 0.55, gCover), top = clamp(0.12 + gAmt * 2.6, 0.0, 0.95) * mix(0.36, 1.0, big);
-  float heap = smoothstep(0.0, 0.05, h) * smoothstep(top, top * 0.35, h) * smoothstep(-0.02, 0.16, gAmt);
+  float big = smoothstep(0.1, 0.55, gCover), top = clamp(0.06 + 1.6 * sqrt(max(gAmt, 0.0)), 0.0, 0.95) * mix(0.36, 1.0, big);
+  float heap = smoothstep(-0.02, 0.11, h - low) * smoothstep(top, top * 0.35, h) * smoothstep(-0.02, 0.16, gAmt);
   /* A sheet: its underside sags and lifts, and it is thin in places. */
   float sag = vnoiseS(q.xz / 1500.0 + 4.0) * 0.6 + vnoiseS(q.zx / 610.0 + 9.0) * 0.4;
   float thin = 0.2 + 0.55 * smoothstep(0.26, 0.74, vnoiseS(q.xz / vec2(2500.0, 1900.0) + 13.0) * 0.5 + vnoiseS(mat2(0.8, -0.6, 0.6, 0.8) * q.xz / 1050.0 + 2.0) * 0.34 + vnoiseS(q.zx / 480.0 + 5.0) * 0.16);
@@ -942,13 +946,15 @@ float puff(vec3 p, float fine) {
   if (body <= 0.0) return 0.0;
   vec4 a = textureLod(uPuff, q / vec3(2300.0, 1900.0, 2300.0), 0.0);
   /* The billows are taken out of it, less where the cloud is well inside. */
-  float r = clamp((a.r - 0.45) / 0.36, 0.0, 1.0), need = mix(0.94, 1.0, gShut) * body;
+  /* Smaller billows on the big ones, most of them on top: cauliflower. */
+  float knob = textureLod(uPuff, q / 740.0 + 0.17, 0.0).r;
+  float r = clamp((a.r + (knob - 0.62) * 0.42 * (1.0 - gShut) - 0.45) / 0.36, 0.0, 1.0), need = mix(0.94, 1.0, gShut) * body;
   r = mix(r, 0.22 + 0.78 * r, gShut);
   float d = clamp((r - (1.0 - need)) / max(need, 0.05), 0.0, 1.0);
   if (d <= 0.0 || fine < 0.5) return d * body;
-  float e = textureLod(uPuff, q / 560.0 + 0.3, 0.0).g * 0.65 + textureLod(uPuff, q.zxy / 210.0, 0.0).g * 0.35;
+  float e = textureLod(uPuff, q / 430.0 + 0.3, 0.0).g * 0.62 + textureLod(uPuff, q.zxy / 170.0, 0.0).g * 0.38;
   e = mix(e, 1.0 - e, clamp(h * 4.0, 0.0, 1.0));
-  return min(1.6 * clamp((d - e * 0.42) / (1.0 - e * 0.42), 0.0, 1.0), 1.0) * body;
+  return min(1.35 * clamp((d - e * 0.36) / (1.0 - e * 0.36), 0.0, 1.0), 1.0) * body;
 }
 void at(vec3 p, vec3 d, float t) {
   gCover = max(uWx.x, uWx.y);
@@ -968,7 +974,7 @@ void main() {
   t1 = min(t1, t0 + 16000.0);
   /* Long steps through clear air and, once in a cloud, back one and on in
      short ones. */
-  float big = (t1 - t0) / 96.0, small = max(big * 0.4, 28.0), t = t0 + small * hash12(gl_FragCoord.xy + 0.5), dt = big;
+  float big = (t1 - t0) / 96.0, small = max(big * 0.4, 28.0), t = t0 + small * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dt = big;
   int out_ = 0;
   float T = 1.0, S = 0.0, A = 0.0, D = 0.0;
   /* Under a closed sheet the light comes from all of the sky above it. */
@@ -984,7 +990,7 @@ void main() {
     if (c > 0.003) {
       out_ = 0;
       float tau = 0.0, l = 45.0, s = 45.0;
-      for (int j = 0; j < 5; j++) { tau += puff(p + key * s, 0.0) * l * 1.5; l *= 1.9; s += l * 1.2; }
+      for (int j = 0; j < 5; j++) { tau += puff(p + key * s, j < 2 ? 1.0 : 0.0) * l * 1.5; l *= 1.9; s += l * 1.2; }
       tau *= K;
       /* Light turned aside once or many times: the second term is what goes
          on through a thick cloud, and keeps its heart from black. */
@@ -1024,7 +1030,15 @@ uniform sampler2D uCloudB;
 uniform vec3 uCloud;       /* how far from A to B, the map's middle (rad), how much of them shows */
 vec4 lowClouds(vec3 d) {
   vec2 uv = cloudUV(d, uCloud.y);
-  return mix(texture(uCloudA, uv), texture(uCloudB, uv), uCloud.x);
+  /* Each line of sight starts its steps a little apart from its neighbours'
+     (CLOUD_FS), in a pattern three texels wide: read over those three it is
+     gone. One read alone left the clouds' edges grainy. */
+  vec4 c = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 q = uv + (vec2(i & 1, i >> 1) * 1.5 - 0.75) / vec2(textureSize(uCloudA, 0));
+    c += mix(texture(uCloudA, q), texture(uCloudB, q), uCloud.x);
+  }
+  return c * 0.25;
 }
 
 /* High cloud: ice, combed out by the wind up there. Thin fibres on a layer
@@ -1491,9 +1505,10 @@ export const TERRAIN_FS = COMMON + LIGHT + BSH + /* glsl */ `
 float lump(vec2 p) { return textureLod(uNoise, p / 256.0, 0.0).r; }
 vec3 relief(vec2 p, float foot, float wood) {
   vec3 s = vec3(0.0);
-  float L = 64.0;
-  for (int i = 0; i < 6; i++) {
-    float k = smoothstep(0.8, 0.25, foot / L) * mix(i < 2 ? 0.5 : 0.7, i < 1 ? 0.12 : i < 3 ? 0.45 : 1.4, wood);
+  float L = 34.0;
+  p = mat2(0.8, 0.6, -0.6, 0.8) * p;   /* the 64 m size is the gullies' now */
+  for (int i = 1; i < 6; i++) {
+    float k = smoothstep(0.8, 0.25, foot / L) * mix(i < 2 ? 0.4 : 1.15, i < 3 ? 0.45 : 1.4, wood);
     if (k > 0.0) {
       vec2 q = p / L + float(i) * 13.7;
       float a = lump(q), e = 0.35;
@@ -1503,6 +1518,38 @@ vec3 relief(vec2 p, float foot, float wood) {
     L *= 0.53;
   }
   return s;
+}
+/* What water has cut into a hillside: gullies that run down the fall line
+   with ribs between them, each size following the one above it. The laser's
+   grid is 25 m, and round lumps alone made the mountains blotchy: a slope has
+   a direction (2026-12-22). In every cell a wave lies across the slope, and
+   neighbours are blended. g: the slope, metres up to a metre in x and z. Back
+   comes the slope these add in xy, and rib (1) or gully (-1) in z. */
+vec3 gullies(vec2 p, vec2 g, float foot) {
+  vec3 sum = vec3(0.0);
+  float L = 210.0, amp = 1.0;
+  for (int i = 0; i < 4; i++) {
+    float k = amp * smoothstep(0.5, 0.16, foot / L);
+    if (k > 0.01) {
+      vec2 side = normalize(vec2(-g.y, g.x) + 1e-5) * 5.2, q = p / L - 0.5, c = floor(q), f = q - c;
+      vec3 a = vec3(0.0); float w = 1e-4;
+      /* The four cells round the point, each with its middle a little off:
+         nine looked no better and took twice the time. */
+      for (int j = 0; j < 4; j++) {
+        vec2 o = vec2(j & 1, j >> 1);
+        float h = hash12(c + o + float(i) * 31.0);
+        vec2 d = f - o - (vec2(h, fract(h * 57.3)) - 0.5) * 0.5;
+        float u = max(1.0 - dot(d, d) * 1.35, 0.0), t = dot(d, side) + fract(h * 913.7) * 6.28;
+        u *= u;
+        a += u * vec3(-sin(t) * side, cos(t)); w += u;
+      }
+      a /= w;
+      sum += k * vec3(a.xy * 0.16, a.z);
+      g += a.xy * 0.1 * k;
+    }
+    L *= 0.46; amp *= 0.8;
+  }
+  return sum;
 }
 in vec3 vPos;
 in float vH;
@@ -1522,6 +1569,8 @@ void main() {
   vec4 nt = texture(uN, uv);
   vec3 n = normalize(nt.xyz * 2.0 - 1.0);
   float ao = nt.w;
+  vec2 fall = -n.xz / max(n.y, 0.2);
+  float foot = length(vPos - uCam) * 6.0e-4;
   float sh = texture(uShadow, uv).r;
   float lights = texture(uL, uv).r;
 
@@ -1534,7 +1583,10 @@ void main() {
   float slope = 1.0 - n.y;
   float can = texture(uC, uv).r * 127.5;     /* metres of trees or roofs */
   float urban = smoothstep(0.1, 0.45, lights);
-  float wood = smoothstep(2.0, 7.0, can) * (1.0 - urban);
+  /* On a hillside the gullies hold the trees and the ribs are bare. */
+  float steep = smoothstep(0.08, 0.35, length(fall)) * smoothstep(20.0, 90.0, vH) * (1.0 - urban);
+  vec3 cut = uMirror > 0.5 || steep < 0.01 ? vec3(0.0) : gullies(vPos.xz, fall, foot) * steep;
+  float wood = smoothstep(2.8, 5.4, can - cut.z * 1.6 + (n1 - 0.5) * 3.0) * (1.0 - urban);
   float built = smoothstep(2.0, 6.0, can) * urban;
   /* Crowns and knolls stand up. Laid flat on the ground the pattern was
      squeezed on every slope seen from the side, into strokes like brushed
@@ -1545,7 +1597,8 @@ void main() {
   float fp = length(dFdx(up));
   /* The mirror is blurred by the waves: it goes without. */
   vec3 rel = uMirror > 0.5 ? vec3(0.0) : relief(up, fp * 0.8, wood) * (1.0 - 0.9 * urban) * smoothstep(1.0, 8.0, vH);
-  n = normalize(n - vec3(ACROSS.x * rel.x, rel.y, ACROSS.y * rel.x) * mix(0.36, 0.5, wood));
+  n = normalize(n - vec3(ACROSS.x * rel.x, rel.y, ACROSS.y * rel.x) * mix(0.27, 0.42, wood));
+  n = normalize(n - vec3(cut.x, 0.0, cut.y) * mix(0.62, 0.3, wood) * n.y);
   /* December: the spruce is near black-green, the birch and oak bare and
      grey-brown, the open hill dead grass and heather, the tops bare rock.
      In summer (uSeason) the birch and oak are in leaf and the grass is
@@ -1570,7 +1623,10 @@ void main() {
   vec3 town   = mix(paved, garden, lot * smoothstep(2.0, 12.0, vH));
   vec3 alb = mix(grass, heath, smoothstep(150.0, 320.0, vH + n1 * 60.0));
   alb = mix(alb, rock, smoothstep(0.42, 0.7, slope + n1 * 0.25) * smoothstep(60.0, 200.0, vH));
-  alb = mix(alb, rock * 0.9, smoothstep(480.0, 600.0, vH + n1 * 80.0) * 0.6);
+  alb = mix(alb, rock * 0.74, smoothstep(480.0, 600.0, vH + n1 * 80.0) * 0.6);
+  /* Ribs of bare rock, and greener, damper gullies between them. */
+  alb = mix(alb, rock * 0.72, smoothstep(0.45, 1.15, cut.z + slope * 0.9) * smoothstep(140.0, 420.0, vH) * 0.5);
+  alb *= 1.0 + 0.2 * clamp(cut.z, -1.3, 1.0);
   alb = mix(alb, forest, wood);
   alb = mix(alb, town * 0.85, urban * (1.0 - wood));
   alb = mix(alb, town, built);
@@ -1585,7 +1641,7 @@ void main() {
   /* Where it rains the ground is darker and the sun is off it. */
   /* Between the crowns and in the gullies it is darker. */
   alb *= clamp(1.0 + rel.z * mix(0.5, 1.1, wood), 0.4, 1.7);
-  ao *= clamp(1.0 + rel.z * 0.8, 0.45, 1.0);
+  ao *= clamp(1.0 + rel.z * 0.8, 0.45, 1.0) * clamp(1.0 + 0.3 * cut.z, 0.6, 1.0);
   if (sh > 0.004) sh *= bShade(vPos, n);
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) {
@@ -1826,6 +1882,11 @@ void main() {
   /* In the lamps' own amber: less the sky's blue, colour by colour, they
      came out red. Only what is warm: an aurora turned yellow. */
   refl += max(dot(refl, LUMA) - max(dot(up, LUMA), mix(0.45, 0.8, uNight) * dot(hor, LUMA)), 0.0) * vec3(1.75, 0.86, 0.32) * (1.0 - uStorm) * smoothstep(0.5, 0.85, refl.r / max(refl.g, 1e-9)) * smoothstep(0.0, 0.4, uNight) * (2.6 - 1.6 * uNight) * mix(13.0 + 14.0 * rise, 0.0, calm) * mix(0.06, 1.0, smoothstep(0.12, 0.03, -V.y));
+  /* Near by, where the eye looks down into it, the water lends its own blue
+     to what it mirrors: a white cloud there was a muddy grey patch behind the
+     name, as reviewers kept saying. Not a low sun's gold, not a deck. */
+  float inTo = smoothstep(0.02, 0.13, -V.y) * (1.0 - uNight) * smoothstep(0.12, 0.35, uSunDir.y) * (1.0 - smoothstep(0.75, 0.95, cover));
+  refl = mix(refl, dot(refl, LUMA) * vec3(0.45, 0.82, 1.45), 0.6 * inTo);
   vec3 skyAmb = skyLUT(vec3(0.0, 1.0, 0.0));
   vec3 deep = vec3(0.004, 0.010, 0.012) * (skyAmb + deckLight() * cover) * 6.0;
   /* Under a deck the light that comes back up is as grey as what went down. */
@@ -2534,7 +2595,10 @@ void main() {
      distance: by the size of a pixel on the face, every flat roof seen
      edge-on was far off too, and came out white (2026-12-22). */
   float far = smoothstep(2200.0, 5200.0, dist);
-  alb = mix(alb, vec3(0.24, 0.235, 0.22), far * 0.6);
+  /* A mile off the big pale blocks were the brightest thing in the town: each
+     gets a tone of its own. */
+  if (part < 0.5) alb *= mix(1.0, 0.55 + 0.42 * hash12(vec2(id, 33.0)), smoothstep(1900.0, 3000.0, dist) * step(0.5, kind));
+  alb = mix(alb, vec3(0.24, 0.235, 0.22) * mix(0.8, 1.05, h2), far * 0.6);
   sh = mix(sh, 1.0, far * 0.4);
   ao = mix(ao, 1.0, far);
   cloudSun(vPos);
@@ -2578,9 +2642,9 @@ out vec3 vPos;
 flat out vec4 vTree;   /* seed, spruce, half its width, height */
 flat out vec3 vMid;
 void main() {
-  float seed = hash12(aPos.xz * 0.37), spruce = step(0.8, hash12(aPos.zx * 0.71 + 3.0));
+  float seed = hash12(aPos.xz * 0.37), spruce = step(0.5 + 0.42 * vnoise(aPos.xz / 70.0), hash12(aPos.zx * 0.71 + 3.0));
   vec2 to = uCam.xz - aPos.xz;
-  float r = length(to), wide = aPos.w * mix(0.5 + 0.2 * seed, 0.27, spruce);
+  float r = length(to), wide = aPos.w * mix(0.34 + 0.36 * fract(seed * 5.3), 0.2 + 0.1 * seed, spruce);
   vec2 side = vec2(-to.y, to.x) / r;
   vQ = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec3 p = vec3(aPos.x, aPos.y, aPos.z);
@@ -2607,15 +2671,19 @@ void main() {
   float seed = vTree.x;
   vec2 q = vec2(vQ.x, (vQ.y - 0.05) / 0.95), m = vQ * vTree.zw * vec2(1.0, 0.5);
   float a = vnoise(m * 0.75 + seed * 91.0), b = vnoise(m * 1.9 + seed * 47.0);
-  float lump = a * 0.65 + b * 0.35, green = smoothstep(0.08, 0.45, uSeason), leafy = max(green, vTree.y), k, e;
+  float c = vnoise(m * 4.3 + seed * 13.0);
+  float lump = a * 0.5 + b * 0.32 + c * 0.18, green = smoothstep(0.08, 0.45, uSeason), leafy = max(green, vTree.y), k, e;
   if (vTree.y > 0.5) {
     /* A cone in tiers. */
     float w = (1.0 - vQ.y) * 0.5;
     e = w * (0.86 + 0.3 * fract(vQ.y * 3.5 + seed)) + (b - 0.5) * 0.2 - abs(vQ.x);
     k = abs(vQ.x) / max(w, 0.05);
   } else {
+    /* No two crowns alike: some are egg-shaped, some lean, some spread. */
+    q.x += (q.y * 0.5 + 0.3) * (fract(seed * 23.0) - 0.5) * 0.35;
+    q.x *= 1.0 + (q.y + 0.2) * (fract(seed * 11.0) - 0.35) * 0.6;
     float r = length(q);
-    e = 0.72 + 0.4 * lump - r;
+    e = 0.62 + 0.62 * lump - r;
     k = r;
     /* Bare in winter: twigs with sky between them. */
     if (e < 0.0 && !(abs(vQ.x) < 0.06 && vQ.y < 0.0)) discard;
@@ -2625,8 +2693,11 @@ void main() {
   if (e < 0.0) discard;
   vec3 back = normalize(vec3(uCam.x - vMid.x, 0.0, uCam.z - vMid.z)), side = vec3(-back.z, 0.0, back.x);
   k = min(k, 0.97);
-  vec3 n = normalize(side * (vQ.x + (a - 0.5) * 1.1) + vec3(0.0, 1.0, 0.0) * (q.y * 0.8 + 0.3 + (b - 0.5) * 1.1) + back * sqrt(1.0 - k * k));
-  vec3 leaf = mix(vec3(0.052, 0.066, 0.026), vec3(0.09, 0.096, 0.04), fract(seed * 7.7));
+  vec3 n = normalize(side * (vQ.x + (a - 0.5) * 1.1) + vec3(0.0, 1.0, 0.0) * (q.y * 0.8 + 0.3 + (b - 0.5) * 0.9 + (c - 0.5) * 0.9) + back * sqrt(1.0 - k * k));
+  /* Birch is light and yellowish, oak and elm dark, willow greyer. */
+  float sort_ = fract(seed * 7.7);
+  vec3 leaf = sort_ < 0.4 ? vec3(0.04, 0.056, 0.022) : sort_ < 0.75 ? vec3(0.062, 0.076, 0.028) : sort_ < 0.92 ? vec3(0.094, 0.098, 0.036) : vec3(0.07, 0.08, 0.05);
+  leaf = mix(leaf, vec3(0.062, 0.074, 0.028), 0.35) * (0.88 + 0.24 * fract(seed * 3.1));
   vec3 alb = mix(mix(vec3(0.06, 0.05, 0.04), leaf, green), vec3(0.022, 0.036, 0.018), vTree.y);
   alb *= 0.65 + 0.7 * lump;
   float ao = clamp(0.3 + 0.5 * (vQ.y * 0.5 + 0.5) + 0.4 * (lump - 0.3), 0.1, 1.0);
@@ -2634,7 +2705,13 @@ void main() {
   vec3 rn = rainTo(vPos);
   if (uRain.x > 0.0) sh *= rainShade(rn.y);
   cloudSun(vMid);
-  o = vec4(fogged(shade(alb, n, ao, sh * (0.5 + 0.5 * ao)), vPos, rn), 1.0);
+  vec3 col = shade(alb, n, ao, sh * (0.5 + 0.5 * ao));
+  /* With the sun behind them leaves let some of it through, yellower than
+     they send it back: without that the wood on Nordnes was a black lump at
+     every forenoon (2026-12-22). */
+  col += alb * vec3(1.25, 1.35, 0.55) / PI * uSunCol * max(dot(-back, uSunDir) + 0.25, 0.0) * 0.27 * green * (1.0 - vTree.y) * (0.35 + 0.65 * lump) * ao
+       * texture(uShadow, gridUV(vMid.xz)).r * (gSun < 0.0 ? 1.0 - 0.88 * max(uWx.x, uWx.y) : gSun);
+  o = vec4(fogged(col, vPos, rn), 1.0);
 }`;
 
 /* ------------------------------------------------------------------------ */

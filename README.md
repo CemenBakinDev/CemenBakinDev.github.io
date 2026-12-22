@@ -293,7 +293,7 @@ it lives in shaders.js now:
 - House colours stand at 72 % of their full strength (they were at 42), and the
   ground throws light up on walls that face away from the sun.
 - `relief()` draws what the 25 m height grid leaves out, tree crowns and gullies.
-  From 64 m down to 2.5; an octave goes when it is under a pixel or so. It lies on
+  From 34 m down to 2.5 (coarser is `gullies()`, v51); an octave goes when it is under a pixel or so. It lies on
   an upright sheet across the view, not flat on the ground: flat, slopes seen from
   the side squeezed it into strokes like brushed fur, which two reviewers named
   first. Too much of the coarse octaves looks like camouflage paint.
@@ -308,10 +308,10 @@ and 1.5x by day, `gpu.mjs`); the frame rate on the real page was the same.
 
 - `CLOUD_FS` walks through a volume 950 to 2450 m up (noise cube: `PUFF_FS`, 64
   to a side, made at load) and toward the sun from each step. `drawClouds` in
-  renderer.js draws it into a 1280 x 448 map of the sky ahead, a fortieth a frame,
+  renderer.js draws it into a map of the sky ahead, a strip a frame,
   and `SKY_FS` fades from map to map. The map holds shares of sun and sky, no
   colour, so light still follows every frame. A new map after a leap in time takes
-  20 frames and comes up while the page dissolves.
+  39 frames and comes up while the page dissolves.
 - Under half cover: heaps. Toward full: a sheet, bright where it is thin.
   Coarse steps longer than 1/96 of the path drew dashes along the cloud tops.
 - `cloudOver` says where they are, for the sky and for `cloudSun`, their shadows
@@ -325,6 +325,24 @@ and 1.5x by day, `gpu.mjs`); the frame rate on the real page was the same.
   subtracting the sky colour by colour turned them red.
 - A jump in time takes 18 % off the resolution when the GPU is above 9 ms, or
   the dissolve stutters. Look at all of it with `_lab.html?wx=`.
+
+**Mountains, clouds and trees by day (v51, 2026-12-22).** What two fresh reviewers in a
+row had named, after the quay:
+
+- `gullies()` in TERRAIN_FS: ribs and gullies down the fall line, four sizes from 210 m,
+  each bent by the one above, on slopes only. `relief()` alone was round blotches: a slope
+  has a direction. Trees stand in the gullies, bare rock on the ribs. It is made up; the
+  25 m heights under it are the laser's. Strong rock made Ulriken an alp, so it is half.
+- Clouds: a heap's height goes with the root of the way in from its rim (a dome; in
+  proportion it was a cone, and small ones were white triangles), with smaller billows on
+  the big ones and fine detail in the first two steps toward the sun. The map is
+  2048 x 704, 1/117 a frame, 39 frames after a leap. Cover measured with `cov.mjs`: 0.25,
+  0.46, 0.61 above 20 degrees for 0.3, 0.5, 0.7 forecast.
+- The water near by lends its blue to what it mirrors (`inTo` in WATER_FS): a white cloud
+  under the navy shade was a grey patch behind the name.
+- Trees: widths, leans, four leaf tones, spruces in groups, and light through the leaves
+  when the sun is behind them.
+- The far blocks each have a tone of their own; pale ones were the brightest thing there.
 
 **The seasons.** The terrain's colours follow the calendar (`seasonAt` in
 scene.js, `uSeason` in TERRAIN_FS): December's dead grass and bare birch from

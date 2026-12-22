@@ -289,6 +289,7 @@ h1 {
   text-wrap: balance;
 }
 .hero-in > h1:not(.missing) { margin-bottom: .5em; white-space: nowrap; }
+@media (min-width: 60rem) { .hero-in > h1:not(.missing) { margin-bottom: .26em; } }   /* clear of the shore */
 @media (max-width: 40rem) { .hero h1:not(.missing) { font-size: calc((100vw - 2 * var(--gutter)) / 8.1); } }
 /* A phone's browser keeps its own bar near the bottom edge: the buttons stand
    a little higher there. */
