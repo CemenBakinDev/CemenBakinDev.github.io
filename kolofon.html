@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=40">
-<link rel="stylesheet" href="first.css?v=40">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="fonts/fonts.css?v=41">
+<link rel="stylesheet" href="first.css?v=41">
+<link rel="stylesheet" href="styles.css?v=41">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body class="colophon-page">
@@ -445,8 +445,8 @@
       <details>
         <summary><span lang="en">Details</span><span lang="nb">Detaljer</span></summary>
         <div>
-      <p lang="en">As the server sends it, it is 12.6 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the font: until it arrives, the browser draws with Arial, scaled to the real face’s width measured on this site’s own text, so the name does not move when it lands.</p>
-      <p lang="nb">Slik serveren sender den, er den 12,6 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er skriftens skyld: til den kommer, tegner nettleseren med Arial, skalert til den ekte skriftens bredde målt på sidens egen tekst, så navnet ikke flytter seg når den lander.</p>
+      <p lang="en">As the server sends it, it is 13.5 KB. Nothing else has to arrive before the first screen can be drawn: with every other file held in flight, it draws in full, and the name stands exactly where it will stand once everything is there. That last part is the font: until it arrives, the browser draws with Arial, scaled to the real face’s width measured on this site’s own text, so the name does not move when it lands.</p>
+      <p lang="nb">Slik serveren sender den, er den 13,5 KB. Ingenting annet må komme før første skjerm kan tegnes: med alle andre filer holdt igjen underveis tegnes den helt, og navnet står nøyaktig der det vil stå når alt er på plass. Det siste er skriftens skyld: til den kommer, tegner nettleseren med Arial, skalert til den ekte skriftens bredde målt på sidens egen tekst, så navnet ikke flytter seg når den lander.</p>
       <p lang="en">Measured with Lighthouse’s phone settings, the network slowed for real rather than simulated, in three runs: the HTML has arrived at 0.76 s and the first screen is painted at 0.92 to 0.95 s, while the rest of the styles are still loading until 1.61 to 1.65 s, the still (the dusk one, since it was dusk) until 2.66 to 2.69 s and the typeface until 2.73 to 2.79 s. Before, the page could not paint until its stylesheets had arrived.</p>
       <p lang="nb">Målt med Lighthouses mobilinnstillinger, med nettet faktisk bremset og ikke simulert, i tre kjøringer: HTML-en er kommet etter 0,76 s og første skjerm er malt etter 0,92 til 0,95 s, mens resten av stilene fortsatt laster til 1,61 til 1,65 s, stillbildet (skumringsbildet, siden det var skumring) til 2,66 til 2,69 s og skriften til 2,73 til 2,79 s. Før kunne siden ikke males før stilarkene var kommet.</p>
       <p class="how"><code>python3 tools/first_screen.py --check</code> · <code>tools/fallbacks.html</code> · <code>npx lighthouse https://alexanderfomin.no/ --throttling-method=devtools</code></p>
@@ -477,8 +477,8 @@
       <h3 lang="en">No libraries, no build step, nobody else watching</h3>
       <h3 lang="nb">Ingen biblioteker, ingen byggesteg, ingen andre som ser på</h3>
       <div class="text">
-      <p lang="en">The renderer is 7 109 lines of plain JavaScript and GLSL in eleven files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast, the rain on the radar, the waves in the fjord and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
-      <p lang="nb">Rendereren er 7 109 linjer ren JavaScript og GLSL i elleve filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel, regnet på radaren, bølgene på fjorden og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
+      <p lang="en">The renderer is 7 116 lines of plain JavaScript and GLSL in eleven files, served as written; the one copy made is the front page’s first-screen styles, carried inline without their comments. The fonts are served from this site rather than Google’s, so loading the page tells no one else you were here. A full load of the front page contacts three places: this site, MET Norway and NOAA. The page asks the last two for Bergen’s forecast, the rain on the radar, the waves in the fjord and the Kp index, and sends them nothing else. This page asks MET for today’s sunrise and moonrise, for the check above.</p>
+      <p lang="nb">Rendereren er 7 116 linjer ren JavaScript og GLSL i elleve filer, servert slik de er skrevet; den ene kopien som lages, er forsidens stiler for første skjerm, lagt inn i siden uten kommentarene. Skriftene serveres fra denne siden og ikke fra Google, så å laste siden forteller ingen andre at du var her. En full lasting av forsiden kontakter tre steder: denne siden, Meteorologisk institutt og NOAA. Siden ber de to siste om Bergens varsel, regnet på radaren, bølgene på fjorden og Kp-indeksen, og sender dem ikke noe annet. Denne siden ber MET om dagens soloppgang og måneoppgang, til sjekken over.</p>
       </div>
     </li>
   </ol>
@@ -556,7 +556,7 @@
   </div>
 </section>
 
-<script src="main.js?v=40" defer></script>
-<script type="module" src="kolofon.js?v=40"></script>
+<script src="main.js?v=41" defer></script>
+<script type="module" src="kolofon.js?v=41"></script>
 </body>
 </html>

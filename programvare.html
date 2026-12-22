@@ -20,10 +20,41 @@
 <meta property="og:image:alt" content="Alexander Fomin, nettsider og programvare. Programvareingeniør i SoulScaler.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css?v=40">
-<link rel="stylesheet" href="first.css?v=40">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="fonts/fonts.css?v=41">
+<link rel="stylesheet" href="first.css?v=41">
+<link rel="stylesheet" href="styles.css?v=41">
 <style>@view-transition { navigation: auto; }</style>
+<script>
+/* A project's tile opens into its write-up, and closes back into it: the same
+   card on both pages, if it is in sight on both. */
+(function () {
+  function card(other, back) {
+    var u, h, el, r; try { u = new URL(other); } catch (e) { return null; }
+    h = /^#d-[\w-]+$/;
+    el = h.test(location.hash) ? document.querySelector(location.hash + " :is(.stage, .frame)") : h.test(u.hash) ? document.querySelector('.tile[href$="' + u.hash + '"]') : null;
+    r = el && el.getBoundingClientRect();
+    return r && (back || r.bottom > 0 && r.top < innerHeight) ? el : null;
+  }
+  function name(e, el) {
+    el.style.viewTransitionName = "project";
+    e.viewTransition.finished.finally(function () { el.style.viewTransitionName = ""; });
+  }
+  addEventListener("pageswap", function (e) {
+    var to = e.viewTransition && e.activation && e.activation.entry, el = to && card(to.url);
+    try { el ? sessionStorage.setItem("card", "1") : sessionStorage.removeItem("card"); if (el) name(e, el); } catch (x) {}
+  });
+  addEventListener("pagereveal", function (e) {
+    var from = window.navigation && navigation.activation && navigation.activation.from, sent, el, at;
+    try { sent = sessionStorage.getItem("card"); sessionStorage.removeItem("card"); } catch (x) {}
+    if (!e.viewTransition || !from || !sent) return;
+    /* The page has not gone to its address yet; the card must be measured where it will be.
+       Going back, the scroll is put back later still, but a tile that was pressed was in sight. */
+    var back = navigation.activation.navigationType === "traverse";
+    if (!back && location.hash && (at = document.getElementById(location.hash.slice(1)))) at.scrollIntoView({ behavior: "instant" });
+    if ((el = card(from.url, back))) name(e, el);
+  });
+})();
+</script>
 </head>
 <body>
 
@@ -439,6 +470,29 @@
         </ul></dd>
       </div>
     </dl>
+
+    <!-- The measuring, to try. Hidden until parts/wall.js runs: without it there
+         is nothing here to press. -->
+    <figure class="try" id="try" hidden>
+      <div class="try-screen">
+        <div class="try-art"></div>
+        <div class="try-bar" aria-hidden="true"><span class="try-ws"><i class="on">1</i><i>2</i><i>3</i><i>4</i></span><b class="try-clock">12:00</b><span class="try-pill"><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.4V4.6L6 8H3Zm10-.6a4 4 0 0 1 0 5.2M15 5.2a7 7 0 0 1 0 9.6"/></svg><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.4 7.4 0 0 1 10 0M7.6 14a3.6 3.6 0 0 1 4.8 0"/></svg></span></div>
+        <output class="try-term" aria-live="polite"></output>
+      </div>
+      <fieldset>
+        <legend><span lang="en">Change the picture. The colours follow.</span><span lang="nb">Bytt bildet. Fargene følger etter.</span></legend>
+        <div class="try-row">
+          <label><input type="radio" name="wall" value="assets/wall-monet.webp" data-name="monet.jpg" checked><img src="assets/wall-monet-s.webp" width="224" height="126" alt="" loading="lazy" decoding="async"><span>Monet</span></label>
+          <label><input type="radio" name="wall" value="assets/wall-vangogh.webp" data-name="vangogh.jpg"><img src="assets/wall-vangogh-s.webp" width="224" height="126" alt="" loading="lazy" decoding="async"><span>van Gogh</span></label>
+          <label><input type="radio" name="wall" value="assets/wall-courbet.webp" data-name="courbet.jpg"><img src="assets/wall-courbet-s.webp" width="224" height="126" alt="" loading="lazy" decoding="async"><span>Courbet</span></label>
+          <label><input type="radio" name="wall" value="assets/bergen/poster-night-wide.webp" data-name="bergen.jpg"><img src="assets/wall-bergen-s.webp" width="224" height="126" alt="" loading="lazy" decoding="async"><span>Bergen</span></label>
+          <label class="try-own"><input type="file" accept="image/*"><span class="try-plus" aria-hidden="true"></span><span><span lang="en">Your own</span><span lang="nb">Ditt eget</span></span></label>
+        </div>
+      </fieldset>
+      <p class="try-bad" role="status"><span lang="en">That picture could not be read. Try a JPEG or PNG.</span><span lang="nb">Bildet kunne ikke leses. Prøv en JPEG eller PNG.</span></p>
+      <figcaption lang="en">The desktop’s own colour script, moved to the browser. Your own picture stays on your machine.</figcaption>
+      <figcaption lang="nb">Skrivebordets eget fargeskript, flyttet til nettleseren. Ditt eget bilde blir på maskinen din.</figcaption>
+    </figure>
       </div>
     </div>
   </div>
@@ -463,6 +517,7 @@
   </div>
 </section>
 
-<script src="main.js?v=40" defer></script>
+<script src="main.js?v=41" defer></script>
+<script type="module" src="parts/wall.js?v=41"></script>
 </body>
 </html>

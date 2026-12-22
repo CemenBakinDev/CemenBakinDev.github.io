@@ -65,6 +65,8 @@
        "Samme skjerm etter at svaret er lagt ut: nå kan alle svarene leses."],
     "blurt": ["Blurt's opening screen on a phone: the wordmark set in a serif face, the line One prompt a day. Two minutes to answer, and yesterday's top post.",
        "Blurts åpningsskjerm på mobil: navnetrekket satt i en antikva, linjen One prompt a day. Two minutes to answer, og gårsdagens toppinnlegg."],
+    "survey": ["Bergen as points: light dots for the buildings round the harbour, blue-grey for the mountains about it.",
+       "Bergen som punkter: lyse prikker for bygningene rundt Vågen, blågrå for fjellene omkring."],
     "daedalus": ["The desktop with Monet's Impression, Sunrise as the wallpaper: a terminal with system information at the top left, the bar along the top, and the equaliser panel open on the right with its curve and spectrum.",
        "Skrivebordet med Monets Impression, soleil levant som bakgrunn: en terminal med systeminformasjon øverst til venstre, statuslinja langs toppen og equalizer-panelet åpent til høyre, med kurve og spekter."]
   };

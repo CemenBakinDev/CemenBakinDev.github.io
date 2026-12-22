@@ -13,6 +13,8 @@
 /* One distance between sections: a band brings the air under it, and one on
    another ground also the air over it. */
 .band { padding-block: 0 var(--air); }
+/* The ridge under the last section brings air of its own. */
+.band:has(+ .field) { padding-bottom: calc(var(--air) * .45); }
 .band.alt { padding-top: var(--air); }
 .band.alt { background: var(--alt); }
 /* On a grey band the light theme's tiles are white, as paper on a desk. */
@@ -188,6 +190,19 @@ p.center { margin: clamp(2.75rem, 5vw, 4rem) 0 0; }
 .lights li:nth-child(-n+2) { color: #111113; }
 .lights b { font-size: clamp(1.375rem, 1.95vw, 1.75rem); font-weight: 600; line-height: 1.15; letter-spacing: -.022em; }
 .lights .when { font-size: .875rem; }
+/* The city as points. The ground is its own in both themes: it is a night of
+   its own, not a panel of the page. */
+.survey { margin: clamp(2.75rem, 5vw, 4.5rem) 0 0; }
+.survey-view { position: relative; aspect-ratio: 1760 / 920; overflow: hidden; border-radius: var(--round); background: #0a0d14; isolation: isolate; }
+.survey-view :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.survey.is-live .survey-view { cursor: grab; touch-action: pan-y; }
+.survey.is-live .survey-view:active { cursor: grabbing; }
+.survey figcaption { max-width: none; text-align: center; }
+.survey:not(.is-live) .survey-hint { display: none; }
+.survey-hint { transition: opacity .5s var(--ease); }
+.survey.is-turned .survey-hint { opacity: 0; }
+@media (max-width: 40rem) { .survey-view { aspect-ratio: 1; } }
+.survey + .lights { margin-top: clamp(1.75rem, 3vw, 2.75rem); }
 .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; margin: clamp(3.5rem, 6vw, 5.5rem) 0 0; text-align: center; }
 .figures dt { font-weight: 600; font-size: clamp(2.5rem, 4.4vw, 4rem); line-height: 1; letter-spacing: -.012em; white-space: nowrap; }
 .figures dd { max-width: 15.5rem; margin: .7rem auto 0; line-height: 1.35; color: var(--ink-2); text-wrap: balance; }
@@ -213,7 +228,7 @@ p.center { margin: clamp(2.75rem, 5vw, 4rem) 0 0; }
 .chapters a:hover { color: var(--link); text-decoration: none; }
 .chapters img { width: clamp(5.25rem, 9.6vw, 8.75rem); height: auto; }
 /* A black screen on a black page keeps an edge. */
-:root:not([data-theme="light"]) .chapters img { filter: drop-shadow(0 0 .7px rgb(255 255 255 / .95)) drop-shadow(0 0 .5px rgb(255 255 255 / .6)); }
+:root:not([data-theme="light"]) .chapters img { filter: drop-shadow(0 0 .5px rgb(255 255 255 / .5)); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .chapters img { filter: none; } }
 
 /* --- a write-up ------------------------------------------------------------- */
@@ -325,6 +340,47 @@ details > div > p { margin: 0 0 1rem; font-size: 1.0625rem; font-weight: 400; li
 code { font: 400 .86em/1.4 var(--mono); letter-spacing: 0; overflow-wrap: anywhere; }
 .prose code, .goal p code { padding: .08em .34em; border-radius: .35em; background: var(--card-2); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 @media (min-width: 40rem) { .goal p:not(.how) code { white-space: nowrap; } }
+
+/* --- Daedalus, to try ------------------------------------------------------------
+   The one place on the site with colours of its own: they are measured from
+   the picture in it (parts/colour.js) and set as --v-*. */
+
+.detail .try { margin-top: clamp(3.5rem, 6vw, 5.5rem); }
+.try[hidden] { display: none; }
+.try-screen { --v-text: #f2f3f7; --v-bottom: #111; position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--round); background: #2b3a55; color: var(--v-text); isolation: isolate; }
+.try-art { position: absolute; inset: 0; z-index: -1; }
+.try-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s var(--ease); }
+.try-art img.is-in { opacity: 1; }
+.try-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: clamp(.6rem, 1.4vw, 1.1rem); padding: .4rem; border-radius: .95rem; font-size: .875rem; font-weight: 600; background: linear-gradient(var(--v-top), var(--v-bottom)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); }
+.try-bar > * { height: 2rem; display: inline-flex; align-items: center; }
+.try-ws, .try-pill { width: max-content; border-radius: .65rem; background: var(--v-pill); box-shadow: inset 0 1px 0 var(--v-edge); }
+.try-ws { padding: 0 .2rem; }
+.try-ws i { font-style: normal; min-width: 1.7rem; height: 1.6rem; display: grid; place-items: center; border-radius: .5rem; }
+.try-ws .on { background: linear-gradient(var(--v-hi), var(--v-lo)); color: var(--v-ink); }
+.try-pill { justify-self: end; gap: .7rem; padding: 0 .75rem; }
+.try-pill svg { width: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.try-term { position: absolute; left: clamp(.6rem, 3.2vw, 2.75rem); bottom: clamp(.6rem, 3.2vw, 2.75rem); display: grid; grid-template-columns: auto 1rem auto; gap: .15rem .85rem; align-items: center; min-height: 9.4rem; padding: 1rem 1.25rem 1.1rem; border-radius: .95rem; font: 400 .875rem/1.65 var(--mono); white-space: pre-wrap; background: color-mix(in srgb, var(--v-surface) 80%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: 0 0 0 1px var(--v-edge); }
+.try-term b { grid-column: 1 / -1; font-weight: 400; margin-bottom: .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 21rem; }
+.try-term em { font-style: normal; color: var(--v-say); }
+.try-term i { width: 1rem; height: 1rem; border-radius: .3rem; }
+.try fieldset { margin: clamp(1.75rem, 3vw, 2.5rem) 0 0; padding: 0; border: 0; min-width: 0; }
+.try legend { padding: 0; margin-bottom: 1.35rem; font-size: clamp(1.375rem, 1.95vw, 1.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.014em; }
+.try-row { display: grid; grid-template-columns: repeat(5, minmax(0, 8.5rem)); gap: .75rem; }
+.try-row label { position: relative; display: grid; gap: .45rem; font-size: .875rem; cursor: pointer; }
+.try-row input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.try-row img, .try-plus { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .75rem; }
+.try-row :checked + img, .is-own .try-plus { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4.5px var(--fill); }
+.try-row :focus-visible + * { outline: 3px solid var(--link); outline-offset: 5px; }
+.try-row :checked ~ span { font-weight: 600; }
+.try-plus { background: linear-gradient(var(--ink), var(--ink)) center / 1.1rem 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 2px 1.1rem no-repeat, var(--card); }
+.try-bad { display: none; margin: 1rem 0 0; }
+.try.is-bad .try-bad { display: block; }
+@media (max-width: 40rem) {
+  .try-screen { aspect-ratio: 4 / 4.6; }
+  .try-term { font-size: .75rem; line-height: 1.55; min-height: 0; padding: .7rem .9rem; gap: .1rem .65rem; }
+  .try-term i { width: .8rem; height: .8rem; }
+  .try-row { grid-template-columns: repeat(5, 6.5rem); overflow-x: auto; margin: -6px calc(-1 * var(--gutter)) 0; padding: 6px var(--gutter) .5rem; scrollbar-width: none; }
+}
 
 /* --- the colophon ----------------------------------------------------------- */
 
@@ -486,12 +542,26 @@ table.data tr.off td:last-child { font-weight: 600; }
    by the bake (assets/bergen/skyline.svg), used as a mask. */
 
 .field { --rise: clamp(5rem, 14vw, 13rem); position: relative; text-align: center; overflow: hidden; background: linear-gradient(transparent var(--rise), var(--alt) 0); }
-.skyline {
-  position: relative;
-  height: calc(var(--rise) + 1px);
+.skyline { position: relative; height: calc(var(--rise) + 1px); }
+/* The slopes under the ridge as lines, each a cut through the same terrain
+   (tools/bake_ridges.py), fading out toward the ground the page ends on. */
+.skyline::before, .skyline::after { content: ""; position: absolute; inset: 0; }
+.skyline::before {
   background: linear-gradient(var(--crest), var(--alt) 92%);
   -webkit-mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
   mask: url("assets/bergen/skyline.svg") center bottom / 100% 100% no-repeat;
+}
+.skyline::after {
+  background: linear-gradient(color-mix(in srgb, var(--ink) 34%, transparent) 10%, color-mix(in srgb, var(--ink) 17%, transparent) 60%, transparent 98%);
+  -webkit-mask: url("assets/bergen/ridges.svg") center bottom / 100% 100% no-repeat;
+  mask: url("assets/bergen/ridges.svg") center bottom / 100% 100% no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* The mountains stand up as the reader comes to the end. */
+    .skyline { transform-origin: 50% 100%; animation: stand linear both; animation-timeline: view(); animation-range: entry 0% entry 200%; }
+    @keyframes stand { from { transform: scaleY(.35); } }
+  }
 }
 .field-in { display: grid; justify-items: center; padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(4rem, 8vw, 7rem); }
 .field-in:has(.credits) { padding-bottom: 1.75rem; }
@@ -510,11 +580,21 @@ table.data tr.off td:last-child { font-weight: 600; }
 .field .field-meta a::after { content: "\203a"; margin-left: .28em; }
 .credits { max-width: none; width: 100%; margin: clamp(3rem, 6vw, 5rem) 0 0; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: .75rem; line-height: 1.4; letter-spacing: -.004em; color: var(--ink-3); text-align: left; }
 
+/* --- from a tile to its write-up ---------------------------------------------------
+   The card is one thing on both pages, so the browser carries it across. */
+::view-transition-group(project) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); overflow: clip; border-radius: var(--round); z-index: 1; }
+::view-transition-image-pair(project) { overflow: clip; border-radius: inherit; }
+::view-transition-old(project), ::view-transition-new(project) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; animation-duration: .24s; }
+/* The old card is gone early, or its words show through the new one's. */
+::view-transition-old(project) { animation-duration: .12s; }
+
 /* --- the page that is missing ------------------------------------------------ */
 
 .kicker { margin: 0 0 .6rem; font-size: 1.0625rem; font-weight: 600; }
 .hero-in > h1.missing { margin-bottom: 0; }
 .affil.plain { margin: 1rem 0 0; font-weight: 400; font-size: clamp(1.0625rem, 1.46vw, 1.3125rem); }
+.hole { position: absolute; left: 0; top: 0; z-index: 0; max-width: none; pointer-events: none; }
+.hero:has(> .hole) .hero-foot { z-index: 1; }
 .hero .field-meta { grid-column: 1 / -1; justify-self: center; gap: .6rem; }
 .hero .field-meta > span { display: none; }
 
@@ -586,7 +666,7 @@ table.data tr.off td:last-child { font-weight: 600; }
    while it waits. Browsers without scroll timelines simply show it all. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .tile, .lights li, .figures > div, .wcard-media, .detail figure, .goal {
+    .tile, .survey-view, .lights li, .figures > div, .wcard-media, .detail figure, .goal {
       animation: rise linear both;
       animation-timeline: view();
       animation-range: entry 0% entry min(22rem, 60%);
@@ -601,7 +681,7 @@ table.data tr.off td:last-child { font-weight: 600; }
   .detail, .band, .field, .goal, .live-check, .topbar { background: none !important; }
   :root { --ground: #fff; --alt: #fff; --card: #fff; --ink: #000 !important; --ink-2: #333; --ink-3: #666; --line: #ccc; --link: #000; }
   @page { margin: 14mm 13mm; }
-  .topbar, .skip, .scene, .hero-foot, .golive, details, figure, .wcard-media, .tile-media, .go, .lights, .chapters, .skyline, .tongue-switch { display: none !important; }
+  .topbar, .skip, .scene, .hero-foot, .golive, details, figure, .wcard-media, .tile-media, .go, .lights, .survey, .try, .chapters, .skyline, .tongue-switch { display: none !important; }
   * { animation: none !important; text-shadow: none !important; }
   body { font-size: 9pt; line-height: 1.4; }
   .hero { min-height: 0; padding: 0 0 8pt; display: block; background: none; color: #000; --ink: #000; }

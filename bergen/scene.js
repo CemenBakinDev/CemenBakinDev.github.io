@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=40";
-import * as W from "./weather.js?v=40";
-import * as C from "./calendar.js?v=40";
-import * as FB from "./floibanen.js?v=40";
-import * as O from "./ocean.js?v=40";
-import * as RN from "./rain.js?v=40";
-import { Renderer, FW_MAX } from "./renderer.js?v=40";
+import * as A from "./astro.js?v=41";
+import * as W from "./weather.js?v=41";
+import * as C from "./calendar.js?v=41";
+import * as FB from "./floibanen.js?v=41";
+import * as O from "./ocean.js?v=41";
+import * as RN from "./rain.js?v=41";
+import { Renderer, FW_MAX } from "./renderer.js?v=41";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;

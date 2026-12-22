@@ -499,10 +499,42 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
 [data-light="night"] .scene { background-image: url("data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAABQAwCdASoQACIAPr1On0uupKKhtUgB0BeJZwAAeiAFLVZ2AAD+9oOfWjUYZVdnqY0EbnXwC8dGUyRjV9PMF8ZOAfGzIGECAAA="); }
 }
 </style>
-<link rel="stylesheet" href="styles.css?v=40" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="styles.css?v=40"></noscript>
+<link rel="stylesheet" href="styles.css?v=41" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="styles.css?v=41"></noscript>
 <!-- first-screen:end -->
 <style>@view-transition { navigation: auto; }</style>
+<script>
+/* A project's tile opens into its write-up, and closes back into it: the same
+   card on both pages, if it is in sight on both. */
+(function () {
+  function card(other, back) {
+    var u, h, el, r; try { u = new URL(other); } catch (e) { return null; }
+    h = /^#d-[\w-]+$/;
+    el = h.test(location.hash) ? document.querySelector(location.hash + " :is(.stage, .frame)") : h.test(u.hash) ? document.querySelector('.tile[href$="' + u.hash + '"]') : null;
+    r = el && el.getBoundingClientRect();
+    return r && (back || r.bottom > 0 && r.top < innerHeight) ? el : null;
+  }
+  function name(e, el) {
+    el.style.viewTransitionName = "project";
+    e.viewTransition.finished.finally(function () { el.style.viewTransitionName = ""; });
+  }
+  addEventListener("pageswap", function (e) {
+    var to = e.viewTransition && e.activation && e.activation.entry, el = to && card(to.url);
+    try { el ? sessionStorage.setItem("card", "1") : sessionStorage.removeItem("card"); if (el) name(e, el); } catch (x) {}
+  });
+  addEventListener("pagereveal", function (e) {
+    var from = window.navigation && navigation.activation && navigation.activation.from, sent, el, at;
+    try { sent = sessionStorage.getItem("card"); sessionStorage.removeItem("card"); } catch (x) {}
+    if (!e.viewTransition || !from || !sent) return;
+    /* The page has not gone to its address yet; the card must be measured where it will be.
+       Going back, the scroll is put back later still, but a tile that was pressed was in sight. */
+    var back = navigation.activation.navigationType === "traverse";
+    if (!back && location.hash && (at = document.getElementById(location.hash.slice(1)))) at.scrollIntoView({ behavior: "instant" });
+    if ((el = card(from.url, back))) name(e, el);
+  });
+})();
+</script>
+<noscript><style>.home .topbar { position: absolute; }</style></noscript>
 </head>
 <body class="home">
 
@@ -716,6 +748,13 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
     <p lang="nb">Byen øverst tegnes av nettleseren din fra oppmålingsdata, med sola, månen og været slik de er over Bergen akkurat nå.</p>
   </header>
 
+  <!-- The claim, shown: the points themselves (parts/survey.js), over a still
+       of the same thing for whoever the script cannot run for. -->
+  <figure class="survey" id="survey">
+    <div class="survey-view"><picture><source media="(max-width: 40rem)" srcset="assets/bergen/survey-tall.webp" width="780" height="780"><img src="assets/bergen/survey-wide.webp" width="1760" height="920" alt="Bergen som punkter: lyse prikker for bygningene rundt Vågen, blågrå for fjellene omkring." data-l10n-alt="survey" loading="lazy" decoding="async"></picture></div>
+    <figcaption><span lang="en">The same files, one point at a time.</span><span lang="nb">De samme filene, punkt for punkt.</span> <span class="survey-hint"><span lang="en">Drag to turn the city.</span><span lang="nb">Dra for å snu byen.</span></span></figcaption>
+  </figure>
+
   <ul class="lights">
     <li><img src="assets/bergen/poster-day-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Day</span><span lang="nb">Dag</span></b><span class="when"><span lang="en">20 August, 14:00</span><span lang="nb">20. august kl. 14.00</span></span></li>
     <li><img src="assets/bergen/poster-dusk-tall.webp" width="860" height="1864" alt="" loading="lazy" decoding="async"><b><span lang="en">Dusk</span><span lang="nb">Skumring</span></b><span class="when"><span lang="en">12 December, 15:45</span><span lang="nb">12. desember kl. 15.45</span></span></li>
@@ -763,7 +802,8 @@ main, .hero-in, .hero-foot { animation: page-in .5s var(--out); }
   </div>
 </section>
 
-<script src="main.js?v=40" defer></script>
-<script type="module" src="home.js?v=40"></script>
+<script src="main.js?v=41" defer></script>
+<script type="module" src="home.js?v=41"></script>
+<script type="module" src="parts/survey.js?v=41"></script>
 </body>
 </html>

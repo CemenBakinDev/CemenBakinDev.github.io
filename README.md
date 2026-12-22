@@ -44,9 +44,13 @@ bergen/           the renderer: astro.js (sun, moon, planets, stars), weather.js
                   resolution, and a frame a minute on a device too slow for
                   it), gl.js (the one context, and whether it is drawn in
                   software, which keeps the still behind a button)
+parts/            what the lower sections run, each only when it is near:
+                  survey.js and survey-worker.js (the city as points), wall.js
+                  and colour.js (Daedalus's colour script, to try), hole.js
+                  (the missing page)
 assets/           screenshots as webp, the favicon, share.jpg
 assets/bergen/    the bake's output: terrain.bin, buildings.bin, stars.bin,
-                  scene.json, skyline.svg, the eight poster stills (four
+                  scene.json, skyline.svg, ridges.svg, the eight poster stills (four
                   lights, wide and tall), roads.bin (the street lights),
                   floibanen.json (the funicular's line, tunnels and stops),
                   and decor.json (where the lights and flags go)
@@ -57,7 +61,9 @@ tools/            bake_bergen.py (the data bake), bake_roads.py (roads.bin,
                   buildings.bin and OpenStreetMap), check_astro.mjs and
                   check_astro.py (the accuracy checks the colophon quotes),
                   check_floibanen.mjs (a year of the funicular against
-                  Fløyen's rules)
+                  Fløyen's rules), bake_ridges.py (ridges.svg, from the
+                  shipped terrain), check_colour.mjs (colour.js against the
+                  desktop's own vibe.py)
 ```
 
 ## The opening scene
@@ -762,15 +768,47 @@ specification strip and its one hard fact, without the images, the expanders or
 the long-form prose. That layout is a self-contained block at the bottom of
 `styles.css`.
 
+## The parts further down
+
+Four details, since 2026-12-22, each kept to the place where it means something.
+They came out of twelve front-page experiments; the rest stayed experiments.
+
+- **The city as points** (`parts/survey.js`, on the front page). It says "Not a
+  video. Not a photograph.", so it shows what it is instead. A worker decodes the
+  opening's own `terrain.bin` and `buildings.bin` again, so nothing new is
+  downloaded, and scatters 320 000 points (130 000 on a phone). They land as the
+  card scrolls in and stay landed; a drag turns the city. A frame is drawn only when
+  something changed. The stills under it (`survey-wide.webp`, `survey-tall.webp`) are
+  screenshots of the same code with reduced motion on: retake them if it changes.
+- **The colour script** (`parts/wall.js`, `parts/colour.js`, in the Daedalus
+  write-up). A port of the desktop's `vibe.py`, step for step; only the clustering's
+  random start differs. `node tools/check_colour.mjs <vibe.py> pictures...` compares
+  the two: 12 of 12 pictures within 7 degrees of accent hue. A visitor's own picture
+  is read in the page and sent nowhere.
+- **The tile that opens** (inline in the head of index, nettsider, programvare). A
+  cross-document view transition: the pressed tile and the card in its write-up share
+  a name, only if both are in sight. At `pagereveal` a new page has not scrolled to
+  its address and a page gone back to has not got its scroll back, so the script
+  handles both. Browsers without it just change page.
+- **The slopes as lines** (`ridges.svg`, over `skyline.svg` at the foot of every
+  page). Each line is the land's height along a ring round the camera, drawn where
+  nothing nearer hides it.
+
 ## The missing page
 
 `404.html` is what GitHub Pages serves for any address that does not exist, and
 it is served *at that address* — `/gamle/side/` included. Every path in it is
 therefore root-absolute (`/styles.css`, `/main.js`, `/assets/…`): a relative one
 would resolve against the missed address and the page would arrive unstyled at
-exactly the moment it needs to look deliberate. It uses no CSS of its own — the
+exactly the moment it needs to look deliberate. Apart from `.hole` it uses no CSS of its own — the
 opening field with the number where the name goes — so it cannot drift from the
 rest of the site.
+
+Since 2026-12-22 a black hole drifts over it (`parts/hole.js`) and bends the still
+and the sentence by the light deflection of the Schwarzschild metric, integrated once
+into a table of 512 distances. The page is copied to a texture; the links stay outside
+it, straight and pressable. Reduced motion gets one that stands still. Without WebGL2 or
+JavaScript the page is what it was.
 
 ## Deploying
 
