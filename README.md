@@ -537,7 +537,20 @@ and the colophon says so. The trees near the town are the laser's own
 (`tools/bake_trees.py`, 9 894 within 3.6 km), one sheet each (TREE_VS); the
 ground is no longer raised by the canopy there (`woodsUp`).
 
-**Hidden houses.** From the fjord 4 738 of 11 491 houses can never be seen.
+**The quay (v50).** The long blocks at the water were single flat slabs with
+black feet, and paint alone did not help: a fresh reviewer still saw boxes.
+Within 2 km and under 6 m above the sea, an outline longer than 32 m is now
+cut into a row (`rowOf`): every 14 m or so, 23 m where it is tall, across the
+depth too where that is over 40 m. Each house in the row has its own roof,
+paint and height, the measured one less up to 30 %, and an id a multiple of
+16 384 past the outline's (`bake_seen.mjs` takes it off again). Narrow ones
+turn their gable to the fjord. Big flat blocks near by may have a drawn-in top
+floor (`loftOf`), taken out of the height. Where a house stands at the water's
+edge a stone wall and a paved strip run in front of it, with boats alongside
+(part SHORE, `quays` and `moor`). The map has none of this: it is made up,
+and the colophon says so. Look with `_evidence/quay/scripts/quay.mjs`.
+
+**Hidden houses.** From the fjord 4 720 of 11 491 houses can never be seen.
 `tools/bake_seen.mjs` finds out which, from 30 places the camera can reach,
 and writes assets/bergen/seen.bin; they are only drawn into the shadow map.
 Run it again after a change to buildings.bin, the terrain, the roofs, the

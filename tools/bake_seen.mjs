@@ -38,7 +38,7 @@ const bits = await p.evaluate(async () => {
 precision highp float;`;
   const id = R.program(`${HEAD}
 in vec3 aPos; in vec3 aUV; uniform mat4 uVP; uniform vec3 uCam; uniform float uM; flat out float vI;
-void main() { float r = length(aPos.xz - uCam.xz); vec3 p = aPos; p.y = (p.y - r * r / (2.0 * 6371e3 / 0.87)) * uM; vI = floor(aUV.z / 8.0); gl_Position = uVP * vec4(p, 1.0); }`,
+void main() { float r = length(aPos.xz - uCam.xz); vec3 p = aPos; p.y = (p.y - r * r / (2.0 * 6371e3 / 0.87)) * uM; vI = mod(floor(aUV.z / 8.0), 16384.0); gl_Position = uVP * vec4(p, 1.0); }`,
   `${HEAD}
 flat in float vI; out vec4 o; void main() { o = vec4(mod(vI, 256.0), floor(vI / 256.0), 0.0, 255.0) / 255.0; }`);
   const seen = new Uint8Array(n + 1), px = new Uint8Array(W * H * 4), counts = [];

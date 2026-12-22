@@ -10,13 +10,13 @@
    reads the same without it, and a browser without WebGL2 or with reduced
    motion gets a still frame or the poster image. */
 
-import * as A from "./astro.js?v=49";
-import * as W from "./weather.js?v=49";
-import * as C from "./calendar.js?v=49";
-import * as FB from "./floibanen.js?v=49";
-import * as O from "./ocean.js?v=49";
-import * as RN from "./rain.js?v=49";
-import { Renderer, FW_MAX } from "./renderer.js?v=49";
+import * as A from "./astro.js?v=50";
+import * as W from "./weather.js?v=50";
+import * as C from "./calendar.js?v=50";
+import * as FB from "./floibanen.js?v=50";
+import * as O from "./ocean.js?v=50";
+import * as RN from "./rain.js?v=50";
+import { Renderer, FW_MAX } from "./renderer.js?v=50";
 
 const D2R = Math.PI / 180;
 const LAT = 60.3913, LON = 5.3221;
@@ -97,7 +97,7 @@ export async function load(base, anywhere) {
     st[i * 5 + 3] = dv.getUint8(i * 6 + 4) / 30 - 2;
     st[i * 5 + 4] = dv.getInt8(i * 6 + 5) / 60;
   }
-  return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera, shown),
+  return { ...scene, heights, lights, canopy, stars: st, roads, floibanen, buildings: await buildingMesh(buildings, scene.camera, shown, (x, z) => heightAt({ grid: g, heights }, x, z)),
            trees: treePoints(trees, { grid: g, heights }) };
 }
 
@@ -128,7 +128,9 @@ function treePoints(raw, data) {
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 /* What a face of a building is, for BUILD_FS. */
-const WALL = 0, SLOPE = 1, DECK = 2, TRIM = 3, BRICK = 4, BOX = 5, DORMER = 6;
+const WALL = 0, SLOPE = 1, DECK = 2, TRIM = 3, BRICK = 4, BOX = 5, DORMER = 6, SHORE = 7;
+/* What a SHORE face is made of (its first texture coordinate). */
+const STONE = 0, PAVING = 1, WHITE = 2, WOOD = 3, NAVY = 4, PANE = 5, SPAR = 6, RED = 7;
 
 /* Outlines to houses: four vertices per wall so each wall keeps its own flat
    normal, a roof with eaves, chimneys and dormers or a parapet, and the flat
@@ -137,7 +139,7 @@ const WALL = 0, SLOPE = 1, DECK = 2, TRIM = 3, BRICK = 4, BOX = 5, DORMER = 6;
    vertex: bays and storeys, each with the house's kind or its roof's in the
    high byte, and the wall's length and height in centimetres, so the shader
    fits whole windows to every wall. */
-async function buildingMesh(buf, cam, shown) {
+async function buildingMesh(buf, cam, shown, ground) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const verts = [], dims = [], idx = [], wins = [], sites = [];
   /* What the camera can see of each building, nearest building first: about
@@ -160,7 +162,7 @@ async function buildingMesh(buf, cam, shown) {
   };
   /* A house the front rows always hide is only in the shadow map. */
   let hidden = false, lean = true;
-  const up3 = [0, 1, 0];
+  const up3 = [0, 1, 0], quays = [];
   /* A box on a roof: its four sides and its lid. (ax, az) is its long way. */
   const box = (x, y, z, ax, az, hl, hw, h, key, cast) => {
     const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([s, t]) => [x + ax * hl * s - az * hw * t, z + az * hl * s + ax * hw * t]);
@@ -176,22 +178,11 @@ async function buildingMesh(buf, cam, shown) {
     for (let i = 0; i < buf.length; i += 9 + 2 * (dv.getUint8(i) - 1)) n++;
     if (shown.length !== Math.ceil(n / 8)) shown = null;
   }
-  let o = 0, id = 0, t0 = performance.now();
-  await breathe();
-  while (o < buf.length) {
-    if (performance.now() - t0 > 30) { await breathe(); t0 = performance.now(); }
-    const n = dv.getUint8(o);
-    let x = dv.getInt16(o + 1, true), z = dv.getInt16(o + 3, true);
-    const foot = dv.getInt16(o + 5, true) / 4;
-    let height = dv.getUint16(o + 7, true) / 4;
-    o += 9;
-    const ring = [[x, z]];
-    for (let i = 1; i < n; i++) {
-      x += dv.getInt8(o); z += dv.getInt8(o + 1); o += 2;
-      ring.push([x, z]);
-    }
-    hidden = !!shown && !(shown[id >> 3] >> (id & 7) & 1);
-    id++;
+  let o = 0, count = 0, t0 = performance.now();
+  /* One house. row: it stands in a row cut from a longer outline; flat: it
+     gets no pitched roof. */
+  const house = (ring, foot, height, id, row, flat) => {
+    const n = ring.length;
     let area = 0;
     for (let i = 0; i < n; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n];
@@ -205,21 +196,26 @@ async function buildingMesh(buf, cam, shown) {
        is kept to three times its width, a one-cell outline to three storeys. */
     let span = 0;
     for (const [ax, az] of ring) for (const [bx, bz] of ring) span = Math.max(span, Math.hypot(ax - bx, az - bz));
-    height = Math.min(height, Math.max(4, 3 * Math.abs(area) / 2 / Math.max(span, 1)), Math.abs(area) < 80 ? 9 : 1e9);
+    height = Math.min(height, Math.max(4, (row ? 1.6 : 3) * Math.abs(area) / 2 / Math.max(span, 1)), Math.abs(area) < 80 ? 9 : 1e9);
     const top = foot + height, bottom = foot - 4;
     let sx = 0, sz = 0;
     for (const [rx, rz] of ring) { sx += rx; sz += rz; }
     sites.push(sx / n, sz / n, top);
-    const rf = roofOf(ring, area / 2, height, id), wallH = rf ? height - rf.rise : height, eave = foot + wallH;
+    const rf = flat ? null : roofOf(ring, area / 2, height, id);
     const size = Math.abs(area) / 2, key = id * 8, away = hidden ? 1e9 : Math.hypot(sx / n - cam.x, sz / n - cam.z);
     /* What kind of house: 0 timber, 1 the older town's plastered blocks,
        2 offices with glass in bands, 3 flats with balconies, 4 sheds and
        warehouses. Guessed from size and roof; the map seldom says. */
     const pick = C.hash(id, 51);
-    const kind = rf ? (size < 300 ? 0 : 1)
+    const kind = rf ? (row ? (pick < 0.55 ? 0 : 1) : size < 300 ? 0 : 1)
                : size < 60 || height < 4.5 ? 4
-               : height < 9 ? (pick < 0.45 ? 0 : pick < 0.7 ? 4 : 3)
-               : pick < 0.36 ? 1 : pick < 0.62 ? 2 : pick < 0.94 ? 3 : 4;
+               : height < 9 ? (pick < 0.45 ? 0 : pick < 0.7 ? (row ? 1 : 4) : 3)
+               : pick < 0.36 ? 1 : pick < 0.62 ? 2 : pick < 0.94 || row ? 3 : 4;
+    /* The big blocks near by were slabs with a ruled top edge. Most now have
+       their top floor drawn in from the wall, as such blocks do; it is taken
+       out of the height the laser measured, not put on it. */
+    const loft = !rf && away < 2300 && size > 260 && height > 9.5 && kind > 0 && kind < 4 && C.hash(id, 77) < 0.8 ? loftOf(ring, size) : null;
+    const back = loft ? 3.1 : 0, wallH = rf ? height - rf.rise : height - back, eave = foot + wallH;
     const pitch = [2.5, 2.7, 3.2, 3.6, 4.5][kind] * (0.88 + 0.3 * C.hash(id, 53));
     const storey = [2.8, 3.4, 3.5, 2.95, 4.2][kind] * (0.95 + 0.12 * C.hash(id, 57));
     const storeys = Math.max(1, Math.round((wallH - 1) / storey));
@@ -286,21 +282,36 @@ async function buildingMesh(buf, cam, shown) {
           box(rf.cx + rf.rx * t - rf.rz * side, top - 1, rf.cz + rf.rz * t + rf.rx * side, rf.rx, rf.rz, 0.55, 0.4, 2.1, key + BRICK, false);
         }
       }
-      continue;
+      return;
     }
     /* A flat roof lies half a metre down behind its parapet. */
-    const rim = away < 1900 && size > 70 && height > 5 ? inset(ring, 0.4) : null;
-    const floor = rim ? top - 0.55 : top, deck = rim || ring;
+    const rim = away < 2300 && size > 70 && height > 5 ? inset(ring, 0.4) : null;
+    const flatTop = (at, y) => {
+      const b = verts.length / 9, see = !hidden && y < cam.y + 70;
+      for (const [rx, rz] of at) { verts.push(rx, y, rz, 0, 1, 0, 0, height, key + DECK); dims.push(0, 0, 0, 0); }
+      for (const t of earclip(at)) { idx.push(b + t); if (see) { seen.push(b + t); if (lean) big.push(b + t); } }
+    };
     if (rim) for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, [x0, z0] = ring[i], [x1, z1] = ring[j], [a0, c0] = rim[i], [a1, c1] = rim[j];
       const len = Math.hypot(x1 - x0, z1 - z0) || 1;
-      face([[x0, top, z0], [x1, top, z1], [a1, top, c1], [a0, top, c0]], up3, key + TRIM, NONE, true);
-      face([[a0, floor, c0], [a1, floor, c1], [a1, top, c1], [a0, top, c0]], [-(z1 - z0) / len, 0, (x1 - x0) / len], key + TRIM, NONE, false);
+      face([[x0, eave, z0], [x1, eave, z1], [a1, eave, c1], [a0, eave, c0]], up3, key + TRIM, NONE, true);
+      face([[a0, eave - 0.55, c0], [a1, eave - 0.55, c1], [a1, eave, c1], [a0, eave, c0]], [-(z1 - z0) / len, 0, (x1 - x0) / len], key + TRIM, NONE, false);
     }
-    const b = verts.length / 9;
-    for (const [rx, rz] of deck) { verts.push(rx, floor, rz, 0, 1, 0, 0, height, key + DECK); dims.push(0, 0, 0, 0); }
-    const flat = !hidden && top < cam.y + 70;
-    for (const t of earclip(deck)) { idx.push(b + t); if (flat) { seen.push(b + t); if (lean) big.push(b + t); } }
+    flatTop(rim || ring, rim ? eave - 0.55 : eave);
+    if (loft) {
+      /* The drawn-in floor: glass most of the way round, under a thin roof
+         that reaches out over it and shades it. */
+      const out = inset(loft, -0.7) || loft, m = loft.length;
+      for (let i = 0; i < m; i++) {
+        const [x0, z0] = loft[i], [x1, z1] = loft[(i + 1) % m], len = Math.hypot(x1 - x0, z1 - z0) || 1, N = [(z1 - z0) / len, 0, -(x1 - x0) / len];
+        const bays = len < 2.2 ? 0 : Math.min(255, Math.max(1, Math.round((len - 2 * EDGE) / 3)));
+        face([[x0, eave - 0.6, z0, 0, -0.6], [x1, eave - 0.6, z1, len, -0.6], [x1, top - 0.3, z1, len, 2.8], [x0, top - 0.3, z0, 0, 2.8]], N, key + WALL, [bays + 512, 1, Math.round(len * 100), 280], true);
+        const [a0, c0] = out[i], [a1, c1] = out[(i + 1) % m];
+        face([[a0, top - 0.35, c0], [a1, top - 0.35, c1], [a1, top, c1], [a0, top, c0]], N, key + TRIM, NONE, true);
+      }
+      flatTop(out, top);
+    }
+    const floor = loft ? top : rim ? eave - 0.55 : eave, deck = loft || rim || ring;
     /* The lift's house, and the fans beside it. */
     if (away < 2300 && size > 220 && height > 8) {
       let lx = 1, lz = 0, best = 0;
@@ -314,6 +325,90 @@ async function buildingMesh(buf, cam, shown) {
         box(px, floor, pz, lx, lz, hl, hw, big ? 2.9 : 1.3, key + BOX, big);
       }
     }
+  };
+  await breathe();
+  while (o < buf.length) {
+    if (performance.now() - t0 > 30) { await breathe(); t0 = performance.now(); }
+    const n = dv.getUint8(o);
+    let x = dv.getInt16(o + 1, true), z = dv.getInt16(o + 3, true);
+    const foot = dv.getInt16(o + 5, true) / 4;
+    const height = dv.getUint16(o + 7, true) / 4;
+    o += 9;
+    const ring = [[x, z]];
+    for (let i = 1; i < n; i++) {
+      x += dv.getInt8(o); z += dv.getInt8(o + 1); o += 2;
+      ring.push([x, z]);
+    }
+    hidden = !!shown && !(shown[count >> 3] >> (count & 7) & 1);
+    const id = ++count;
+    const away = Math.hypot(x - cam.x, z - cam.z), near = !hidden && away < 2000 && foot < 6;
+    if (near && foot < 3.2 && Math.abs(areaOf(ring)) > 60) quays.push([areaOf(ring) < 0 ? ring.slice().reverse() : ring, id]);
+    const row = near && height > 6 ? rowOf(ring, height, id) : null;
+    if (!row) { house(ring, foot, height, id, false, false); continue; }
+    /* Each house of the row has an id of its own for its paint and roof, a
+       multiple of 16 384 past the outline's (tools/bake_seen.mjs undoes it). */
+    row.forEach((r, i) => {
+      const k = id + 16384 * (i % 60 + 1), tall = height > 15.5;
+      house(r, foot, height * (1 - (tall ? 0.24 : 0.3) * C.hash(k, 101)), k, true, tall && C.hash(k, 103) < 0.45);
+    });
+  }
+  /* The quay: where a house stands at the water's edge, a stone wall and a
+     paved strip in front of it. The map has the houses but not the quays, so
+     they rose straight out of the fjord on black feet. */
+  hidden = false; lean = true;
+  if (ground) {
+    blocks.push([900, seen.length, big.length]);
+    const EDGE_Y = 1.75, moor = [];
+    const put = (pts, n, mat, dim) => face(pts.map((p) => [p[0], p[1], p[2], mat, p[3] || 0]), n, SHORE, dim || NONE, true);
+    for (const [ring, id] of quays) {
+      const n = ring.length, W = 5.5;
+      for (let i = 0; i < n; i++) {
+        const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n], len = Math.hypot(x1 - x0, z1 - z0);
+        if (len < 5) continue;
+        const ax = (x1 - x0) / len, az = (z1 - z0) / len, nx = az, nz = -ax;
+        /* Only where there is water a little way out from this wall. */
+        const wet = (d) => [0.15, 0.5, 0.85].filter((t) => ground(x0 + (x1 - x0) * t + nx * d, z0 + (z1 - z0) * t + nz * d) < 0.3).length;
+        if (nx * (cam.x - x0) + nz * (cam.z - z0) < 0 || wet(14) < 2) continue;
+        const E = 3.5, a = [x0 - ax * E, z0 - az * E], b = [x1 + ax * E, z1 + az * E], a1 = [a[0] + nx * W, a[1] + nz * W], b1 = [b[0] + nx * W, b[1] + nz * W], N = [nx, 0, nz], L = len + 2 * E;
+        put([[a[0], EDGE_Y, a[1]], [b[0], EDGE_Y, b[1]], [b1[0], EDGE_Y, b1[1]], [a1[0], EDGE_Y, a1[1]]], up3, PAVING);
+        put([[a1[0], -4, a1[1], 0], [b1[0], -4, b1[1], L], [b1[0], EDGE_Y, b1[1], L], [a1[0], EDGE_Y, a1[1], 0]], N, STONE);
+        for (const [p, q, d] of [[a, a1, -1], [b, b1, 1]]) put([[p[0], -4, p[1], 0], [q[0], -4, q[1], W], [q[0], EDGE_Y, q[1], W], [p[0], EDGE_Y, p[1], 0]], [ax * d, 0, az * d], STONE);
+        if (len > 14) moor.push([a1, ax, az, nx, nz, L, id]);
+      }
+    }
+    /* Boats along it. Nobody told the page they are there: a harbour has some. */
+    const boat = (x, z, ax, az, l, kind) => {
+      const w = l * (kind === 2 ? 0.27 : 0.31) / 2, h = l * 0.1 + 0.35, hull = kind === 0 ? WHITE : kind === 1 ? NAVY : WOOD, nx = -az, nz = ax;
+      const at = (u, v, y) => [x + ax * u * l + nx * v * w, y, z + az * u * l + nz * v * w];
+      const plan = [[-0.5, 0.75], [-0.1, 1], [0.25, 0.8], [0.5, 0], [0.25, -0.8], [-0.1, -1], [-0.5, -0.75]], m = plan.length;
+      const rise = (u) => h * (1 + 0.45 * Math.max(0, u + 0.1));
+      for (let i = 0; i < m; i++) {
+        const [u0, v0] = plan[i], [u1, v1] = plan[(i + 1) % m], p = at(u0 * 0.93, v0 * 0.8, -0.3), q = at(u1 * 0.93, v1 * 0.8, -0.3), r = at(u1, v1, rise(u1)), t = at(u0, v0, rise(u0));
+        const mx = (r[0] + t[0]) / 2 - x, mz = (r[2] + t[2]) / 2 - z, dx = q[0] - p[0], dz = q[2] - p[2], k = Math.hypot(dx, dz) || 1, sg = (dz * mx - dx * mz) > 0 ? 1 : -1, N = [dz / k * sg, 0.15, -dx / k * sg];
+        put([p, q, r, t], N, hull);
+        put([at(0, 0, h), t, r], up3, kind === 2 ? WOOD : WHITE);
+      }
+      const house = (u, hl, hw, y, tall, mat) => {
+        const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([e, f]) => at(u + e * hl, f * hw, 0));
+        for (let i = 0; i < 4; i++) {
+          const p = c[i], q = c[(i + 1) % 4], N = i === 0 ? [nx, 0, nz] : i === 1 ? [-ax, 0, -az] : i === 2 ? [-nx, 0, -nz] : [ax, 0, az];
+          const row = (y0, y1, mt) => put([[p[0], y0, p[2]], [q[0], y0, q[2]], [q[0], y1, q[2]], [p[0], y1, p[2]]], N, mt);
+          row(y, y + tall * 0.4, mat); row(y + tall * 0.4, y + tall * 0.8, PANE); row(y + tall * 0.8, y + tall, mat);
+        }
+        put(c.map((p) => [p[0], y + tall, p[2]]), up3, WHITE);
+      };
+      const mast = (u, tall, r) => { for (const [px, pz, N] of [[ax, az, [nx, 0, nz]], [nx, nz, [ax, 0, az]]]) for (const g of [-1, 1]) { const c = at(u, 0, h), M = N.map((v) => v * g); put([[c[0] - px * r, h, c[2] - pz * r], [c[0] + px * r, h, c[2] + pz * r], [c[0] + px * r * 0.6, h + tall, c[2] + pz * r * 0.6], [c[0] - px * r * 0.6, h + tall, c[2] - pz * r * 0.6]], M, SPAR); } };
+      if (kind === 1 || kind === 0 && l < 11) { house(-0.02, 0.17, 0.5, h, 0.75, WHITE); mast(0.08, l * 1.25, 0.09); }
+      else if (kind === 0) house(-0.02, 0.24, 0.62, h, 2.1, WHITE);
+      else { house(-0.22, 0.13, 0.55, h, 2.6, WHITE); mast(0.18, l * 0.5, 0.14); mast(-0.36, l * 0.32, 0.12); }
+    };
+    let k = 0;
+    for (const [a, ax, az, nx, nz, L, id] of moor) for (let u = 4 + 9 * C.hash(id, 81); u < L - 8;) {
+      const r = C.hash(++k, 83), kind = r < 0.5 ? 0 : r < 0.76 ? 1 : 2, l = kind === 2 ? 14 + 8 * C.hash(k, 87) : 7.5 + 6.5 * C.hash(k, 87);
+      const m = u + l / 2, off = 0.7 + l * 0.16, x = a[0] + ax * m + nx * off, z = a[1] + az * m + nz * off, d = C.hash(k, 89) < 0.5 ? 1 : -1;
+      if (u + l < L - 2 && C.hash(k, 91) < 0.78 && ground(x + nx * 4, z + nz * 4) < 0.3 && ground(x + ax * l / 2 + nx * 4, z + az * l / 2 + nz * 4) < 0.3 && ground(x - ax * l / 2 + nx * 4, z - az * l / 2 + nz * 4) < 0.3) boat(x, z, ax * d, az * d, l, kind);
+      u += l + 2 + 16 * C.hash(k, 93) ** 2;
+    }
   }
   /* In order of distance; and the same without the small things (chimneys,
      dormers, parapets' inner sides), for the mirror, where the waves blur
@@ -326,12 +421,85 @@ async function buildingMesh(buf, cam, shown) {
     return out;
   };
   const near = sorted(seen, 1), plain = sorted(big, 2);
-  return { verts: new Float32Array(verts), dims: new Uint16Array(dims), idx: new Uint32Array(idx), near, plain, count: id, windows: new Float32Array(wins),
+  return { verts: new Float32Array(verts), dims: new Uint16Array(dims), idx: new Uint32Array(idx), near, plain, count, windows: new Float32Array(wins),
            sites: new Float32Array(sites) };
 }
 
 /* Bare wall at each end, before the first window and after the last. */
 const EDGE = 0.7;
+
+const areaOf = (ring) => ring.reduce((a, [x, z], i) => { const [u, v] = ring[(i + 1) % ring.length]; return a + x * v - u * z; }, 0) / 2;
+
+/* The tightest box round an outline, along one of its sides. */
+function boxOf(ring) {
+  let best = null;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 1e-6) continue;
+    const ax = (x1 - x0) / len, az = (z1 - z0) / len;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, z] of ring) {
+      const u = x * ax + z * az, v = z * ax - x * az;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const a = (u1 - u0) * (v1 - v0);
+    if (!best || a < best.a) best = { a, ax, az, u0, u1, v0, v1 };
+  }
+  return best;
+}
+
+/* A long outline by the water as the row of houses it is taken to be: cut
+   across every dozen metres or so (wider where it is tall), so each gets a
+   roof, a height and a paint of its own, and narrow ones turn their gable to
+   the fjord as the old wharves do. null for one too short to be a row. */
+function rowOf(ring, height, id) {
+  const b = boxOf(ring);
+  if (!b) return null;
+  const long = b.u1 - b.u0 >= b.v1 - b.v0, L = long ? b.u1 - b.u0 : b.v1 - b.v0, D = long ? b.v1 - b.v0 : b.u1 - b.u0;
+  if (L < 32 || D < 7 || Math.abs(areaOf(ring)) < 300) return null;
+  const clip = (r, ax, az, at, s) => {
+    const out = [];
+    for (let i = 0; i < r.length; i++) {
+      const p = r[i], q = r[(i + 1) % r.length], d = s * (p[0] * ax + p[1] * az - at), e = s * (q[0] * ax + q[1] * az - at);
+      if (d >= 0) out.push(p);
+      if (d * e < 0) out.push([p[0] + (q[0] - p[0]) * d / (d - e), p[1] + (q[1] - p[1]) * d / (d - e)]);
+    }
+    return out.filter((p, i) => { const q = out[(i + 1) % out.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05; });
+  };
+  /* Across its length; a very deep block across its depth too. */
+  const slice = (rings, along, from, len, wide, salt) => {
+    const [ax, az] = along ? [b.ax, b.az] : [-b.az, b.ax], k = Math.max(2, Math.round(len / wide)), cuts = [from], out = [];
+    for (let i = 1; i < k; i++) cuts.push(from + len * (i + (C.hash(id * 13 + i, salt) - 0.5) * 0.45) / k);
+    cuts.push(from + len);
+    for (const g of rings) for (let i = 0; i < k; i++) {
+      const r = clip(clip(g, ax, az, cuts[i], 1), ax, az, cuts[i + 1], -1);
+      if (r.length > 2 && Math.abs(areaOf(r)) > 12) out.push(r);
+    }
+    return out;
+  };
+  const wide = height > 15.5 ? 23 : 14;
+  let row = slice([ring], long, long ? b.u0 : b.v0, L, wide, 99);
+  if (D > 40) row = slice(row, !long, long ? b.v0 : b.u0, D, wide * 1.3, 100);
+  return row;
+}
+
+/* The outline of a block's drawn-in top floor: the block's own, without its
+   small steps, 2.6 m in from the walls. null where too little is left. */
+function loftOf(ring, size) {
+  const r = ring.slice(), side = (i) => { const [a, b] = r[i], [c, d] = r[(i + 1) % r.length]; return Math.hypot(c - a, d - b); };
+  while (r.length > 4) {
+    let k = 0;
+    for (let i = 1; i < r.length; i++) if (side(i) < side(k)) k = i;
+    if (side(k) >= 8) break;
+    r.splice(side((k + r.length - 1) % r.length) < side((k + 1) % r.length) ? k : (k + 1) % r.length, 1);
+  }
+  const p = inset(r, 2.6);
+  if (!p || p.some(([x, z]) => !within(ring, x, z))) return null;
+  let a = 0;
+  for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0; }
+  return a / 2 > size * 0.35 ? p : null;
+}
 
 /* An outline drawn in by d metres, or null where that would fold it. */
 function inset(ring, d) {
@@ -369,20 +537,7 @@ function within(ring, x, z) {
 function roofOf(ring, area, height, id) {
   area = Math.abs(area);
   if (area > 900 || height < 4 || C.hash(id, 41) < (area < 400 ? 0.12 : 0.5)) return null;
-  let best = null;
-  for (let i = 0; i < ring.length; i++) {
-    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (len < 1e-6) continue;
-    const ax = (x1 - x0) / len, az = (z1 - z0) / len;
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const [x, z] of ring) {
-      const u = x * ax + z * az, v = z * ax - x * az;
-      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
-    }
-    const a = (u1 - u0) * (v1 - v0);
-    if (!best || a < best.a) best = { a, ax, az, u0, u1, v0, v1 };
-  }
+  const best = boxOf(ring);
   if (!best || area / best.a < 0.82) return null;
   const { ax, az, u0, u1, v0, v1 } = best, um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
   /* The centre back in the plane, and the long axis as the ridge's. */

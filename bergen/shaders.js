@@ -2350,9 +2350,12 @@ void main() {
   if (uMirror > 0.5 && vPos.y < 0.0) discard;
   vec3 n = normalize(vN);
   float id = vId.x, part = vId.y, kind = vKind.x;
-  float h = hash12(vec2(id, 3.7));
+  /* A long front is several houses side by side, or built in stages: every
+     twenty metres or so it takes another paint, or another shade of it. */
+  float bay = floor((vUV.x - 0.7) * vBays.x / max(vBays.z - 1.4, 0.1)), each = max(3.0, floor(20.0 * vBays.x / max(vBays.z, 1.0)));
+  float sec = part < 0.5 && vBays.z > 30.0 ? floor(clamp(bay, 0.0, vBays.x - 1.0) / each) : 0.0;
+  float h = hash12(vec2(id + (kind < 1.5 ? sec * 7.3 : 0.0), 3.7));
   float h2 = hash12(vec2(id, 9.1));
-  bool wallish = part < 0.5 || part > 5.5;
   float dist = length(vPos - uCam);
   vec2 px = max(fwidth(vUV), vec2(1e-3)) * 0.8;    /* metres of wall to a pixel */
 
@@ -2364,14 +2367,20 @@ void main() {
     wall = h < 0.42 ? vec3(0.52, 0.51, 0.48) : h < 0.56 ? vec3(0.50, 0.43, 0.31) : h < 0.68 ? vec3(0.47, 0.30, 0.11)
          : h < 0.82 ? vec3(0.29, 0.085, 0.055) : h < 0.92 ? vec3(0.27, 0.29, 0.30) : vec3(0.2, 0.26, 0.24);
   else if (kind < 1.5)
-    wall = h < 0.26 ? vec3(0.48, 0.44, 0.35) : h < 0.46 ? vec3(0.46, 0.36, 0.22) : h < 0.6 ? vec3(0.44, 0.31, 0.24)
-         : h < 0.8 ? vec3(0.42, 0.41, 0.39) : vec3(0.27, 0.115, 0.075);
+    wall = h < 0.26 ? vec3(0.48, 0.44, 0.35) : h < 0.46 ? vec3(0.46, 0.36, 0.22) : h < 0.6 ? vec3(0.45, 0.36, 0.28)
+         : h < 0.8 ? vec3(0.42, 0.41, 0.39) : vec3(0.23, 0.115, 0.085);
   else if (kind < 3.5)
-    wall = h < 0.36 ? vec3(0.49, 0.475, 0.44) : h < 0.5 ? vec3(0.31, 0.305, 0.3) : h < 0.62 ? vec3(0.46, 0.32, 0.15) : h < 0.78 ? vec3(0.25, 0.115, 0.08)
+    wall = h < 0.36 ? vec3(0.49, 0.475, 0.44) : h < 0.5 ? vec3(0.31, 0.305, 0.3) : h < 0.62 ? vec3(0.44, 0.34, 0.2) : h < 0.78 ? vec3(0.19, 0.1, 0.078)
          : h < 0.9 ? vec3(0.36, 0.3, 0.22) : vec3(0.13, 0.135, 0.14);
   else
-    wall = h < 0.35 ? vec3(0.4, 0.4, 0.39) : h < 0.6 ? vec3(0.26, 0.08, 0.055) : h < 0.8 ? vec3(0.2, 0.2, 0.205) : vec3(0.42, 0.37, 0.28);
+    wall = h < 0.35 ? vec3(0.4, 0.4, 0.39) : h < 0.6 ? vec3(0.2, 0.08, 0.06) : h < 0.8 ? vec3(0.2, 0.2, 0.205) : vec3(0.42, 0.37, 0.28);
+  /* A long office block was built in stages: every so often one in pale render. */
+  float stage = hash12(vec2(sec + 2.0, id * 1.7));
+  if (kind > 1.5 && kind < 3.5 && vBays.z > 45.0 && part < 0.5 && stage > 0.58) wall = mix(vec3(0.44, 0.43, 0.4), vec3(0.4, 0.34, 0.25), step(0.8, stage));
+  /* A drawn-in top floor is zinc and glass. */
+  if (kind > 1.5 && kind < 2.5 && part < 0.5 && vBays.y < 1.5) wall = vec3(0.13, 0.135, 0.145);
   wall *= 0.86 + 0.24 * h2;
+  wall *= 0.87 + 0.26 * hash12(vec2(sec, id + 0.5));
   /* Painted timber weathers: at full strength the colours read as a model
      of a city rather than the city. */
   wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))), wall, 0.78);
@@ -2392,7 +2401,7 @@ void main() {
     vec3 w = kind < 0.5 ? vec3(0.62, 0.85, 2.3) : kind < 1.5 ? vec3(0.66, 0.8, 2.75)
            : kind < 2.5 ? vec3(size.x * 0.5 - 0.09, 0.95, 2.7) : kind < 3.5 ? vec3(0.95, 0.75, 2.35) : vec3(0.8, 1.6, 2.7);
     w.z = min(w.z, size.y - 0.3);
-    float shop = kind > 0.5 && kind < 2.5 && h2 > 0.35 ? ground : 0.0;
+    float shop = kind > 0.5 && kind < 2.5 && h2 > 0.35 && vBays.y > 1.5 ? ground : 0.0;
     if (shop > 0.5) w = vec3(size.x * 0.5 - 0.28, 0.45, min(2.9, size.y - 0.45));
     if (kind > 3.5) in01 *= step(0.55, r);
     float edge = kind < 1.5 ? 0.13 : 0.07;
@@ -2440,6 +2449,14 @@ void main() {
       vec3 sign = r > 0.7 ? vec3(0.32, 0.07, 0.05) : r > 0.5 ? vec3(0.06, 0.12, 0.1) : vec3(0.07);
       alb = mix(alb, sign, span(q.x, px.x, -w.x, w.x) * span(q.y, px.y, w.z, w.z + 0.35) * in01 * step(0.3, r));
     }
+    /* Where one house or stage meets the next, a gap with its downpipe. */
+    float joint = step(30.0, vBays.z) * step(0.5, pane.x) * step(mod(pane.x, each), 0.5) * step(pane.x, vBays.x - 1.5);
+    alb *= 1.0 - 0.55 * joint * span(q.x, px.x, -size.x * 0.5, -size.x * 0.5 + 0.35);
+    if (kind > 3.5) {
+      /* A shed is boarded upright, with big doors at the ground. */
+      alb *= mix(1.0, 0.86 + 0.28 * hash12(vec2(floor(vUV.x / 0.6), id)), step(px.x, 0.8));
+      alb = mix(alb, h2 < 0.5 ? vec3(0.4, 0.39, 0.37) : vec3(0.07, 0.085, 0.08), span(q.x, px.x, -1.4, 1.4) * span(vUV.y, px.y, 0.0, min(3.1, vBays.w - 0.7)) * step(0.6, r) * in01);
+    }
     /* Where a window is smaller than a pixel, the average of all that. */
     float fw = max(fwidth(cell.x), fwidth(cell.y)), far = smoothstep(0.35, 1.0, fw);
     glass = mix(glass, clamp(2.0 * w.x * (w.z - w.y) / (size.x * size.y), 0.0, 1.0) * 0.72 * (kind > 3.5 ? 0.45 : 1.0), far);
@@ -2447,7 +2464,7 @@ void main() {
     emit = glass * on * (1.0 - smoothstep(0.25, 0.5, fw));    /* far off, the window points carry the light (WIN_VS) */
     /* Weather on the walls: faint streaks down them. */
     alb *= mix(0.93 + 0.14 * vnoise(vec2(vUV.x * 0.8, id * 37.0)), 1.0, far);
-  } else if (part > 5.5) {
+  } else if (part > 5.5 && part < 6.5) {
     /* A dormer: a white front with one window in it. */
     glass = span(vUV.x, px.x, 0.42, 1.48) * span(vUV.y, px.y, 0.3, vBays.w - 0.32);
     alb = mix(vec3(0.46, 0.455, 0.44), vec3(0.4), glass);
@@ -2466,7 +2483,8 @@ void main() {
     float foot = smoothstep(1.4, 2.4, y0);
     alb = mix(vec3(0.065, 0.066, 0.064), alb, foot);
     glass *= foot; emit *= foot;
-    ao = mix(0.45, 1.0, smoothstep(0.0, 8.0, vUV.y));
+    /* And it sees more of the sky the higher up it is. */
+    ao = mix(0.45, 1.0, smoothstep(0.0, 8.0, vUV.y)) * mix(0.86, 1.0, clamp(vUV.y / max(vBays.w, 1.0), 0.0, 1.0));
   } else if (part < 1.5) {
     /* A pitched roof is slate or black-painted steel, red tile, or grey; its
        courses and the years show as faint bands and stains. */
@@ -2483,6 +2501,21 @@ void main() {
     alb = h2 < 0.6 ? vec3(0.22, 0.1, 0.07) : vec3(0.2, 0.195, 0.19);
   } else if (part < 5.5) {
     alb = h2 < 0.5 ? vec3(0.28, 0.285, 0.29) : vec3(0.17, 0.172, 0.18);
+  }
+  if (part > 6.5) {
+    /* The quay and its boats (scene.js: SHORE). */
+    float m = floor(vUV.x + 0.5);
+    alb = m < 0.5 ? vec3(0.17, 0.165, 0.155) : m < 1.5 ? vec3(0.27, 0.262, 0.245) : m < 2.5 ? vec3(0.62, 0.62, 0.6) : m < 3.5 ? vec3(0.085, 0.048, 0.028)
+        : m < 4.5 ? vec3(0.025, 0.045, 0.09) : m < 5.5 ? vec3(0.03, 0.036, 0.042) : m < 6.5 ? vec3(0.42, 0.4, 0.36) : vec3(0.3, 0.05, 0.035);
+    if (m < 0.5) {
+      /* Coursed stone with a pale kerb, dark and green where the tide wets it. */
+      alb *= 0.72 + 0.56 * vnoise(vec2(vUV.y * 0.7, floor(vPos.y / 0.6) * 5.3));
+      alb = mix(alb, vec3(0.33, 0.325, 0.31), smoothstep(1.35, 1.5, vPos.y));
+      alb = mix(alb, vec3(0.045, 0.05, 0.036), smoothstep(0.75, 0.25, vPos.y));
+      /* Tyres hung out for the boats. */
+      alb *= 1.0 - 0.7 * step(abs(fract(vUV.y / 6.0) - 0.5) * 6.0, 0.42) * step(0.45, vPos.y) * step(vPos.y, 1.3);
+    }
+    if (m > 1.5 && m < 4.5) alb = mix(vec3(0.09, 0.03, 0.022), alb, smoothstep(0.1, 0.22, vPos.y));
   }
   if (n.y > 0.5) {
     float snow = smoothstep(uSnowLine - 40.0, uSnowLine + 60.0, vPos.y + 40.0 * h2);
@@ -2512,7 +2545,10 @@ void main() {
   if (n.y < 0.5) col *= 1.0 + 0.2 * dot(normalize(n.xz + 1e-5), normalize(uSunDir.xz + vec2(1e-4, 0.0)));
   /* The walls that face the fjord have their backs to the noon sun and see a
      street in full light: a little of its warmth, or the town goes mauve. */
-  if (n.y < 0.5) col *= mix(vec3(1.0), vec3(1.1, 1.03, 0.9), smoothstep(0.25, 0.7, uSunDir.y) * (1.0 - 0.8 * max(uWx.x, uWx.y)));
+  float noon = smoothstep(0.25, 0.7, uSunDir.y) * (1.0 - 0.8 * max(uWx.x, uWx.y));
+  if (n.y < 0.5) col *= mix(vec3(1.0), vec3(1.1, 1.03, 0.9), noon);
+  /* The front row sees the bright fjord and its own sunlit quay as well. */
+  if (n.y < 0.5) col *= 1.0 + 0.2 * noon * (1.0 - smoothstep(1500.0, 2100.0, dist)) * (1.0 - smoothstep(12.0, 34.0, vPos.y));
   if (glass > 0.01) {
     /* A pane gives back the sky it faces, no two hung quite alike; some have
        a curtain or a blind behind them. */

@@ -10,7 +10,7 @@ const frame = document.querySelector("#d-timeheist .frame"), fig = frame && fram
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const SEA = 6;          /* how far an island's sea reaches: past the frame when the island fills it */
-const V = "?v=49";
+const V = "?v=50";
 
 /* Light and water. The colours of the blocks are the game's, the weather is ours. */
 const hex = (h) => [16, 8, 0].map((s) => { const c = (h >> s & 255) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
